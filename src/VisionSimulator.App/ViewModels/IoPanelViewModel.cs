@@ -1,0 +1,381 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using VisionSimulator.Core.Engine;
+using VisionSimulator.Core.Hmi;
+using VisionSimulator.Core.Ladder;
+using VisionSimulator.Core.Memory;
+using VisionSimulator.Core.Project;
+
+namespace VisionSimulator.App.ViewModels;
+
+/// <summary>Stan widocznych wierszy panelu odczytany pod blokadą pamięci.</summary>
+public sealed record IoPanelSnapshot(
+    IReadOnlyList<KeyValuePair<IoRow, long>> Values,
+    IReadOnlyDictionary<OperandAddress, long> Held,
+    IReadOnlyDictionary<OperandAddress, bool> Forced);
+
+/// <summary>Panel wejść i wyjść: punkty I/O modułów z ręcznym ustawianiem wejść i wymuszaniem wyjść.</summary>
+/// <remarks>
+/// [ARCHITEKTURA I ADR]
+/// Wejścia trzyma <see cref="VirtualInputs"/>, a wyjścia wymusza <see cref="ForceTable"/>; wiersze pokazują tylko
+/// stan odczytany przez <see cref="CaptureValues"/> (pod blokadą pamięci) i <see cref="Apply"/> (poza nią).
+/// </remarks>
+public sealed partial class IoPanelViewModel : ObservableObject
+{
+    public const string AllGroups = "Wszystkie";
+
+    private const string Unused = "—";
+
+    private readonly PlcEngine _engine;
+    private readonly PlcMemory _memory;
+    private readonly VirtualInputs _inputs;
+    private readonly ForceTable _force;
+    private IoRow[] _all = [];
+    private HashSet<OperandAddress> _addresses = [];
+
+    [ObservableProperty]
+    private IReadOnlyList<IoRow> _rows = [];
+
+    [ObservableProperty]
+    private string? _groupFilter = AllGroups;
+
+    [ObservableProperty]
+    private string _filterText = string.Empty;
+
+    [ObservableProperty]
+    private bool _usedOnly;
+
+    [ObservableProperty]
+    private string _summary = "Wczytaj projekt, aby zobaczyć wejścia i wyjścia.";
+
+    [ObservableProperty]
+    private string _message = string.Empty;
+
+    /// <summary>Zakładka widoczna — tylko wtedy wartości są odczytywane co tick timera UI.</summary>
+    [ObservableProperty]
+    private bool _isActive;
+
+    public IoPanelViewModel(PlcEngine engine, VirtualInputs inputs, ForceTable force)
+    {
+        ArgumentNullException.ThrowIfNull(engine);
+        ArgumentNullException.ThrowIfNull(inputs);
+        ArgumentNullException.ThrowIfNull(force);
+        _engine = engine;
+        _memory = engine.Memory;
+        _inputs = inputs;
+        _force = force;
+    }
+
+    public ObservableCollection<string> Groups { get; } = [AllGroups];
+
+    /// <summary>Buduje wiersze z konfiguracji sprzętu i operandów projektu; zwalnia wejścia poprzedniego projektu.</summary>
+    public void SetProject(VisiLogicProject project, LadderLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(layout);
+
+        _inputs.ReleaseAll();
+
+        IReadOnlyList<ProjectOperand> operands;
+        lock (_memory.SyncRoot)
+        {
+            operands = ProjectOperandCatalog.Build(project, layout, _memory);
+        }
+
+        var byAddress = operands.ToDictionary(o => o.Address);
+        var rows = new List<IoRow>();
+        var skipped = new HashSet<OperandAddress>();
+        foreach (var group in IoCatalog.Build(project, operands.Select(o => o.Address)))
+        {
+            foreach (var point in group.Points)
+            {
+                if (!_memory.Contains(point.Address))
+                {
+                    skipped.Add(point.Address);
+                    continue;
+                }
+
+                rows.Add(CreateRow(point, group.Title, byAddress.GetValueOrDefault(point.Address)));
+            }
+        }
+
+        _all = rows.ToArray();
+        _addresses = _all.Select(r => r.Address).ToHashSet();
+
+        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+        // Czyszczenie listy sprawia, że ComboBox zapisuje do filtra null — wybór zapamiętujemy przed przebudową.
+        var selected = GroupFilter;
+        Groups.Clear();
+        Groups.Add(AllGroups);
+        foreach (var title in _all.Select(r => r.GroupTitle).Distinct())
+        {
+            Groups.Add(title);
+        }
+
+        GroupFilter = selected is not null && Groups.Contains(selected) ? selected : AllGroups;
+
+        Message = skipped.Count == 0
+            ? string.Empty
+            : string.Create(CultureInfo.CurrentCulture, $"Pominięte adresy spoza układu pamięci sterownika: {skipped.Count:N0}.");
+        ApplyFilter();
+    }
+
+    /// <summary>Odczytuje stan widocznych wierszy; wywołujący trzyma <c>lock (memory.SyncRoot)</c>.</summary>
+    public IoPanelSnapshot? CaptureValues()
+    {
+        if (!IsActive)
+        {
+            return null;
+        }
+
+        var rows = Rows;
+        var values = new List<KeyValuePair<IoRow, long>>(rows.Count);
+        foreach (var row in rows)
+        {
+            var value = row.IsBit ? (_memory.GetBit(row.Address) ? 1 : 0) : _memory.GetNumber(row.Address);
+            values.Add(new(row, value));
+        }
+
+        return new IoPanelSnapshot(values, _inputs.Snapshot(), _force.Snapshot());
+    }
+
+    /// <summary>Zapisuje odczytany stan w wierszach; wołać poza blokadą pamięci.</summary>
+    public void Apply(IoPanelSnapshot? snapshot)
+    {
+        if (snapshot is null)
+        {
+            return;
+        }
+
+        foreach (var (row, memoryValue) in snapshot.Values)
+        {
+            var isHeld = snapshot.Held.TryGetValue(row.Address, out var held);
+            bool? forced = snapshot.Forced.TryGetValue(row.Address, out var forcedValue) ? forcedValue : null;
+
+            // [INTENCJA I POWÓD DZIAŁANIA]
+            // Trzymany rejestr pokazuje ustawioną wartość, a nie chwilowy zapis profilu lub LAD — suwak nie skacze.
+            row.Apply(isHeld && !row.IsBit ? held : memoryValue, isHeld, forced);
+        }
+
+        UpdateSummary(snapshot.Held, snapshot.Forced);
+    }
+
+    partial void OnFilterTextChanged(string value) => ApplyFilter();
+
+    partial void OnGroupFilterChanged(string? value) => ApplyFilter();
+
+    partial void OnUsedOnlyChanged(bool value) => ApplyFilter();
+
+    partial void OnIsActiveChanged(bool value) => Refresh();
+
+    [RelayCommand]
+    private void ClearFilter()
+    {
+        FilterText = string.Empty;
+        GroupFilter = AllGroups;
+        UsedOnly = false;
+    }
+
+    [RelayCommand]
+    private void Toggle(IoRow? row)
+    {
+        if (row is null || !row.IsDigitalInput || row.IsForced)
+        {
+            return;
+        }
+
+        bool value;
+        lock (_memory.SyncRoot)
+        {
+            value = !_memory.GetBit(row.Address);
+            _inputs.Set(row.Address, value ? 1 : 0);
+        }
+
+        Message = $"{row.Address} = {(value ? 1 : 0)} (ustawione ręcznie)";
+        Refresh();
+    }
+
+    [RelayCommand]
+    private void Press(IoRow? row)
+    {
+        if (row is null || !row.IsDigitalInput || row.IsForced)
+        {
+            return;
+        }
+
+        _inputs.BeginPulse(row.Address);
+        Message = $"{row.Address}: przytrzymane";
+        Refresh();
+    }
+
+    [RelayCommand]
+    private void ReleasePress(IoRow? row)
+    {
+        // [OSTRZEŻENIA I KONSEKWENCJE]
+        // Bez warunku na wymuszenie: wiersz wymuszony w trakcie trzymania też musi zakończyć impuls.
+        if (row is null || !row.IsDigitalInput)
+        {
+            return;
+        }
+
+        lock (_memory.SyncRoot)
+        {
+            _inputs.EndPulse(row.Address, _engine.State == PlcRunState.Run);
+        }
+
+        Message = $"{row.Address}: zwolniony przycisk";
+        Refresh();
+    }
+
+    [RelayCommand]
+    private void WriteValue(IoRow? row)
+    {
+        if (row is null || !row.IsWritableRegister)
+        {
+            return;
+        }
+
+        if (!HmiValueEntry.TryParseInteger(row.Address.Type, row.Input, out var number, out var error))
+        {
+            row.Message = error;
+            return;
+        }
+
+        if (row.IsHoldableRegister)
+        {
+            _inputs.Set(row.Address, number);
+            Message = $"{row.Address} = {number.ToString(CultureInfo.InvariantCulture)} (ustawione ręcznie)";
+        }
+        else
+        {
+            // [INTENCJA I POWÓD DZIAŁANIA]
+            // Licznik zapisujemy jednorazowo: sprzęt i program nadal zmieniają jego rejestr.
+            lock (_memory.SyncRoot)
+            {
+                _memory.SetNumber(row.Address, number);
+            }
+
+            Message = $"{row.Address} = {number.ToString(CultureInfo.InvariantCulture)}";
+        }
+
+        row.Input = string.Empty;
+        row.Message = string.Empty;
+        Refresh();
+    }
+
+    [RelayCommand]
+    private void Release(IoRow? row)
+    {
+        if (row is null || !_inputs.Release(row.Address))
+        {
+            return;
+        }
+
+        row.Message = string.Empty;
+        Message = $"Zwolniono {row.Address}.";
+        Refresh();
+    }
+
+    [RelayCommand]
+    private void ReleaseAll()
+    {
+        _inputs.ReleaseAll();
+        Message = "Zwolniono wszystkie wejścia.";
+        Refresh();
+    }
+
+    [RelayCommand]
+    private void ForceOn(IoRow? row) => ForceOutput(row, true);
+
+    [RelayCommand]
+    private void ForceOff(IoRow? row) => ForceOutput(row, false);
+
+    [RelayCommand]
+    private void ReleaseForce(IoRow? row)
+    {
+        if (row is null || !row.IsBit || !_force.Release(row.Address))
+        {
+            return;
+        }
+
+        Message = $"Zwolniono wymuszenie {row.Address}.";
+        Refresh();
+    }
+
+    private IoRow CreateRow(IoPoint point, string groupTitle, ProjectOperand? operand) =>
+        operand is null
+            ? new IoRow(point, groupTitle, string.Empty, Unused, "Nieużywany w drabince i na ekranach.", SetHeldValue)
+            : new IoRow(
+                point,
+                groupTitle,
+                operand.Description,
+                ProjectOperandCatalog.FormatUsage(operand),
+                ProjectOperandCatalog.FormatUsageDetails(operand),
+                SetHeldValue);
+
+    private void SetHeldValue(IoRow row, long value)
+    {
+        _inputs.Set(row.Address, value);
+        Message = $"{row.Address} = {value.ToString(CultureInfo.InvariantCulture)} (ustawione ręcznie)";
+        Refresh();
+    }
+
+    private void ForceOutput(IoRow? row, bool value)
+    {
+        if (row is null || !row.IsDigitalOutput)
+        {
+            return;
+        }
+
+        _force.Force(row.Address, value);
+        Message = $"Wymuszono {row.Address} = {(value ? 1 : 0)}.";
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        IoPanelSnapshot? snapshot;
+        lock (_memory.SyncRoot)
+        {
+            snapshot = CaptureValues();
+        }
+
+        Apply(snapshot);
+    }
+
+    private void ApplyFilter()
+    {
+        var text = FilterText.Trim();
+        var group = GroupFilter is null or AllGroups ? null : GroupFilter;
+
+        // [INTENCJA I POWÓD DZIAŁANIA]
+        // Wpis adresu („I 3”, „mi10”) filtruje po dokładnym adresie; inny tekst — po fragmencie adresu, opisu lub sygnału.
+        OperandAddress? exact = OperandAddress.TryParse(text, out var parsed) ? parsed : null;
+
+        var rows = _all.Where(r =>
+                (group is null || r.GroupTitle == group)
+                && (!UsedOnly || r.Usage != Unused)
+                && (text.Length == 0
+                    || (exact is { } address
+                        ? r.Address == address
+                        : r.AddressText.Contains(text, StringComparison.OrdinalIgnoreCase)
+                          || r.Description.Contains(text, StringComparison.OrdinalIgnoreCase)
+                          || r.SignalText.Contains(text, StringComparison.OrdinalIgnoreCase))))
+            .ToArray();
+
+        Rows = rows;
+        UpdateSummary(_inputs.Snapshot(), _force.Snapshot());
+        Refresh();
+    }
+
+    private void UpdateSummary(IReadOnlyDictionary<OperandAddress, long> held, IReadOnlyDictionary<OperandAddress, bool> forced)
+    {
+        Summary = _all.Length == 0
+            ? "Projekt nie ma wejść ani wyjść w pamięci sterownika."
+            : string.Create(
+                CultureInfo.CurrentCulture,
+                $"Punkty I/O: {_all.Length:N0} | pokazane: {Rows.Count:N0} | ustawione ręcznie: {held.Keys.Count(_addresses.Contains):N0} | wymuszone: {forced.Keys.Count(_addresses.Contains):N0}");
+    }
+}

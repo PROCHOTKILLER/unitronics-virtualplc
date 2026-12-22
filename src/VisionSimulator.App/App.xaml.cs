@@ -49,10 +49,12 @@ public partial class App : Application
 
         // [ARCHITEKTURA I ADR]
         // Kolejność rejestracji IScanStep = kolejność wykonania w skanie (PlcEngine pobiera GetServices<IScanStep>()):
-        // symulacja obiektu (wejścia z wyjść poprzedniego skanu) -> wymuszenia wejść -> bity systemowe -> numer ekranu
-        // HMI (SI 252/251) -> drabinka -> wymuszenia wyjść -> skoki ekranów HMI. Wymuszenia po symulacji obiektu mają
-        // pierwszeństwo przed jej wynikiem; skoki ekranów na końcu widzą bity po drabince i wymuszeniach.
+        // symulacja obiektu (wejścia z wyjść poprzedniego skanu) -> wirtualne wejścia użytkownika -> wymuszenia wejść ->
+        // bity systemowe -> numer ekranu HMI (SI 252/251) -> drabinka -> wymuszenia wyjść -> skoki ekranów HMI.
+        // Ręczne ustawienie wejścia ma pierwszeństwo przed symulacją, a wymuszenie przed ustawieniem ręcznym; skoki
+        // ekranów na końcu widzą bity po drabince i wymuszeniach.
         builder.Services.AddSingleton<PlantSimulationStep>();
+        builder.Services.AddSingleton<VirtualInputs>();
         builder.Services.AddSingleton<ForceTable>();
         builder.Services.AddSingleton<HmiState>();
         builder.Services.AddSingleton<HmiDisplayStatusStep>();
@@ -60,6 +62,7 @@ public partial class App : Application
         builder.Services.AddSingleton<LadderInterpreter>();
         builder.Services.AddSingleton<SystemBitsStep>();
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<PlantSimulationStep>());
+        builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<VirtualInputs>());
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<ForceTable>().BeforeLogic);
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<SystemBitsStep>());
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<HmiDisplayStatusStep>());
@@ -85,6 +88,7 @@ public partial class App : Application
         builder.Services.AddSingleton<IProjectFileDialog, ProjectFileDialog>();
         builder.Services.AddSingleton<IValueEntryDialog, ValueEntryDialog>();
         builder.Services.AddSingleton<HmiPanelViewModel>();
+        builder.Services.AddSingleton<IoPanelViewModel>();
         builder.Services.AddSingleton<OperandTableViewModel>();
         builder.Services.AddSingleton<ForceTableViewModel>();
         builder.Services.AddSingleton<LadderViewModel>();

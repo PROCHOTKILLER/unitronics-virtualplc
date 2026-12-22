@@ -40,6 +40,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly VisiLogicDatabaseOptions _database;
     private readonly PlantSimulationStep _plant;
     private readonly StartupProfile _startupProfile;
+    private readonly VirtualInputs _virtualInputs;
     private string? _profilePath;
 
     [ObservableProperty]
@@ -98,17 +99,22 @@ public sealed partial class MainViewModel : ObservableObject
         IProjectFileDialog fileDialog,
         SimulatorLog log,
         HmiPanelViewModel hmiPanel,
+        IoPanelViewModel ioPanel,
         OperandTableViewModel operandTable,
         ForceTableViewModel forceTable,
         LadderViewModel ladderView,
         IOptions<VisiLogicDatabaseOptions> database,
         PlantSimulationStep plant,
-        StartupProfile startupProfile)
+        StartupProfile startupProfile,
+        VirtualInputs virtualInputs)
     {
         ArgumentNullException.ThrowIfNull(plant);
         ArgumentNullException.ThrowIfNull(startupProfile);
+        ArgumentNullException.ThrowIfNull(virtualInputs);
+        ArgumentNullException.ThrowIfNull(ioPanel);
         _plant = plant;
         _startupProfile = startupProfile;
+        _virtualInputs = virtualInputs;
 
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(scanLoop);
@@ -131,6 +137,7 @@ public sealed partial class MainViewModel : ObservableObject
         _fileDialog = fileDialog;
         _log = log;
         Hmi = hmiPanel;
+        Io = ioPanel;
         Operands = operandTable;
         Forces = forceTable;
         LadderView = ladderView;
@@ -154,6 +161,8 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     public HmiPanelViewModel Hmi { get; }
+
+    public IoPanelViewModel Io { get; }
 
     public OperandTableViewModel Operands { get; }
 
@@ -423,6 +432,10 @@ public sealed partial class MainViewModel : ObservableObject
         lock (_engine.Memory.SyncRoot)
         {
             _engine.Reset();
+
+            // [INTENCJA I POWÓD DZIAŁANIA]
+            // Ręcznie ustawione wejścia działają jak przełączniki fizyczne, więc przeżywają RESET.
+            _virtualInputs.Reapply();
         }
 
         UpdateFromEngine();
@@ -484,6 +497,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         // [ARCHITEKTURA I ADR]
         // Tabela operandów potrzebuje układu drabinki (miejsca użycia), więc jest budowana po LoadLadder.
+        Io.SetProject(project, _ladder.GetLayout());
         Operands.SetProject(project, _ladder.GetLayout());
         Forces.SetProject(project);
     }
@@ -562,6 +576,7 @@ public sealed partial class MainViewModel : ObservableObject
         IReadOnlyList<KeyValuePair<OperandRow, string>>? operands;
         IReadOnlyList<KeyValuePair<ForceRow, string>>? forces;
         LadderSubroutineState? ladder;
+        IoPanelSnapshot? io;
 
         // [OPTYMALIZACJA WYDAJNOŚCI (PERFORMANCE)]
         // Pod blokadą tylko odczyt danych do struktur pośrednich; wszystkie zapisy właściwości UI poza nią,
@@ -574,6 +589,7 @@ public sealed partial class MainViewModel : ObservableObject
             operands = Operands.CaptureValues();
             forces = Forces.CaptureValues();
             ladder = LadderView.CaptureState();
+            io = Io.CaptureValues();
         }
 
         State = state;
@@ -583,6 +599,7 @@ public sealed partial class MainViewModel : ObservableObject
         OperandTableViewModel.ApplyValues(operands);
         ForceTableViewModel.ApplyValues(forces);
         LadderView.ApplyState(ladder);
+        Io.Apply(io);
         AnomalyCount = _ladder.AnomalyCount;
         LastAnomaly = _ladder.LastAnomaly;
         PcomStatus = DescribePcom();

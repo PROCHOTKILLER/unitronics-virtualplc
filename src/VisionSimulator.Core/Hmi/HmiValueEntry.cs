@@ -41,22 +41,33 @@ public static class HmiValueEntry
             return true;
         }
 
-        if (!long.TryParse(normalized, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number))
+        if (!TryParseInteger(address.Type, normalized, out var number, out error))
+        {
+            return false;
+        }
+
+        memory.SetNumber(address, number);
+        return true;
+    }
+
+    /// <summary>Parsuje wartość rejestru całkowitego i sprawdza zakres typu, bez zapisu do pamięci.</summary>
+    public static bool TryParseInteger(OperandType type, string? text, out long number, out string error)
+    {
+        if (!long.TryParse((text ?? string.Empty).Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out number))
         {
             error = "Niepoprawna liczba całkowita.";
             return false;
         }
 
-        var (min, max) = Range(address.Type);
+        var (min, max) = Range(type);
         if (number < min || number > max)
         {
             // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
             // Wartość spoza zakresu typu odrzucamy zamiast obcinać bitowo — operator HMI dostaje czytelny komunikat.
-            error = string.Create(CultureInfo.InvariantCulture, $"Zakres {address.Type}: {min}..{max}.");
+            error = string.Create(CultureInfo.InvariantCulture, $"Zakres {type}: {min}..{max}.");
             return false;
         }
 
-        memory.SetNumber(address, number);
         error = string.Empty;
         return true;
     }

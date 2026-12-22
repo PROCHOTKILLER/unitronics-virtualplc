@@ -10,7 +10,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
 {
     /// <summary>Tabele, które czyta symulator; pozostałe trafiają do ostrzeżeń i eksportu schematu.</summary>
     public static readonly IReadOnlySet<string> ReadTables = new HashSet<string>(
-        ["HW_Elements", "LdrOperands", "LdrFunctions", "LdrStrips", "LdrElements", "LdrElmsOprs", "Pages", "HMI_Elements", "HMI_Operands", "HMIJumps", "HMI_Palettes"],
+        ["HW_Elements", "HW_Elements_Operands", "LdrOperands", "LdrFunctions", "LdrStrips", "LdrElements", "LdrElmsOprs", "Pages", "HMI_Elements", "HMI_Operands", "HMIJumps", "HMI_Palettes"],
         StringComparer.OrdinalIgnoreCase);
 
     private readonly VisiLogicDatabaseOptions _options;
@@ -44,6 +44,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
 
         var (controller, modules) = TryRead<(string, IReadOnlyList<HardwareModule>)>(
             warnings, "HW_Elements", () => ReadHardware(connection), (string.Empty, Array.Empty<HardwareModule>()));
+        var ioPoints = TryRead(warnings, "HW_Elements_Operands", () => ReadIoPoints(connection, warnings), []);
         cancellationToken.ThrowIfCancellationRequested();
 
         var operands = TryRead(warnings, "LdrOperands", () => ReadOperandRows(connection), []);
@@ -77,6 +78,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
             warnings)
         {
             HmiPalette = palette,
+            IoPoints = ioPoints,
         };
     }
 
@@ -186,6 +188,45 @@ public sealed class VisiLogicProjectReader : IProjectReader
         }
 
         return (controller, modules.OrderBy(m => m.Position).ToList());
+    }
+
+    private static IReadOnlyList<IoPoint> ReadIoPoints(OleDbConnection connection, List<string> warnings)
+    {
+        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+        // Kolumna sieci i jednostek nie występuje w każdej wersji formatu projektu; bez nich operand jest lokalny,
+        // a wejście analogowe pracuje w trybie normalnym.
+        var columns = ColumnNames(connection, "HW_Elements_Operands");
+        var sql =
+            "SELECT e.[RailIndex], e.[ElementPosition], e.[ElementModel], o.[IOGeneralType], o.[IOType], o.[OperandIndex], " +
+            $"o.[HW_Elmnt_Oprnd_Type], o.[HW_Elmnt_Oprnd_Adrs], {ColumnOr(columns, "HW_Elmnt_Oprnd_NetworkId", "0")}, {ColumnOr(columns, "Units", "0")} " +
+            "FROM HW_Elements AS e INNER JOIN HW_Elements_Operands AS o ON e.[ElementID] = o.[ElementID]";
+
+        var rows = new List<HardwareIoRow>();
+        using (var reader = Execute(connection, sql))
+        {
+            while (reader.Read())
+            {
+                rows.Add(new HardwareIoRow(
+                    Int(reader, "RailIndex", -1),
+                    Int(reader, "ElementPosition", -1),
+                    Text(reader, "ElementModel"),
+                    Int(reader, "IOGeneralType"),
+                    Int(reader, "IOType"),
+                    Int(reader, "OperandIndex", -1),
+                    Int(reader, "HW_Elmnt_Oprnd_Type"),
+                    Int(reader, "HW_Elmnt_Oprnd_Adrs", -1),
+                    Int(reader, "HW_Elmnt_Oprnd_NetworkId"),
+                    Int(reader, "Units")));
+            }
+        }
+
+        var points = HardwareIoMap.Build(rows, out var skipped);
+        if (skipped.Count > 0)
+        {
+            warnings.Add($"Funkcje I/O bez podglądu w panelu wejść i wyjść ({skipped.Count}): {string.Join("; ", skipped)}.");
+        }
+
+        return points;
     }
 
     private static List<OperandInfo> ReadOperandRows(OleDbConnection connection)

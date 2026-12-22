@@ -19,6 +19,7 @@ namespace VisionSimulator.App.ViewModels;
 /// <see cref="CaptureValues"/> (pod blokadą pamięci) i <see cref="ApplyValues"/> (poza nią).
 /// [OSTRZEŻENIA I KONSEKWENCJE]
 /// Przełączenie bitu wymuszonego jest nadpisywane w następnym skanie — wtedy wiersz pokazuje komunikat.
+/// Operand trzymany w <see cref="VirtualInputs"/> zapisuje się przez nie, inaczej skan cofnąłby zmianę.
 /// </remarks>
 public sealed partial class OperandTableViewModel : ObservableObject
 {
@@ -26,6 +27,7 @@ public sealed partial class OperandTableViewModel : ObservableObject
 
     private readonly PlcMemory _memory;
     private readonly ForceTable _force;
+    private readonly VirtualInputs _inputs;
     private readonly Dispatcher _dispatcher;
     private OperandRow[] _all = [];
 
@@ -51,12 +53,14 @@ public sealed partial class OperandTableViewModel : ObservableObject
     [ObservableProperty]
     private bool _isActive;
 
-    public OperandTableViewModel(PlcMemory memory, ForceTable force)
+    public OperandTableViewModel(PlcMemory memory, ForceTable force, VirtualInputs inputs)
     {
         ArgumentNullException.ThrowIfNull(memory);
         ArgumentNullException.ThrowIfNull(force);
+        ArgumentNullException.ThrowIfNull(inputs);
         _memory = memory;
         _force = force;
+        _inputs = inputs;
         _dispatcher = Dispatcher.CurrentDispatcher;
 
         // [OSTRZEŻENIA I KONSEKWENCJE]
@@ -159,7 +163,14 @@ public sealed partial class OperandTableViewModel : ObservableObject
         lock (_memory.SyncRoot)
         {
             value = !_memory.GetBit(row.Address);
-            _memory.SetBit(row.Address, value);
+            if (_inputs.IsHeld(row.Address))
+            {
+                _inputs.Set(row.Address, value ? 1 : 0);
+            }
+            else
+            {
+                _memory.SetBit(row.Address, value);
+            }
         }
 
         row.Message = _force.Snapshot().ContainsKey(row.Address)
@@ -198,7 +209,15 @@ public sealed partial class OperandTableViewModel : ObservableObject
         string error;
         lock (_memory.SyncRoot)
         {
-            written = HmiValueEntry.TryWrite(_memory, row.Address, row.Input, out error);
+            if (_inputs.IsHeld(row.Address))
+            {
+                written = HmiValueEntry.TryParseInteger(row.Address.Type, row.Input, out var number, out error)
+                    && _inputs.Set(row.Address, number);
+            }
+            else
+            {
+                written = HmiValueEntry.TryWrite(_memory, row.Address, row.Input, out error);
+            }
         }
 
         row.Message = written ? string.Empty : error;

@@ -17,6 +17,9 @@ public sealed record VisiLogicProject(
     /// <summary>Surowa paleta kolorów HMI (tabela HMI_Palettes); pusta dla paneli monochromatycznych.</summary>
     public ReadOnlyMemory<byte> HmiPalette { get; init; }
 
+    /// <summary>Punkty I/O z konfiguracji sprzętu; puste, gdy projekt jej nie zawiera.</summary>
+    public IReadOnlyList<IoPoint> IoPoints { get; init; } = [];
+
     public int RungCount => Subroutines.Sum(s => s.Rungs.Count);
 
     public int ElementCount => Subroutines.Sum(s => s.Rungs.Sum(r => r.Elements.Count));
