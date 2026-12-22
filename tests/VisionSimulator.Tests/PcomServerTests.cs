@@ -119,6 +119,45 @@ public sealed class PcomServerTests
     }
 
     [Fact]
+    public async Task Server_AcceptsEveryTransactionIdInOneConnection()
+    {
+        await using var fixture = await ServerFixture.StartAsync();
+        using var client = await fixture.ConnectAsync();
+        var stream = client.GetStream();
+        var payload = Encoding.ASCII.GetBytes(PcomAsciiCodec.BuildRequest("00", "ID", string.Empty));
+        var expected = Encoding.ASCII.GetBytes(PcomAsciiCodec.BuildResponse("00", "ID", "virtual"));
+        using var cts = new CancellationTokenSource(Timeout);
+
+        // Bajty 0x0A, 0x0D, 0x20 i 0x2F na obu pozycjach identyfikatora wyglądają jak LF, CR, spacja i „/”.
+        var ids = Enumerable.Range(0, 256).Concat([0x0A0A, 0x0D0A, 0x0D0D, 0x0D2F, 0x2020, 0x2F0D, 0x6565]);
+        foreach (var id in ids)
+        {
+            byte[] prefix = [(byte)(id & 0xFF), (byte)(id >> 8), 0x65, 0x00];
+            await stream.WriteAsync(prefix.Concat(new byte[] { (byte)payload.Length, 0x00 }).Concat(payload).ToArray(), cts.Token);
+            var reply = new byte[6 + expected.Length];
+            await stream.ReadExactlyAsync(reply, cts.Token);
+
+            Assert.Equal(prefix, reply[..4]);
+            Assert.Equal(expected, reply[6..]);
+        }
+    }
+
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    [InlineData("  \r\n ")]
+    [InlineData("/0\r")]
+    public async Task Server_SkipsSeparatorsBeforeRawFrame(string prefix)
+    {
+        await using var fixture = await ServerFixture.StartAsync();
+        using var client = await fixture.ConnectAsync();
+
+        var reply = await ExchangeAsync(client, prefix + PcomAsciiCodec.BuildRequest("00", "ID", string.Empty));
+
+        Assert.Equal(PcomAsciiCodec.BuildResponse("00", "ID", "virtual"), reply);
+    }
+
+    [Fact]
     public async Task Server_ClosesConnection_WhenFrameExceedsLimit()
     {
         await using var fixture = await ServerFixture.StartAsync();

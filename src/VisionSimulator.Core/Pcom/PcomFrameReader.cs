@@ -30,13 +30,18 @@ internal sealed record PcomFrame(byte[]? Header, string Text)
 /// [ARCHITEKTURA I ADR]
 /// Nagłówek rozpoznawany jest po bajtach 2 i 3 równych 0x65 0x00 (identyfikator protokołu); surowa ramka zaczyna się
 /// od „/” i ma na tych pozycjach litery polecenia lub cyfry, więc oba tryby się nie mieszają.
+/// [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+/// Identyfikator transakcji jest liczbą binarną i może mieć bajty równe CR, LF lub spacji. Znaki końca linii i odstępy
+/// wolno więc interpretować dopiero po odczytaniu czterech bajtów i wykluczeniu nagłówka.
 /// [OSTRZEŻENIA I KONSEKWENCJE]
-/// Układ nagłówka (id transakcji[2], protokół 0x65 = ASCII, 0x00, długość LE[2]) do potwierdzenia prawdziwym klientem PCOM.
+/// Układ nagłówka: id transakcji[2], protokół 0x65 = ASCII, 0x00, długość LE[2].
 /// Protokół binarny PCOM (nagłówek 0x66) nie jest obsługiwany — taka ramka zamyka połączenie z wpisem w logu.
 /// </remarks>
 internal static class PcomFrameReader
 {
     public const int HeaderLength = 6;
+
+    private const int PrefixLength = 4;
 
     /// <summary>Czyta jedną ramkę; zwraca null przy czystym zamknięciu połączenia między ramkami.</summary>
     /// <exception cref="InvalidDataException">Ramka przekracza limit albo ma niepoprawną długość.</exception>
@@ -51,25 +56,33 @@ internal static class PcomFrameReader
             var read = await stream.ReadAsync(one.AsMemory(0, 1), cancellationToken).ConfigureAwait(false);
             if (read == 0)
             {
-                return bytes.Count == 0 ? null : throw new EndOfStreamException("Połączenie zamknięte w trakcie ramki PCOM.");
+                return bytes.TrueForAll(IsSeparator)
+                    ? null
+                    : throw new EndOfStreamException("Połączenie zamknięte w trakcie ramki PCOM.");
             }
 
             var value = one[0];
-            if (bytes.Count == 0 && value is (byte)'\n' or (byte)' ')
+            bytes.Add(value);
+
+            if (bytes.Count < PrefixLength)
             {
                 continue;
             }
 
-            bytes.Add(value);
-
-            if (bytes.Count == 4 && bytes[2] == 0x65 && bytes[3] == 0x00)
+            if (bytes.Count == PrefixLength)
             {
-                return await ReadTcpFrameAsync(stream, bytes, maxLength, cancellationToken).ConfigureAwait(false);
-            }
+                if (bytes[2] == 0x65 && bytes[3] == 0x00)
+                {
+                    return await ReadTcpFrameAsync(stream, bytes, maxLength, cancellationToken).ConfigureAwait(false);
+                }
 
-            if (bytes.Count == 4 && bytes[2] == 0x66 && bytes[3] == 0x00)
-            {
-                throw new InvalidDataException("Protokół binarny PCOM (0x66) nie jest obsługiwany przez symulator.");
+                if (bytes[2] == 0x66 && bytes[3] == 0x00)
+                {
+                    throw new InvalidDataException("Protokół binarny PCOM (0x66) nie jest obsługiwany przez symulator.");
+                }
+
+                DropLeadingSeparators(bytes);
+                continue;
             }
 
             if (value == (byte)PcomAsciiCodec.Terminator)
@@ -83,6 +96,16 @@ internal static class PcomFrameReader
             }
         }
     }
+
+    /// <summary>Usuwa z początku surowej ramki znaki odstępu oraz urwany fragment zakończony CR (krótszy niż jakiekolwiek polecenie).</summary>
+    private static void DropLeadingSeparators(List<byte> bytes)
+    {
+        bytes.RemoveRange(0, bytes.LastIndexOf((byte)PcomAsciiCodec.Terminator) + 1);
+        var start = bytes.FindIndex(value => !IsSeparator(value));
+        bytes.RemoveRange(0, start < 0 ? bytes.Count : start);
+    }
+
+    private static bool IsSeparator(byte value) => value is (byte)'\r' or (byte)'\n' or (byte)' ';
 
     private static async Task<PcomFrame> ReadTcpFrameAsync(
         Stream stream, List<byte> firstBytes, int maxLength, CancellationToken cancellationToken)
