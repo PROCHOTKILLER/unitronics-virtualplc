@@ -30,6 +30,7 @@ public readonly record struct HmiScreenSize(int Width, int Height)
         ("V230", new(128, 64)),
         ("V130", new(128, 64)),
         ("V120", new(128, 64)),
+        ("VCOLOR", Default),
         ("SM70", new(800, 480)),
         ("SM43", new(480, 272)),
         ("SM35", Default),

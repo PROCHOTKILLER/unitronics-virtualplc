@@ -186,7 +186,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
         return SplitHardware(elements);
     }
 
-    // Rodzaj wiersza HW_Elements (GeneralType): 1 = sterownik z panelem, 2 = moduł snap-in, 3 = moduł na szynie.
+    // Rodzaj wiersza HW_Elements (GeneralType): 1 = jednostka, 2 = jej wbudowane I/O albo snap-in, 3 = moduł na szynie.
     private const int ControllerGeneralType = 1;
 
     /// <summary>Oddziela jednostkę centralną od modułów I/O.</summary>
@@ -194,17 +194,26 @@ public sealed class VisiLogicProjectReader : IProjectReader
         IReadOnlyList<(int GeneralType, HardwareModule Module)> elements)
     {
         // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Moduł snap-in ma tę samą pozycję -1 co sterownik, więc o jednostce centralnej decyduje GeneralType.
-        // Sama pozycja rozstrzyga tylko wtedy, gdy projekt nie podaje rodzaju.
-        var controller =
+        // Pozycję -1 mają: jednostka, jej wbudowane I/O i moduł snap-in, a kolejność wierszy jest dowolna. Jednostkę
+        // wskazuje GeneralType; sama pozycja rozstrzyga tylko wtedy, gdy projekt nie podaje rodzaju.
+        var unit =
             elements.FirstOrDefault(e => e.GeneralType == ControllerGeneralType).Module
             ?? elements.FirstOrDefault(e => e.Module.Position == -1).Module;
+        if (unit is null)
+        {
+            return (string.Empty, elements.Select(e => e.Module).OrderBy(m => m.Position).ToList());
+        }
+
+        // Wbudowane I/O rozwija nazwę jednostki do pełnego modelu („V350-35” i „V350-35-R34”), więc to jedno urządzenie.
+        // Snap-in ma nazwę innej rodziny („V200-18-E2B”) i zostaje na liście modułów.
+        var builtIn = elements.FirstOrDefault(
+            e => e.Module.Position == -1 && e.Module.Model.StartsWith(unit.Model + "-", StringComparison.OrdinalIgnoreCase)).Module;
         var modules = elements
             .Select(e => e.Module)
-            .Where(m => !ReferenceEquals(m, controller))
+            .Where(m => !ReferenceEquals(m, unit) && !ReferenceEquals(m, builtIn))
             .OrderBy(m => m.Position)
             .ToList();
-        return (controller?.Model ?? string.Empty, modules);
+        return ((builtIn ?? unit).Model, modules);
     }
 
     private static IReadOnlyList<IoPoint> ReadIoPoints(OleDbConnection connection, List<string> warnings)

@@ -23,6 +23,7 @@ public sealed class ControllerModelTests
     [InlineData("V130J", 128, 64)]
     [InlineData("V120-22-R2C", 128, 64)]
     [InlineData("V260-16-B20B", 240, 64)]
+    [InlineData("V-Color", 320, 240)]
     [InlineData("SM35-J-R20", 320, 240)]
     [InlineData("SM43-J-T20", 480, 272)]
     [InlineData("SM70-J-RA22", 800, 480)]
@@ -56,6 +57,23 @@ public sealed class ControllerModelTests
 
         Assert.Equal("V-1040", model);
         Assert.Equal(["V200-18-E2B", "EX-D16A3-RO8"], modules.Select(m => m.Model));
+    }
+
+    [Theory]
+    [InlineData("V350-35", "V350-35-R34")]
+    [InlineData("SM43-J", "SM43-J-T20")]
+    [InlineData("V120-22", "V120-22-UN2")]
+    public void SplitHardware_BuiltInIoGivesFullModel(string unit, string builtIn)
+    {
+        var (model, modules) = VisiLogicProjectReader.SplitHardware(
+            [
+                (ControllerType, new HardwareModule(-1, 0, unit)),
+                (SnapInType, new HardwareModule(-1, 0, builtIn)),
+                (RailModuleType, new HardwareModule(1, 1, "IO-DI8-RO8")),
+            ]);
+
+        Assert.Equal(builtIn, model);
+        Assert.Equal("IO-DI8-RO8", Assert.Single(modules).Model);
     }
 
     [Fact]
