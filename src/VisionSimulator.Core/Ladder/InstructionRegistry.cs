@@ -15,6 +15,12 @@ internal static class InstructionRegistry
     public const int ReturnOpcode = 602;
     public const int DefaultBlockWidth = 6;
 
+    // [ARCHITEKTURA I ADR]
+    // Bloki mogą stać jeden za drugim bez przewodu, więc domyślna szerokość musi być prawdziwą szerokością bloku
+    // w siatce. Szerokość jest stała dla typu elementu.
+    public const int ValueBlockWidth = 19;
+    public const int NarrowBlockWidth = 13;
+
     private static readonly Dictionary<int, InstructionDefinition> Definitions = Build();
 
     /// <summary>Definicja dla typów nieobsługiwanych: element przepuszcza moc i nic nie robi.</summary>
@@ -43,7 +49,11 @@ internal static class InstructionRegistry
                      .Concat(CoilInstructions.Definitions())
                      .Concat(ArithmeticInstructions.Definitions())
                      .Concat(FlowInstructions.Definitions())
-                     .Concat(VectorInstructions.Definitions()))
+                     .Concat(VectorInstructions.Definitions())
+                     .Concat(BlockInstructions.Definitions())
+                     .Concat(BitwiseInstructions.Definitions())
+                     .Concat(MathInstructions.Definitions())
+                     .Concat(FormulaInstructions.Definitions()))
         {
             map.Add(definition.Opcode, definition);
         }

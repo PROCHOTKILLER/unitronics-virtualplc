@@ -2,21 +2,44 @@ using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Core.Ladder;
 
-/// <summary>Sterowanie przebiegiem i transfer danych: CALL (601), Load HMI Display (603), MOV (900), LIN/timer (1300).</summary>
+/// <summary>Sterowanie przebiegiem i transfer danych: skok (600), CALL (601), Load HMI Display (603), MOV (900), LIN/timer (1300).</summary>
 internal static class FlowInstructions
 {
-    private const int BlockWidth = 6;
+    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
+    // Bloki mogą stykać się bez przewodu, więc szerokość domyślna musi być rzeczywistą szerokością w siatce:
+    // od niej zależy węzeł wyjściowy, do którego dochodzi następny element.
+    private const int FlowWidth = 6;
+    private const int DataWidth = 19;
 
+    public const int JumpOpcode = 600;
     public const int CallOpcode = 601;
     public const int LoadDisplayOpcode = 603;
     public const int StoreOpcode = 900;
 
     public static IEnumerable<InstructionDefinition> Definitions()
     {
-        yield return new(CallOpcode, "CALL", InstructionRole.Action, BlockWidth, Action: CallOrStore);
-        yield return new(LoadDisplayOpcode, "LOAD-HMI", InstructionRole.Action, BlockWidth, Action: ShowDisplay);
-        yield return new(StoreOpcode, "MOV", InstructionRole.Action, BlockWidth, Action: StoreOrCall);
-        yield return new(1300, "LIN/TMR", InstructionRole.Action, BlockWidth, Action: LinearizeOrTimer);
+        yield return new(JumpOpcode, "JUMP", InstructionRole.Action, FlowWidth, Action: Jump);
+        yield return new(CallOpcode, "CALL", InstructionRole.Action, FlowWidth, Action: CallOrStore);
+        yield return new(LoadDisplayOpcode, "LOAD-HMI", InstructionRole.Action, FlowWidth, Action: ShowDisplay);
+        yield return new(StoreOpcode, "MOV", InstructionRole.Action, DataWidth, Action: StoreOrCall);
+        yield return new(1300, "LIN/TMR", InstructionRole.Action, DataWidth, Action: LinearizeOrTimer);
+    }
+
+    private static void Jump(CompiledElement element, LadderExecution execution, bool power)
+    {
+        if (!power)
+        {
+            return;
+        }
+
+        if (element.Operands is [{ Kind: ElementOperandKind.Label } label, ..])
+        {
+            execution.RequestJump(element, label.RawAddress);
+        }
+        else
+        {
+            execution.ReportAnomaly(element, "skok bez wskazanej etykiety");
+        }
     }
 
     /// <summary>Czy element wywołuje podprogram (z operandu albo z parametru MoreParamsLng); używane do wyboru programu głównego.</summary>

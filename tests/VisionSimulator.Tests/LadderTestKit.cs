@@ -31,6 +31,23 @@ internal static class LadderTestKit
     public static LadderRung Rung(params LadderElement[] elements) =>
         new(0, 0, string.Empty, false, elements);
 
+    /// <summary>Szczebel z identyfikatorem i etykietą — cel skoku.</summary>
+    public static LadderRung LabeledRung(int stripId, string label, params LadderElement[] elements) =>
+        new(stripId, 0, string.Empty, false, elements) { Label = label };
+
+    public static ElementOperand Label(int stripId) =>
+        new(VisiLogicOperandCodes.Label, stripId, 0, 0, ElementOperandKind.Label, null, stripId);
+
+    public static ElementOperand Real(double value) =>
+        new(VisiLogicOperandCodes.FloatConstant, 0, 0, 0, ElementOperandKind.Constant, null, (long)value)
+        {
+            FloatValue = value,
+        };
+
+    /// <summary>Element liniowy z binarnymi parametrami (formuła).</summary>
+    public static LadderElement WithParams(int id, int type, byte[] moreParams, params ElementOperand[] operands) =>
+        Linear(id, type, operands) with { MoreParams = moreParams };
+
     public static LadderSubroutine MainRoutine(params LadderRung[] rungs) => new(2, "Main Routine", rungs);
 
     public static VisiLogicProject Project(IReadOnlyList<LadderSubroutine> subroutines, IReadOnlyList<OperandInfo>? operands = null) =>

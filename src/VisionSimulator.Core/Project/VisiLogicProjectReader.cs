@@ -49,9 +49,10 @@ public sealed class VisiLogicProjectReader : IProjectReader
 
         var operands = TryRead(warnings, "LdrOperands", () => ReadOperandRows(connection), []);
         var constants = BuildConstants(operands);
+        var floatConstants = BuildFloatConstants(operands);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var subroutines = TryRead(warnings, "LdrFunctions/LdrStrips/LdrElements/LdrElmsOprs", () => ReadLadder(connection, constants, warnings), []);
+        var subroutines = TryRead(warnings, "LdrFunctions/LdrStrips/LdrElements/LdrElmsOprs", () => ReadLadder(connection, constants, floatConstants, warnings), []);
         cancellationToken.ThrowIfCancellationRequested();
 
         var displays = TryRead(warnings, "Pages/HMI_Elements", () => ReadDisplays(connection, constants, warnings), []);
@@ -282,9 +283,32 @@ public sealed class VisiLogicProjectReader : IProjectReader
     internal static Dictionary<(int Code, int Address), long> BuildConstants(IReadOnlyList<OperandInfo> operandRows)
     {
         var constants = new Dictionary<(int Code, int Address), long>();
-        foreach (var row in operandRows.Where(r => VisiLogicOperandCodes.IsConstant(r.TypeCode)))
+        foreach (var row in operandRows.Where(r => VisiLogicOperandCodes.IsConstant(r.TypeCode) && r.TypeCode != VisiLogicOperandCodes.FloatConstant))
         {
             if (VisiLogicOperandCodes.TryParsePowerUp(row.PowerUpRaw, out var value))
+            {
+                constants[(row.TypeCode, row.Address)] = value;
+            }
+        }
+
+        // Stała zmiennoprzecinkowa w miejscu oczekującym liczby całkowitej (np. limit wpisu) daje część całkowitą.
+        foreach (var (key, value) in BuildFloatConstants(operandRows))
+        {
+            constants[key] = (long)Math.Clamp(value, long.MinValue, long.MaxValue);
+        }
+
+        return constants;
+    }
+
+    /// <summary>Wartości stałych zmiennoprzecinkowych; wartości niebędące liczbą skończoną są pomijane.</summary>
+    internal static Dictionary<(int Code, int Address), double> BuildFloatConstants(IReadOnlyList<OperandInfo> operandRows)
+    {
+        var constants = new Dictionary<(int Code, int Address), double>();
+        foreach (var row in operandRows.Where(r => r.TypeCode == VisiLogicOperandCodes.FloatConstant))
+        {
+            if (VisiLogicOperandCodes.TryParsePowerUp(row.PowerUpRaw, out var raw)
+                && VisiLogicOperandCodes.DecodeFloatConstant(raw) is var value
+                && double.IsFinite(value))
             {
                 constants[(row.TypeCode, row.Address)] = value;
             }
@@ -307,7 +331,10 @@ public sealed class VisiLogicProjectReader : IProjectReader
     }
 
     private static List<LadderSubroutine> ReadLadder(
-        OleDbConnection connection, Dictionary<(int Code, int Address), long> constants, List<string> warnings)
+        OleDbConnection connection,
+        Dictionary<(int Code, int Address), long> constants,
+        Dictionary<(int Code, int Address), double> floatConstants,
+        List<string> warnings)
     {
         var functions = new List<(int Id, string Name)>();
         using (var reader = Execute(connection, "SELECT FuncID, FuncName FROM LdrFunctions ORDER BY FuncID"))
@@ -318,12 +345,17 @@ public sealed class VisiLogicProjectReader : IProjectReader
             }
         }
 
-        var strips = new List<(int StripId, int FuncId, int Sequence, string Comment, bool IsReturn)>();
-        using (var reader = Execute(connection, "SELECT StripID, FuncID, SeqNum, Comment, IsReturnStrip FROM LdrStrips ORDER BY FuncID, SeqNum"))
+        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+        // Kolumny etykiety i parametrów binarnych nie występują w starszych bazach; brak oznacza wartość pustą.
+        var stripColumns = ColumnNames(connection, "LdrStrips");
+        var strips = new List<(int StripId, int FuncId, int Sequence, string Comment, bool IsReturn, string Label)>();
+        using (var reader = Execute(
+            connection,
+            $"SELECT StripID, FuncID, SeqNum, Comment, IsReturnStrip, {ColumnOr(stripColumns, "LblName", "NULL")} FROM LdrStrips ORDER BY FuncID, SeqNum"))
         {
             while (reader.Read())
             {
-                strips.Add((Int(reader, "StripID"), Int(reader, "FuncID"), Int(reader, "SeqNum"), Text(reader, "Comment"), Int(reader, "IsReturnStrip") != 0));
+                strips.Add((Int(reader, "StripID"), Int(reader, "FuncID"), Int(reader, "SeqNum"), Text(reader, "Comment"), Int(reader, "IsReturnStrip") != 0, Text(reader, "LblName")));
             }
         }
 
@@ -339,7 +371,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
                 var kind = VisiLogicOperandCodes.Classify(code);
                 long? constant = kind switch
                 {
-                    ElementOperandKind.HmiPage or ElementOperandKind.Subroutine => address,
+                    ElementOperandKind.HmiPage or ElementOperandKind.Subroutine or ElementOperandKind.Label => address,
                     ElementOperandKind.Constant when constants.TryGetValue((code, address), out var value) => value,
                     _ => null,
                 };
@@ -359,12 +391,18 @@ public sealed class VisiLogicProjectReader : IProjectReader
                     operandsByElement[elementId] = list = [];
                 }
 
-                list.Add(new ElementOperand(code, address, Int(reader, "OprndOutIdx"), Int(reader, "OprndInIdx"), kind, ToMemory(code, address), constant));
+                list.Add(new ElementOperand(code, address, Int(reader, "OprndOutIdx"), Int(reader, "OprndInIdx"), kind, ToMemory(code, address), constant)
+                {
+                    FloatValue = floatConstants.TryGetValue((code, address), out var real) ? real : null,
+                });
             }
         }
 
         var elementsByStrip = new Dictionary<int, List<LadderElement>>();
-        using (var reader = Execute(connection, "SELECT ElmntID, StripID, ElmntType, Xs, Ys, Dx, Dy, MoreParamsStr, MoreParamsLng FROM LdrElements ORDER BY StripID, Ys, Xs"))
+        var elementColumns = ColumnNames(connection, "LdrElements");
+        using (var reader = Execute(
+            connection,
+            $"SELECT ElmntID, StripID, ElmntType, Xs, Ys, Dx, Dy, MoreParamsStr, MoreParamsLng, {ColumnOr(elementColumns, "MoreParamsBin", "NULL")} FROM LdrElements ORDER BY StripID, Ys, Xs"))
         {
             while (reader.Read())
             {
@@ -384,7 +422,10 @@ public sealed class VisiLogicProjectReader : IProjectReader
                     Int(reader, "Dy"),
                     Text(reader, "MoreParamsStr"),
                     Int(reader, "MoreParamsLng"),
-                    operandsByElement.TryGetValue(elementId, out var ops) ? ops : []));
+                    operandsByElement.TryGetValue(elementId, out var ops) ? ops : [])
+                {
+                    MoreParams = Bytes(reader, "MoreParamsBin"),
+                });
             }
         }
 
@@ -419,7 +460,10 @@ public sealed class VisiLogicProjectReader : IProjectReader
                         s.Sequence,
                         s.Comment,
                         s.IsReturn,
-                        elementsByStrip.TryGetValue(s.StripId, out var elements) ? elements : []))
+                        elementsByStrip.TryGetValue(s.StripId, out var elements) ? elements : [])
+                    {
+                        Label = s.Label,
+                    })
                     .ToList()))
             .ToList();
     }

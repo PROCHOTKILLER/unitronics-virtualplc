@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using VisionSimulator.Core.Memory;
 
 namespace VisionSimulator.Core.Project;
@@ -6,6 +7,8 @@ namespace VisionSimulator.Core.Project;
 /// <summary>Kody typów operandów zapisywane przez VisiLogic w kolumnach OprndType / Elmnt_Oprnd_Type.</summary>
 public static class VisiLogicOperandCodes
 {
+    public const int FloatConstant = 15;
+    public const int Label = 29;
     public const int HmiPage = 30;
     public const int Subroutine = 31;
 
@@ -30,7 +33,7 @@ public static class VisiLogicOperandCodes
     };
 
     // Stałe bezpośrednie: wartość leży w LdrOperands.OprndPowerUp pod kluczem (kod, adres).
-    private static readonly HashSet<int> ConstantCodes = [15, 34, 35, 37, 38];
+    private static readonly HashSet<int> ConstantCodes = [FloatConstant, 34, 35, 37, 38];
 
     public static bool TryGetOperandType(int code, out OperandType type) => MemoryCodes.TryGetValue(code, out type);
 
@@ -40,10 +43,20 @@ public static class VisiLogicOperandCodes
     {
         HmiPage => ElementOperandKind.HmiPage,
         Subroutine => ElementOperandKind.Subroutine,
+        Label => ElementOperandKind.Label,
         _ when IsConstant(code) => ElementOperandKind.Constant,
         _ when MemoryCodes.ContainsKey(code) => ElementOperandKind.Memory,
         _ => ElementOperandKind.Unknown,
     };
+
+    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
+    // Stała zmiennoprzecinkowa to 32 bity IEEE-754 zapisane jako liczba całkowita z zamienionymi słowami 16-bitowymi.
+    /// <summary>Dekoduje wartość OprndPowerUp stałej o kodzie <see cref="FloatConstant"/>.</summary>
+    public static double DecodeFloatConstant(long raw)
+    {
+        var bits = BitOperations.RotateLeft(unchecked((uint)raw), 16);
+        return BitConverter.UInt32BitsToSingle(bits);
+    }
 
     /// <summary>Parsuje tekst OprndPowerUp (liczba całkowita lub zmiennoprzecinkowa, ze znakami \0).</summary>
     public static bool TryParsePowerUp(string? raw, out long value)

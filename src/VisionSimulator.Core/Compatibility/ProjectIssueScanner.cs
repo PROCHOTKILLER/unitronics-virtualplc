@@ -57,6 +57,7 @@ public static class ProjectIssueScanner
                         continue;
                     }
 
+                    CheckFormula(element, place);
                     foreach (var operand in element.Operands)
                     {
                         CheckLadderOperand(operand, memory, place);
@@ -72,6 +73,17 @@ public static class ProjectIssueScanner
                     s,
                     rungNumber);
             }
+        }
+    }
+
+    private static void CheckFormula(LadderElement element, IssueGroup place)
+    {
+        if (element.Type == FormulaInstructions.FormulaOpcode && !FormulaInstructions.TryCompile(element, out _, out var error))
+        {
+            place.Add(
+                ProjectIssueKind.LadderElement,
+                "formuła, której nie udało się odczytać: " + error,
+                "Blok nie działa i nie zapisuje wyniku.");
         }
     }
 

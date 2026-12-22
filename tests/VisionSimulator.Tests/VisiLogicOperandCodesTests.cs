@@ -27,6 +27,7 @@ public sealed class VisiLogicOperandCodesTests
     [InlineData(15, ElementOperandKind.Constant)]
     [InlineData(34, ElementOperandKind.Constant)]
     [InlineData(38, ElementOperandKind.Constant)]
+    [InlineData(29, ElementOperandKind.Label)]
     [InlineData(30, ElementOperandKind.HmiPage)]
     [InlineData(31, ElementOperandKind.Subroutine)]
     [InlineData(8, ElementOperandKind.Unknown)]
@@ -35,6 +36,20 @@ public sealed class VisiLogicOperandCodesTests
     {
         Assert.Equal(expected, VisiLogicOperandCodes.Classify(code));
         Assert.False(VisiLogicOperandCodes.TryGetOperandType(code, out _));
+    }
+
+    [Theory]
+    [InlineData(16256, 1.0)]
+    [InlineData(17008, 60.0)]
+    [InlineData(16672, 10.0)]
+    [InlineData(17530, 1000.0)]
+    [InlineData(17761, 3600.0)]
+    [InlineData(240533577, 3.1415)]
+    [InlineData(603998580, 1000000.0)]
+    [InlineData(1717977062, 1.8)]
+    public void DecodeFloatConstant_SwapsWordsOfSingle(long raw, double expected)
+    {
+        Assert.Equal((float)expected, (float)VisiLogicOperandCodes.DecodeFloatConstant(raw));
     }
 
     [Theory]

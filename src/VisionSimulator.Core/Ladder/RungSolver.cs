@@ -15,7 +15,10 @@ internal static class RungSolver
     private const int MinIterationBudget = 8;
     private const int IterationsPerElement = 4;
 
-    /// <summary>Wykonuje szczebel; zwraca true, gdy zasilony element RET kończy bieżący podprogram.</summary>
+    /// <summary>
+    /// Wykonuje szczebel; zwraca true, gdy zasilony element RET kończy bieżący podprogram. Wykonany skok przerywa
+    /// szczebel i zostaje w <see cref="LadderExecution.IsJumpPending"/> — sprawdza się go przed wynikiem.
+    /// </summary>
     public static bool Execute(CompiledRung rung, LadderExecution execution)
     {
         var elements = rung.Elements;
@@ -82,6 +85,11 @@ internal static class RungSolver
                     break;
                 case InstructionRole.Action:
                     execution.ExecuteAction(element, power);
+                    if (execution.IsJumpPending)
+                    {
+                        return false;
+                    }
+
                     break;
             }
         }
@@ -157,6 +165,10 @@ internal static class RungSolver
             if (element.Definition.Role == InstructionRole.Action)
             {
                 execution.ExecuteAction(element, nodePowered);
+                if (execution.IsJumpPending)
+                {
+                    return true;
+                }
             }
             else if (nodePowered && (element.Xs > 0 || rung.IsReturnStrip))
             {

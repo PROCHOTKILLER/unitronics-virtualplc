@@ -182,13 +182,24 @@ internal static class LadderLayoutBuilder
             subroutineNames.TryAdd(subroutine.Id, subroutine.Name);
         }
 
-        var context = new NameContext(descriptions, displays, subroutineNames);
         var count = Math.Min(project.Subroutines.Count, program.Ordered.Length);
         var result = new LadderSubroutineLayout[count];
         for (var s = 0; s < count; s++)
         {
             var source = project.Subroutines[s];
             var compiled = program.Ordered[s];
+
+            // Skok jest lokalny dla podprogramu, więc etykiety rozwiązujemy w jego obrębie.
+            var labels = new Dictionary<int, string>();
+            for (var r = 0; r < source.Rungs.Count; r++)
+            {
+                var label = source.Rungs[r].Label;
+                labels.TryAdd(
+                    source.Rungs[r].StripId,
+                    label.Length > 0 ? label : "szczebel " + (r + 1).ToString(CultureInfo.InvariantCulture));
+            }
+
+            var context = new NameContext(descriptions, displays, subroutineNames, labels);
             var rungs = new LadderRungLayout[Math.Min(source.Rungs.Count, compiled.Rungs.Length)];
             for (var r = 0; r < rungs.Length; r++)
             {
@@ -229,7 +240,8 @@ internal static class LadderLayoutBuilder
                 {
                     LadderShape.HorizontalWire => Math.Max(1, dx),
                     LadderShape.VerticalWire => 0,
-                    _ => dx > 0 ? dx : defaultWidth,
+                    // Szerokość z kompilacji: ta sama, która wyznaczyła węzeł wyjściowy (RET nie ma wyjścia).
+                    _ => compiled.Elements[i].Width > 0 ? compiled.Elements[i].Width : (dx > 0 ? dx : defaultWidth),
                 };
             }
             else
@@ -274,7 +286,8 @@ internal static class LadderLayoutBuilder
     private sealed class NameContext(
         Dictionary<OperandAddress, string> descriptions,
         Dictionary<int, string> displays,
-        Dictionary<int, string> subroutines)
+        Dictionary<int, string> subroutines,
+        Dictionary<int, string> labels)
     {
         public LadderOperandLayout Describe(ElementOperand operand)
         {
@@ -285,9 +298,16 @@ internal static class LadderLayoutBuilder
                     return new LadderOperandLayout(memory.ToString(), memory, descriptions.GetValueOrDefault(memory, string.Empty));
                 case ElementOperandKind.Constant:
                     return new LadderOperandLayout(
-                        (operand.ConstantValue ?? 0).ToString(CultureInfo.InvariantCulture),
+                        operand.FloatValue is { } real
+                            ? real.ToString("0.######", CultureInfo.InvariantCulture)
+                            : (operand.ConstantValue ?? 0).ToString(CultureInfo.InvariantCulture),
                         null,
                         "stała");
+                case ElementOperandKind.Label:
+                    return new LadderOperandLayout(
+                        labels.GetValueOrDefault(operand.Address, "StripID " + address),
+                        null,
+                        "etykieta skoku");
                 case ElementOperandKind.HmiPage:
                     return new LadderOperandLayout("Ekran " + address, null, displays.GetValueOrDefault(operand.Address, string.Empty));
                 case ElementOperandKind.Subroutine:

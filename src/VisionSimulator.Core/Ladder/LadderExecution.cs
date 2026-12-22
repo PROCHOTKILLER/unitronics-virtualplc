@@ -24,7 +24,23 @@ internal sealed class LadderExecution(
     /// <summary>Maksymalne zagnieżdżenie wywołań podprogramów (ochrona przed rekurencją).</summary>
     public const int MaxCallDepth = 16;
 
+    /// <summary>Limit skoków w jednym skanie (ochrona przed nieskończoną pętlą skoków wstecz).</summary>
+    public const int MaxJumpsPerScan = 100_000;
+
     private int _callDepth;
+    private int _jumps;
+    private CompiledElement? _jumpSource;
+    private int _jumpStripId;
+
+    /// <summary>Wykonany właśnie skok kończy bieżący szczebel.</summary>
+    public bool IsJumpPending => _jumpSource is not null;
+
+    /// <summary>Żąda przejścia do szczebla o podanym StripID w bieżącym podprogramie.</summary>
+    public void RequestJump(CompiledElement element, int stripId)
+    {
+        _jumpSource = element;
+        _jumpStripId = stripId;
+    }
 
     public PlcMemory Memory { get; } = memory;
 
@@ -50,14 +66,41 @@ internal sealed class LadderExecution(
         }
     }
 
+    // [ARCHITEKTURA I ADR]
+    // Żądanie skoku jest lokalne dla podprogramu: odbiera je pętla, w której wykonał się szczebel ze skokiem,
+    // więc nie przenosi się przez CALL do wywołującego. Po przekroczeniu limitu każdy kolejny skok w tym skanie
+    // kończy swój podprogram.
     public void RunSubroutine(CompiledSubroutine subroutine)
     {
-        foreach (var rung in subroutine.Rungs)
+        var rungs = subroutine.Rungs;
+        var index = 0;
+        while (index < rungs.Length)
         {
-            if (RungSolver.Execute(rung, this))
+            var finished = RungSolver.Execute(rungs[index], this);
+            if (_jumpSource is { } source)
+            {
+                _jumpSource = null;
+                if (_jumps >= MaxJumpsPerScan)
+                {
+                    ReportAnomaly(source, "przekroczono limit skoków w skanie");
+                    return;
+                }
+
+                if (subroutine.RungIndexByStripId.TryGetValue(_jumpStripId, out var target))
+                {
+                    _jumps++;
+                    index = target;
+                    continue;
+                }
+
+                ReportAnomaly(source, "skok do nieistniejącej etykiety");
+            }
+            else if (finished)
             {
                 return;
             }
+
+            index++;
         }
     }
 
@@ -144,14 +187,17 @@ internal sealed class LadderExecution(
                 return operand.Constant;
             case ElementOperandKind.HmiPage:
             case ElementOperandKind.Subroutine:
+            case ElementOperandKind.Label:
                 return operand.RawAddress;
             default:
                 return 0;
         }
     }
 
+    // Rzutowanie na double jest konieczne: bez niego wspólnym typem obu gałęzi byłby float i liczby całkowite
+    // powyżej 2^24 traciłyby dokładność.
     public double ReadDouble(CompiledOperand operand) =>
-        operand.IsFloat ? Memory.GetFloat(operand.Address.Index) : ReadLong(operand);
+        operand.FloatConstant ?? (operand.IsFloat ? (double)Memory.GetFloat(operand.Address.Index) : ReadLong(operand));
 
     public void WriteBit(CompiledElement element, CompiledOperand operand, bool value)
     {
@@ -210,7 +256,7 @@ internal sealed class LadderExecution(
     /// <summary>Przepisuje wartość między operandami; gdy jeden z nich jest zmiennoprzecinkowy, bez utraty części ułamkowej po drodze.</summary>
     public void Copy(CompiledElement element, CompiledOperand source, CompiledOperand destination)
     {
-        if (source.IsFloat || destination.IsFloat)
+        if (source.IsReal || destination.IsFloat)
         {
             WriteDouble(element, destination, ReadDouble(source));
         }

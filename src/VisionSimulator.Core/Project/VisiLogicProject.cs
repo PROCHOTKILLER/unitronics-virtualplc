@@ -46,7 +46,11 @@ public sealed record HardwareModule(int Position, int RailIndex, string Model);
 public sealed record LadderSubroutine(int Id, string Name, IReadOnlyList<LadderRung> Rungs);
 
 /// <summary>Szczebel drabinki (tabela LdrStrips).</summary>
-public sealed record LadderRung(int StripId, int Sequence, string Comment, bool IsReturnStrip, IReadOnlyList<LadderElement> Elements);
+public sealed record LadderRung(int StripId, int Sequence, string Comment, bool IsReturnStrip, IReadOnlyList<LadderElement> Elements)
+{
+    /// <summary>Etykieta szczebla (LdrStrips.LblName), cel skoku; pusta, gdy szczebel jej nie ma.</summary>
+    public string Label { get; init; } = string.Empty;
+}
 
 /// <summary>Element LAD (tabela LdrElements) z operandami (LdrElmsOprs) w kolejności: wejścia, potem wyjścia.</summary>
 public sealed record LadderElement(
@@ -58,7 +62,11 @@ public sealed record LadderElement(
     int Dy,
     string MoreParamsStr,
     int MoreParamsLng,
-    IReadOnlyList<ElementOperand> Operands);
+    IReadOnlyList<ElementOperand> Operands)
+{
+    /// <summary>Binarne parametry elementu (LdrElements.MoreParamsBin); puste, gdy element ich nie ma.</summary>
+    public ReadOnlyMemory<byte> MoreParams { get; init; }
+}
 
 public enum ElementOperandKind
 {
@@ -67,6 +75,9 @@ public enum ElementOperandKind
     HmiPage,
     Subroutine,
     Unknown,
+
+    /// <summary>Etykieta skoku: adres to StripID szczebla docelowego.</summary>
+    Label,
 }
 
 /// <summary>Operand elementu LAD w postaci surowej (kod typu VisiLogic) i rozpoznanej.</summary>
@@ -77,7 +88,11 @@ public sealed record ElementOperand(
     int InIndex,
     ElementOperandKind Kind,
     OperandAddress? Memory,
-    long? ConstantValue);
+    long? ConstantValue)
+{
+    /// <summary>Wartość stałej zmiennoprzecinkowej; wtedy <see cref="ConstantValue"/> to jej część całkowita.</summary>
+    public double? FloatValue { get; init; }
+}
 
 /// <summary>Definicja operandu (tabela LdrOperands): opis i wartość po włączeniu zasilania.</summary>
 public sealed record OperandInfo(

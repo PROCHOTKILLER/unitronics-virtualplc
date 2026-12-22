@@ -30,6 +30,11 @@ internal static class ProgramCompiler
                 Rungs = [.. source.Rungs.Select(rung => CompileRung(rung, state))],
             };
 
+            for (var i = 0; i < source.Rungs.Count; i++)
+            {
+                subroutine.RungIndexByStripId.TryAdd(source.Rungs[i].StripId, i);
+            }
+
             ordered.Add(subroutine);
             if (!byId.TryAdd(subroutine.Id, subroutine))
             {
@@ -145,6 +150,7 @@ internal static class ProgramCompiler
 
             var inNode = grid.Get(element.Xs, element.Ys);
             var outNode = -1;
+            var width = 0;
             var span = Array.Empty<int>();
 
             switch (definition.Role)
@@ -159,11 +165,12 @@ internal static class ProgramCompiler
                     break;
                 case InstructionRole.Condition:
                 case InstructionRole.Action:
-                    outNode = grid.Get(element.Xs + (dx > 0 ? dx : definition.DefaultWidth), element.Ys);
+                    width = dx > 0 ? dx : DefaultWidthOf(source, element, definition);
+                    outNode = grid.Get(element.Xs + width, element.Ys);
                     break;
             }
 
-            elements[i] = Build(element, definition, operands, edgeSlot, inNode, outNode, span);
+            elements[i] = Build(element, definition, operands, edgeSlot, inNode, outNode, span, width);
         }
 
         return new CompiledRung
@@ -185,7 +192,8 @@ internal static class ProgramCompiler
         int edgeSlot,
         int inNode,
         int outNode,
-        int[] span) => new()
+        int[] span,
+        int width = 0) => new()
     {
         Id = source.Id,
         Type = source.Type,
@@ -198,7 +206,45 @@ internal static class ProgramCompiler
         InNode = inNode,
         OutNode = outNode,
         SpanNodes = span,
+        Width = width,
+        Formula = CompileFormula(source),
     };
+
+    // Błąd odczytu formuły zgłaszają: skaner zgodności (przy wczytaniu) i blok w skanie (anomalia).
+    private static FormulaExpression? CompileFormula(LadderElement source) =>
+        source.Type == FormulaInstructions.FormulaOpcode && FormulaInstructions.TryCompile(source, out var formula, out _)
+            ? formula
+            : null;
+
+    // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+    // Szerokość nieobsługiwanego elementu nie jest znana, a źle dobrana rozłączyłaby obwód. Kończy się on tam, gdzie
+    // w tym samym wierszu zaczyna się następny element albo stoi obejmujący go przewód pionowy.
+    private static int DefaultWidthOf(IReadOnlyList<LadderElement> rung, LadderElement element, InstructionDefinition definition)
+    {
+        if (!ReferenceEquals(definition, InstructionRegistry.NoOp))
+        {
+            return definition.DefaultWidth;
+        }
+
+        var next = int.MaxValue;
+        foreach (var other in rung)
+        {
+            if (other.Xs <= element.Xs || other.Xs >= next)
+            {
+                continue;
+            }
+
+            var coversRow = other.Type == InstructionRegistry.VerticalWireOpcode
+                ? element.Ys >= other.Ys && element.Ys <= other.Ys + Math.Max(1, other.Dy)
+                : element.Ys == other.Ys;
+            if (coversRow)
+            {
+                next = other.Xs;
+            }
+        }
+
+        return next == int.MaxValue ? definition.DefaultWidth : Math.Min(next - element.Xs, MaxSpan);
+    }
 
     private static InstructionDefinition Resolve(int opcode, CompilationState state)
     {
@@ -233,6 +279,7 @@ internal static class ProgramCompiler
                 Kind = kind,
                 Address = source.Memory ?? default,
                 Constant = source.ConstantValue ?? 0,
+                FloatConstant = source.FloatValue,
                 RawAddress = source.Address,
             };
         }

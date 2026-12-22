@@ -20,6 +20,12 @@ internal sealed class CompiledOperand
 
     public bool IsFloat => IsMemory && Address.Type == OperandType.MF;
 
+    /// <summary>Wartość stałej zmiennoprzecinkowej; null dla pozostałych operandów.</summary>
+    public double? FloatConstant { get; init; }
+
+    /// <summary>Operand niosący liczbę zmiennoprzecinkową: rejestr MF albo stała zmiennoprzecinkowa.</summary>
+    public bool IsReal => IsFloat || FloatConstant is not null;
+
     public bool IsTimer => IsMemory && Address.Type == OperandType.T;
 
     public bool IsCounter => IsMemory && Address.Type == OperandType.C;
@@ -53,6 +59,12 @@ internal sealed class CompiledElement
 
     /// <summary>Węzły obejmowane przez przewód poziomy (po prawej od wejścia) lub pionowy (łącznie z początkiem).</summary>
     public int[] SpanNodes { get; init; } = [];
+
+    /// <summary>Szerokość styku, porównania lub bloku w polach siatki 2D; 0 w szczeblu liniowym i dla przewodów.</summary>
+    public int Width { get; init; }
+
+    /// <summary>Wyrażenie bloku formuły; null dla innych elementów i dla formuły, której nie udało się odczytać.</summary>
+    public FormulaExpression? Formula { get; init; }
 }
 
 /// <summary>Szczebel po kompilacji: tryb liniowy albo siatka 2D z gotową numeracją węzłów.</summary>
@@ -111,6 +123,9 @@ internal sealed class CompiledSubroutine
     public required string Name { get; init; }
 
     public required CompiledRung[] Rungs { get; init; }
+
+    /// <summary>Indeks szczebla w <see cref="Rungs"/> według StripID (cel skoku do etykiety).</summary>
+    public Dictionary<int, int> RungIndexByStripId { get; init; } = new();
 }
 
 /// <summary>Wartość początkowa operandu stosowana przy pierwszym skanie.</summary>

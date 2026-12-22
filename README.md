@@ -4,7 +4,7 @@ A desktop Soft-PLC and HMI simulator for **Unitronics Vision** controllers (defa
 
 Version 2 is a complete rewrite in **.NET 10 / WPF (MVVM)**. The previous .NET Framework 4.0 line (tags `v0.0.3`–`v0.0.17`) is preserved on the [`legacy/net40`](../../tree/legacy/net40) branch.
 
-![Version](https://img.shields.io/badge/version-v0.2.12-green.svg)
+![Version](https://img.shields.io/badge/version-v0.2.13-green.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20x86-lightgrey.svg)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4.svg)
 
@@ -13,7 +13,7 @@ Version 2 is a complete rewrite in **.NET 10 / WPF (MVVM)**. The previous .NET F
 ## Features
 - **Project import:** `.vlp` (ZIP container) and `.udb` (Jet database) — hardware, subroutines, rungs and LAD elements, operand descriptions, HMI displays, display jumps, touch and visibility operands. A schema export (Markdown, structure only, no data values) helps with unsupported tables.
 - **Compatibility list:** after a project is loaded, the "Projekt" tab lists the places that behave differently than on the controller: ladder elements that are skipped, operands of an unknown type or outside the memory layout, calls and jumps to missing subroutines and displays, and simplified HMI elements. Each entry gives the subroutine and rung or the display, and the effect; "Pokaż" opens the rung in the ladder view.
-- **Ladder interpreter:** contacts, coils, SET/RESET, timers, counters, comparisons, MOV, indirect addressing (vector load and store with an offset), arithmetic, linearization, CALL/RET and Load HMI Display. Rungs follow the order of the code compiled by VisiLogic: contacts use the bit states from before the rung, while blocks and comparisons see the results of the blocks above them. The program is compiled once on load, and unsupported elements and runtime anomalies are reported without stopping the scan.
+- **Ladder interpreter:** contacts, coils, SET/RESET, timers, counters, comparisons, MOV, indirect addressing, vector operations (fill, copy, find, compare, min/max, with offsets), byte operations, bit and shift operations, bit/number and BCD conversions, integer and floating-point arithmetic and math, formula blocks, linearization, jumps to labels, CALL/RET and Load HMI Display. Rungs follow the order of the code compiled by VisiLogic: contacts use the bit states from before the rung, while blocks and comparisons see the results of the blocks above them. The program is compiled once on load, and unsupported elements and runtime anomalies are reported without stopping the scan.
 - **Scan cycle** on a dedicated thread (default 25 ms): plant simulation → Modbus inputs → virtual inputs → input forces → system bits → HMI display status (SI 252 current, SI 251 previous, using the controller display numbers) → ladder → output forces → ASCII text refresh → trend samples → HMI display jumps.
 - **Retained memory and power loss:** MB, MI, ML, DW, MF, timers and counters are kept in a file per project, as the controller battery does, and restored when the same project is loaded again. The "Zanik zasilania" button turns the controller power off and on: the remaining operands are cleared, PCOM clients are disconnected, and the first scan sets SB 2 again. RESET clears the whole memory, like *Initialize & Reset* in VisiLogic.
 - **Live ladder view:** energised wires, contacts, coils and blocks with the current operand values, one subroutine at a time.

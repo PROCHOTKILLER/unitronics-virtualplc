@@ -16,16 +16,6 @@ internal static class UnsupportedNames
 
     private static readonly Dictionary<int, string> LadderElements = new()
     {
-        [213] = "Store Direct/Reset",
-        [600] = "etykieta skoku (Label)",
-        [1205] = "Vector Fill",
-        [1210] = "Vector Get Min",
-        [1212] = "Vector Find",
-        [1213] = "Vector Copy",
-        [1219] = "Vector Compare",
-        [1220] = "Vector Offset Fill",
-        [1221] = "Vector Offset Copy",
-        [1226] = "Vector Offset Copy (pamięć)",
         [1400] = "COM Init",
         [1402] = "Data Tables",
         [1403] = "Data Tables",
@@ -34,7 +24,6 @@ internal static class UnsupportedNames
         [1407] = "Ethernet",
         [1408] = "Ethernet",
         [1417] = "Ethernet",
-        [1636] = "formuła",
         [1640] = "Struct",
         [1641] = "UniCAN",
         [1644] = "UniCAN",

@@ -13,7 +13,7 @@ public sealed class ProjectIssueScannerTests
     private const int CallOpcode = 601;
     private const int LoadDisplayOpcode = 603;
     private const int UnknownOpcode = 9999;
-    private const int UnknownOperandCode = 29;
+    private const int UnknownOperandCode = 26;
 
     private static IReadOnlyList<ProjectIssue> Scan(VisiLogicProject project) =>
         ProjectIssueScanner.Scan(project, new PlcMemory(PlcMemoryLayout.V350));
@@ -107,9 +107,18 @@ public sealed class ProjectIssueScannerTests
             Linear(3, 200, Mem(OperandType.MB, 8192)))));
 
         Assert.Equal(
-            ["operand nieznanego typu (kod 29, adres 4)", "MB 8192 poza pamięcią układu V350"],
+            ["operand nieznanego typu (kod 26, adres 4)", "MB 8192 poza pamięcią układu V350"],
             issues.Select(issue => issue.Description));
         Assert.All(issues, issue => Assert.Equal(ProjectIssueKind.LadderOperand, issue.Kind));
+    }
+
+    [Fact]
+    public void Scan_UnreadableFormula_IsReported()
+    {
+        var issue = Assert.Single(Scan(MainProject(Rung(Linear(1, 1636, Mem(OperandType.MI, 0))))));
+
+        Assert.Equal(ProjectIssueKind.LadderElement, issue.Kind);
+        Assert.StartsWith("formuła, której nie udało się odczytać", issue.Description, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -183,7 +192,7 @@ public sealed class ProjectIssueScannerTests
 
         Assert.Equal(
             [
-                "operand nieznanego typu (kod 29, adres 4)",
+                "operand nieznanego typu (kod 26, adres 4)",
                 "MI 4096 poza pamięcią układu V350",
                 "MB 8192 poza pamięcią układu V350",
                 "MB 8193 poza pamięcią układu V350",
