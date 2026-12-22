@@ -5,7 +5,8 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <RootNamespace>VisionSimulator.App</RootNamespace>
-    <AssemblyName>VisionSimulator</AssemblyName>
+    <!-- Plik wykonywalny programu: virtualplc.exe (nazwa zgodna z repozytorium unitronics-virtualplc). -->
+    <AssemblyName>virtualplc</AssemblyName>
     <!-- Dwie architektury: domyślnie win-x64 (provider ACE 16.0, wymaga Access Database Engine x64),
          wersja zapasowa win-x86 (wbudowany Jet 4.0) przez "-r win-x86". PlatformTarget wynika z RID. -->
     <RuntimeIdentifiers>win-x64;win-x86</RuntimeIdentifiers>

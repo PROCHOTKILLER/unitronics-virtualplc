@@ -4,7 +4,7 @@ A desktop Soft-PLC and HMI simulator for **Unitronics Vision** controllers (defa
 
 Version 2 is a complete rewrite in **.NET 10 / WPF (MVVM)**. The previous .NET Framework 4.0 line (tags `v0.0.3`–`v0.0.17`) is preserved on the [`legacy/net40`](../../tree/legacy/net40) branch.
 
-![Version](https://img.shields.io/badge/version-v0.2.0-green.svg)
+![Version](https://img.shields.io/badge/version-v0.2.2-green.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20x86-lightgrey.svg)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4.svg)
 
@@ -33,10 +33,12 @@ Run the commands from the repository root (it contains a single `*.slnx` solutio
 dotnet build
 dotnet test
 
-# Single-file, self-contained executables
-dotnet publish src/VisionSimulator.App -c Release -r win-x64 --self-contained true -o publish\VisionSimulator-x64
-dotnet publish src/VisionSimulator.App -c Release -r win-x86 --self-contained true -o publish\VisionSimulator-x86
+# Single-file, self-contained executables (virtualplc.exe)
+dotnet publish src/VisionSimulator.App -c Release -r win-x64 --self-contained true -o publish\virtualplc-win-x64
+dotnet publish src/VisionSimulator.App -c Release -r win-x86 --self-contained true -o publish\virtualplc-win-x86
 ```
+Both builds produce an executable named `virtualplc.exe`; the architecture is part of the output directory name.
+
 In Visual Studio, set `VisionSimulator.App` as the startup project (F5 runs the x64 build).
 
 ## Configuration
