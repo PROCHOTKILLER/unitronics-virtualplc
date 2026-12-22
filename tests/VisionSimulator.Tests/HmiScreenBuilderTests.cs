@@ -30,8 +30,10 @@ public sealed class HmiScreenBuilderTests
         int touchType = HmiElement.DefaultTouchOperandType,
         bool keypad = false,
         int hatchStyle = 0,
-        HmiElementStyle? style = null) =>
-        new(1, type, varType, text, xs, ys, dx, dy, colorBack, colorFore, varOperandType, varOperandAddress, touchType, touch, -1, keypad, hatchStyle, style);
+        HmiElementStyle? style = null,
+        int visible = -1,
+        int visibleType = HmiElement.DefaultVisibleOperandType) =>
+        new(1, type, varType, text, xs, ys, dx, dy, colorBack, colorFore, varOperandType, varOperandAddress, touchType, touch, visible, keypad, hatchStyle, style, visibleType);
 
     private static HmiScreen Build(PlcMemory memory, params HmiElement[] elements) =>
         HmiScreenBuilder.Build(new HmiDisplay(7, "Ekran", 0, elements, []), memory);
@@ -173,6 +175,48 @@ public sealed class HmiScreenBuilderTests
         Assert.Equal(new OperandAddress(OperandType.O, 4), screen.Items[0].TouchAddress);
         Assert.Equal(new OperandAddress(OperandType.MB, 2), screen.Items[1].TouchAddress);
         Assert.Null(screen.Items[2].TouchAddress);
+    }
+
+    [Fact]
+    public void Build_HidesElementWhileVisibilityBitIsSet()
+    {
+        var memory = NewMemory();
+        var elements = new[] { Element(4, text: "A"), Element(11, text: "B", touch: 9, visible: 3), Element(4, text: "C") };
+
+        Assert.Equal("ABC", string.Concat(Build(memory, elements).Items.Select(i => i.Text)));
+
+        memory.SetBit(new OperandAddress(OperandType.MB, 3), true);
+        var hidden = Build(memory, elements);
+        Assert.Equal("AC", string.Concat(hidden.Items.Select(i => i.Text)));
+        Assert.All(hidden.Items, i => Assert.Null(i.TouchAddress));
+
+        memory.SetBit(new OperandAddress(OperandType.MB, 3), false);
+        Assert.Equal(3, Build(memory, elements).Items.Count);
+    }
+
+    [Fact]
+    public void Build_VisibilityUsesOperandTypeFromProject()
+    {
+        var memory = NewMemory();
+        memory.SetBit(new OperandAddress(OperandType.O, 2), true);
+
+        Assert.Empty(Build(memory, Element(4, visible: 2, visibleType: CodeO)).Items);
+        Assert.Single(Build(memory, Element(4, visible: 2)).Items);
+    }
+
+    [Fact]
+    public void Build_ElementWithUnusableVisibilityOperandStaysVisible()
+    {
+        var memory = NewMemory();
+        memory.SetNumber(new OperandAddress(OperandType.MI, 2), 1);
+
+        var screen = Build(
+            memory,
+            Element(4, visible: 2, visibleType: CodeMi),
+            Element(4, visible: 1_000_000),
+            Element(4, visible: 2, visibleType: 9999));
+
+        Assert.Equal(3, screen.Items.Count);
     }
 
     [Fact]

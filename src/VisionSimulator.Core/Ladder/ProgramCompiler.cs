@@ -173,6 +173,7 @@ internal static class ProgramCompiler
             Elements = elements,
             NodeCount = nodes?.Count ?? 0,
             SeedNodes = [.. seeds],
+            Networks = nodes is null ? [] : RungNetworkBuilder.Build(elements, nodes.Count),
             TraceIndex = state.Rungs++,
         };
     }

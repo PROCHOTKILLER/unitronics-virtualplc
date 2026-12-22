@@ -34,6 +34,7 @@ public static class ProjectOperandCatalog
             {
                 AddDisplay(displays, element.VarOperandType, element.VarOperandAddress, display.Id);
                 AddDisplay(displays, element.TouchOperandType, element.TouchOperandAddress, display.Id);
+                AddDisplay(displays, element.VisibleOperandType, element.VisibleOperandAddress, display.Id);
             }
         }
 

@@ -38,7 +38,10 @@ public static class HmiScreenBuilder
         var items = new List<HmiRenderItem>(display.Elements.Count);
         foreach (var element in display.Elements)
         {
-            items.Add(BuildItem(element, memory, colors));
+            if (!IsHidden(element, memory))
+            {
+                items.Add(BuildItem(element, memory, colors));
+            }
         }
 
         return new HmiScreen(
@@ -48,12 +51,17 @@ public static class HmiScreenBuilder
             items);
     }
 
+    // [INTENCJA I POWÓD DZIAŁANIA]
+    // Bit ukrywania z projektu: stan 1 chowa element razem z jego dotykiem i wpisem wartości, stan 0 go pokazuje.
+    // Operand niebitowy, nieznany lub spoza pamięci nie ma stanu, więc element pozostaje widoczny.
+    private static bool IsHidden(HmiElement element, PlcMemory memory) =>
+        element.VisibleOperandAddress >= 0
+        && VisiLogicOperandCodes.TryGetOperandType(element.VisibleOperandType, out var type)
+        && ReadBit(memory, new OperandAddress(type, element.VisibleOperandAddress));
+
     private static HmiRenderItem BuildItem(HmiElement element, PlcMemory memory, HmiPalette palette)
     {
         var kind = HmiElementKindResolver.Resolve(element);
-
-        // [ZADANIA DO WYKONANIA (TODO)]
-        // VisibleOperandAddress: semantyka (typ operandu, negacja) jest niepotwierdzona, więc element jest zawsze widoczny.
         var (x, y, width, height) = Clip(element);
 
         OperandAddress? operand = null;

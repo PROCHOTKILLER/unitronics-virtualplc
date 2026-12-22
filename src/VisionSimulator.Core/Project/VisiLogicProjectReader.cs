@@ -380,7 +380,8 @@ public sealed class VisiLogicProjectReader : IProjectReader
         // [ARCHITEKTURA I ADR]
         // HMI_Operands i HMIJumps czytamy osobno: brak którejś z nich (starszy format, eksport .vld) daje ostrzeżenie,
         // a ekrany nadal się wczytują — dotyk wtedy jako MB z HMI_Elements, bez skoków ekranów.
-        var touchOperands = TryRead(warnings, "HMI_Operands", () => ReadTouchOperands(connection), new Dictionary<int, (int Type, int Address)>());
+        var elementOperands = TryRead(
+            warnings, "HMI_Operands", () => ReadElementOperands(connection), new Dictionary<(int ElementId, int Purpose), (int Type, int Address)>());
         var jumpsByDisplay = TryRead(warnings, "HMIJumps", () => ReadJumps(connection), new Dictionary<int, List<HmiJump>>());
 
         // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
@@ -408,15 +409,15 @@ public sealed class VisiLogicProjectReader : IProjectReader
                 }
 
                 var elementId = Int(reader, "ID");
-                var touchAddress = Int(reader, "TouchOprndAddr", -1);
-                var touchType = HmiElement.DefaultTouchOperandType;
-                if (touchOperands.TryGetValue(elementId, out var link))
-                {
-                    // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-                    // HMI_Operands (rola 2 = dotyk) ma pierwszeństwo: podaje typ operandu, a adres uzupełnia brak w HMI_Elements.
-                    touchType = link.Type;
-                    touchAddress = link.Address;
-                }
+
+                // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+                // HMI_Operands ma pierwszeństwo: podaje typ operandu, a adres uzupełnia brak w HMI_Elements.
+                var (touchType, touchAddress) = elementOperands.TryGetValue((elementId, TouchPurpose), out var touch)
+                    ? touch
+                    : (HmiElement.DefaultTouchOperandType, Int(reader, "TouchOprndAddr", -1));
+                var (visibleType, visibleAddress) = elementOperands.TryGetValue((elementId, VisibilityPurpose), out var visible)
+                    ? visible
+                    : (HmiElement.DefaultVisibleOperandType, Int(reader, "VisibleOpAddr", -1));
 
                 list.Add(new HmiElement(
                     elementId,
@@ -433,10 +434,11 @@ public sealed class VisiLogicProjectReader : IProjectReader
                     Int(reader, "VarOprndAddr"),
                     touchType,
                     touchAddress,
-                    Int(reader, "VisibleOpAddr", -1),
+                    visibleAddress,
                     Int(reader, "VarKeyPadEntry") != 0,
                     Int(reader, "HatchStyle"),
-                    HmiPropertyBag.TryParse(Bytes(reader, "Binary"))));
+                    HmiPropertyBag.TryParse(Bytes(reader, "Binary")),
+                    visibleType));
             }
         }
 
@@ -483,17 +485,21 @@ public sealed class VisiLogicProjectReader : IProjectReader
     private static string ColumnOr(HashSet<string> columns, string column, string fallback) =>
         columns.Contains(column) ? $"[{column}]" : $"{fallback} AS [{column}]";
 
-    private static Dictionary<int, (int Type, int Address)> ReadTouchOperands(OleDbConnection connection)
+    // Role operandu elementu HMI (HMI_Operands.OprndPurpose).
+    private const int TouchPurpose = 2;
+    private const int VisibilityPurpose = 5;
+
+    private static Dictionary<(int ElementId, int Purpose), (int Type, int Address)> ReadElementOperands(OleDbConnection connection)
     {
-        const int TouchPurpose = 2;
-        var links = new Dictionary<int, (int Type, int Address)>();
+        var links = new Dictionary<(int ElementId, int Purpose), (int Type, int Address)>();
         using var reader = Execute(connection, "SELECT ElementID, OprndType, OprndAddr, OprndPurpose FROM HMI_Operands");
         while (reader.Read())
         {
             var address = Int(reader, "OprndAddr", -1);
-            if (Int(reader, "OprndPurpose") == TouchPurpose && address >= 0)
+            var purpose = Int(reader, "OprndPurpose");
+            if (purpose is TouchPurpose or VisibilityPurpose && address >= 0)
             {
-                links.TryAdd(Int(reader, "ElementID"), (Int(reader, "OprndType", HmiElement.DefaultTouchOperandType), address));
+                links.TryAdd((Int(reader, "ElementID"), purpose), (Int(reader, "OprndType", HmiElement.DefaultTouchOperandType), address));
             }
         }
 

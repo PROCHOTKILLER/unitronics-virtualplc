@@ -114,7 +114,10 @@ public sealed record HmiJump(int DisplayId, int Order, int OperandTypeCode, int 
     public const int DisplayTargetCode = VisiLogicOperandCodes.HmiPage;
 }
 
-/// <summary>Element ekranu HMI (tabela HMI_Elements) w postaci surowej; typ operandu dotyku z HMI_Operands (rola 2).</summary>
+/// <summary>
+/// Element ekranu HMI (tabela HMI_Elements) w postaci surowej; typy operandów dotyku i ukrywania z HMI_Operands
+/// (role 2 i 5). Bit ukrywania w stanie 1 chowa element.
+/// </summary>
 public sealed record HmiElement(
     int Id,
     int Type,
@@ -133,8 +136,12 @@ public sealed record HmiElement(
     int VisibleOperandAddress,
     bool KeypadEntry,
     int HatchStyle = 0,
-    HmiElementStyle? Style = null)
+    HmiElementStyle? Style = null,
+    int VisibleOperandType = HmiElement.DefaultVisibleOperandType)
 {
     /// <summary>Kod typu operandu MB w VisiLogic — domyślny typ dotyku, gdy HMI_Operands go nie podaje.</summary>
     public const int DefaultTouchOperandType = 1;
+
+    /// <summary>Kod typu operandu MB w VisiLogic — domyślny typ bitu ukrywania, gdy HMI_Operands go nie podaje.</summary>
+    public const int DefaultVisibleOperandType = 1;
 }

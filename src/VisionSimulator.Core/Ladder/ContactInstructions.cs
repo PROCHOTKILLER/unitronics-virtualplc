@@ -46,7 +46,7 @@ internal static class ContactInstructions
     // Porównanie wykonywane jest w double, gdy którykolwiek operand jest typu MF, w przeciwnym razie w long
     // (bez utraty precyzji dla rejestrów 32-bitowych).
     private static InstructionDefinition Compare(int opcode, string name, Func<int, bool> accept) =>
-        new(opcode, name, InstructionRole.Condition, CompareWidth, Condition: (element, execution) =>
+        new(opcode, name, InstructionRole.Condition, CompareWidth, ReadsLive: true, Condition: (element, execution) =>
         {
             if (element.Operands.Length < 2)
             {

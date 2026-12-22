@@ -69,8 +69,21 @@ internal sealed class CompiledRung
     /// <summary>Węzły lewej szyny zasilającej (X = 0), zasilone zawsze.</summary>
     public int[] SeedNodes { get; init; } = [];
 
+    /// <summary>Sieci szczebla 2D w kolejności wykonania; puste w szczeblu liniowym.</summary>
+    public RungNetwork[] Networks { get; init; } = [];
+
     /// <summary>Numer szczebla w całym programie (indeks śladu wykonania <see cref="RungTrace"/>).</summary>
     public int TraceIndex { get; init; }
+}
+
+/// <summary>Sieć szczebla 2D: elementy połączone ze sobą, wykonywane razem przed następną siecią.</summary>
+internal sealed class RungNetwork
+{
+    /// <summary>Indeksy elementów sieci w <see cref="CompiledRung.Elements"/>.</summary>
+    public required int[] Members { get; init; }
+
+    /// <summary>Indeksy porównań, akcji i RET w kolejności wykonania.</summary>
+    public required int[] Steps { get; init; }
 }
 
 /// <summary>Ślad ostatniego wykonania szczebla dla widoku drabinki: zasilenie wejścia i wyjścia oraz stan warunku każdego elementu.</summary>

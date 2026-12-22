@@ -2,12 +2,12 @@ namespace VisionSimulator.Core.Ladder;
 
 /// <summary>
 /// Rozwiązuje jeden szczebel drabinki: wylicza stany warunków, propaguje moc przez siatkę 2D (albo szereg
-/// w trybie liniowym) i wykonuje akcje w kolejności elementów.
+/// w trybie liniowym) i wykonuje akcje sieć po sieci.
 /// </summary>
 /// <remarks>
 /// [ARCHITEKTURA I ADR]
-/// Topologia (numeracja węzłów, rozpiętość przewodów) jest wyznaczana raz, przy kompilacji programu.
-/// W skanie solver operuje wyłącznie na tablicy flag zasilenia węzłów.
+/// Topologia (numeracja węzłów, rozpiętość przewodów) i kolejność wykonania (<see cref="RungNetworkBuilder"/>) są
+/// wyznaczane raz, przy kompilacji programu. W skanie solver operuje wyłącznie na tablicach flag.
 /// </remarks>
 internal static class RungSolver
 {
@@ -32,10 +32,12 @@ internal static class RungSolver
         conditions = conditions[..elements.Length];
 
         // [INTENCJA I POWÓD DZIAŁANIA]
-        // Warunki liczone są raz na szczebel, przed propagacją mocy, aby zbocza P/N były deterministyczne.
+        // Styki liczone są raz na szczebel, przed akcjami: sterownik ocenia je według stanu bitów sprzed szczebla,
+        // a zbocza P/N są deterministyczne. Porównania w siatce 2D czekają na swoją kolej w sieci.
         for (var i = 0; i < elements.Length; i++)
         {
-            if (elements[i].Definition.Role == InstructionRole.Condition)
+            var definition = elements[i].Definition;
+            if (definition.Role == InstructionRole.Condition && !(rung.Is2D && definition.ReadsLive))
             {
                 conditions[i] = execution.EvaluateCondition(elements[i]);
             }
@@ -91,12 +93,8 @@ internal static class RungSolver
     // Siatka 2D: węzły (x, y) są numerowane przy kompilacji. Lewa szyna (x = 0) jest zasilona. Moc przechodzi:
     // przez przewód poziomy na kolejne węzły w prawo, przez przewód pionowy na wszystkie jego węzły (gdy którykolwiek
     // jest zasilony), przez przewodzący styk/porównanie oraz przez blok akcji na jego węzeł wyjściowy.
-    // Relaksacja powtarza przebieg do braku zmian; limit iteracji (4 na element + 8) chroni przed pętlą
-    // przy uszkodzonej geometrii.
-    private static bool ExecuteGrid(CompiledRung rung, ReadOnlySpan<bool> conditions, LadderExecution execution, RungTrace? trace)
+    private static bool ExecuteGrid(CompiledRung rung, Span<bool> conditions, LadderExecution execution, RungTrace? trace)
     {
-        var elements = rung.Elements;
-
         Span<bool> powered = rung.NodeCount <= StackLimit * 2
             ? stackalloc bool[StackLimit * 2]
             : new bool[rung.NodeCount];
@@ -107,46 +105,93 @@ internal static class RungSolver
             powered[seed] = true;
         }
 
-        var budget = (elements.Length * IterationsPerElement) + MinIterationBudget;
-        var changed = true;
-        for (var iteration = 0; changed && iteration < budget; iteration++)
+        var returned = false;
+        foreach (var network in rung.Networks)
         {
-            changed = false;
-            for (var i = 0; i < elements.Length; i++)
+            if (ExecuteNetwork(rung, network, conditions, powered, execution))
             {
-                changed |= Propagate(elements[i], conditions[i], powered);
+                returned = true;
+                break;
             }
         }
 
+        // [INTENCJA I POWÓD DZIAŁANIA]
+        // Ślad powstaje po akcjach, bo porównania liczone są między nimi. Zasilenie węzłów tylko przybywa, więc stan
+        // końcowy wejścia akcji jest tym, z którym została wykonana. Sieci za zasilonym RET zostają bez zasilenia.
         if (trace is not null)
         {
             TraceGrid(rung, conditions, powered, execution.Stamp, trace);
         }
 
-        foreach (var element in elements)
-        {
-            var nodePowered = powered[element.InNode];
-            switch (element.Definition.Role)
-            {
-                case InstructionRole.Return:
-                    // RET na początku szczebla (X = 0) wykonuje się tylko w szczeblu zamykającym podprogram.
-                    if (nodePowered && (element.Xs > 0 || rung.IsReturnStrip))
-                    {
-                        return true;
-                    }
+        return returned;
+    }
 
-                    break;
-                case InstructionRole.Action:
-                    execution.ExecuteAction(element, nodePowered);
-                    break;
+    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
+    // Plan sieci ustawia porównanie przed pierwszą akcją, do której prowadzi, dlatego przed każdą akcją wystarczy
+    // rozprowadzić moc z dotychczas znanych warunków; wynik na wejściu tej akcji jest już ostateczny.
+    private static bool ExecuteNetwork(
+        CompiledRung rung,
+        RungNetwork network,
+        Span<bool> conditions,
+        Span<bool> powered,
+        LadderExecution execution)
+    {
+        var stale = true;
+        foreach (var index in network.Steps)
+        {
+            var element = rung.Elements[index];
+            if (element.Definition.Role == InstructionRole.Condition)
+            {
+                conditions[index] = execution.EvaluateCondition(element);
+                stale |= conditions[index];
+                continue;
             }
+
+            if (stale)
+            {
+                PropagateNetwork(rung, network, conditions, powered);
+                stale = false;
+            }
+
+            var nodePowered = powered[element.InNode];
+            if (element.Definition.Role == InstructionRole.Action)
+            {
+                execution.ExecuteAction(element, nodePowered);
+            }
+            else if (nodePowered && (element.Xs > 0 || rung.IsReturnStrip))
+            {
+                // RET na początku szczebla (X = 0) wykonuje się tylko w szczeblu zamykającym podprogram.
+                return true;
+            }
+        }
+
+        if (stale)
+        {
+            PropagateNetwork(rung, network, conditions, powered);
         }
 
         return false;
     }
 
+    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
+    // Relaksacja powtarza przebieg do braku zmian; limit iteracji (4 na element + 8) chroni przed pętlą
+    // przy uszkodzonej geometrii.
+    private static void PropagateNetwork(CompiledRung rung, RungNetwork network, ReadOnlySpan<bool> conditions, Span<bool> powered)
+    {
+        var budget = (network.Members.Length * IterationsPerElement) + MinIterationBudget;
+        var changed = true;
+        for (var iteration = 0; changed && iteration < budget; iteration++)
+        {
+            changed = false;
+            foreach (var index in network.Members)
+            {
+                changed |= Propagate(rung.Elements[index], conditions[index], powered);
+            }
+        }
+    }
+
     // [INTENCJA I POWÓD DZIAŁANIA]
-    // Ślad dla widoku drabinki zapisywany jest przed akcjami: RET może zakończyć szczebel wcześniej, a stan
+    // Ślad szczebla liniowego zapisywany jest przed akcjami: RET może zakończyć szczebel wcześniej, a stan
     // zasilenia jest już ustalony. Akcje i RET dostają zasilenie wejścia (to samo, co otrzymują w wykonaniu).
     private static void TraceSeries(CompiledRung rung, ReadOnlySpan<bool> conditions, bool power, long stamp, RungTrace trace)
     {
