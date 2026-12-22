@@ -27,8 +27,10 @@ public sealed class PcomServerOptions
     /// <summary>Czas bezczynności połączenia w sekundach, po którym serwer je zamyka; 0 wyłącza limit.</summary>
     public int IdleTimeoutSeconds { get; set; } = 60;
 
-    /// <summary>Nazwa zwracana w odpowiedzi na polecenie ID.</summary>
-    public string PlcName { get; set; } = "virtual";
+    /// <summary>
+    /// Dane odpowiedzi <c>ID</c> podane na stałe; puste = według modelu z wczytanego projektu, a bez niego <c>virtual</c>.
+    /// </summary>
+    public string? PlcName { get; set; }
 
     public IPEndPoint ToEndPoint()
     {

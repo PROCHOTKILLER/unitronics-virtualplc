@@ -43,6 +43,18 @@ public sealed class PcomServerTests
     }
 
     [Fact]
+    public async Task Server_IdentifiesWithControllerModel()
+    {
+        await using var fixture = await ServerFixture.StartAsync();
+        using var client = await fixture.ConnectAsync();
+        fixture.Server.SetControllerModel("V350-35-R34");
+
+        var response = await ExchangeAsync(client, PcomAsciiCodec.BuildRequest("00", "ID", string.Empty));
+
+        Assert.Equal(PcomAsciiCodec.BuildResponse("00", "ID", "35R34 B00401400B"), response);
+    }
+
+    [Fact]
     public async Task Server_WritesAndReadsMemory_UnderMemoryLock()
     {
         await using var fixture = await ServerFixture.StartAsync();

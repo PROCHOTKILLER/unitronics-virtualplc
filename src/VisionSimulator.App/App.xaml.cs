@@ -59,7 +59,7 @@ public partial class App : Application
         // [ARCHITEKTURA I ADR]
         // Kolejność rejestracji IScanStep = kolejność wykonania w skanie (PlcEngine pobiera GetServices<IScanStep>()):
         // symulacja obiektu (wejścia z wyjść poprzedniego skanu) -> wejścia od klientów Modbus -> wirtualne wejścia
-        // użytkownika -> wymuszenia wejść -> bity systemowe -> numer ekranu HMI (SI 252/251) -> drabinka ->
+        // użytkownika -> wymuszenia wejść -> bity systemowe -> zegar (SI 30–38) -> numer ekranu HMI (SI 252/251) -> drabinka ->
         // wymuszenia wyjść -> odświeżenie tekstów ASCII -> próbki trendów -> skoki ekranów HMI. Każdy kolejny etap wejść
         // ma pierwszeństwo przed poprzednim: profil, Modbus, ustawienie ręczne, wymuszenie; kroki HMI na końcu widzą
         // wartości po drabince i wymuszeniach.
@@ -77,11 +77,14 @@ public partial class App : Application
         builder.Services.AddSingleton<HmiJumpStep>();
         builder.Services.AddSingleton<LadderInterpreter>();
         builder.Services.AddSingleton<SystemBitsStep>();
+        builder.Services.AddSingleton(new PlcClock(TimeProvider.System));
+        builder.Services.AddSingleton<SystemClockStep>();
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<PlantSimulationStep>());
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<ModbusInputs>());
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<VirtualInputs>());
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<ForceTable>().BeforeLogic);
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<SystemBitsStep>());
+        builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<SystemClockStep>());
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<HmiDisplayStatusStep>());
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<LadderInterpreter>());
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<ForceTable>().AfterLogic);
@@ -97,7 +100,8 @@ public partial class App : Application
             TimeSpan.FromMilliseconds(Math.Max(1, sp.GetRequiredService<IOptions<SimulationOptions>>().Value.ScanIntervalMs))));
         builder.Services.AddSingleton(sp => new PcomServer(
             sp.GetRequiredService<PlcMemory>(),
-            sp.GetRequiredService<IOptions<PcomServerOptions>>().Value));
+            sp.GetRequiredService<IOptions<PcomServerOptions>>().Value,
+            sp.GetRequiredService<PlcClock>()));
         builder.Services.AddSingleton(sp => new ModbusTcpServer(
             sp.GetRequiredService<PlcEngine>(),
             sp.GetRequiredService<ModbusInputs>(),

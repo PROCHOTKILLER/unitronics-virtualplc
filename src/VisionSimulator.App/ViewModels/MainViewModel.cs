@@ -49,6 +49,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly RetainedMemoryService _retainedMemory;
     private string? _profilePath;
     private bool _runAfterPowerOn;
+    private Task _lastControl = Task.CompletedTask;
 
     [ObservableProperty]
     private string _runtimeInfo = string.Empty;
@@ -183,7 +184,7 @@ public sealed partial class MainViewModel : ObservableObject
         RefreshProfileSummary();
 
         // [OSTRZEŻENIA I KONSEKWENCJE]
-        // ControlRequested przychodzi z wątków puli (klient PCOM); polecenia Run/Stop/Reset wykonujemy na wątku UI.
+        // ControlRequested przychodzi z wątków puli (klient PCOM); polecenia Run/Stop/Reset/Restart wykonujemy na wątku UI.
         _pcom.ControlRequested += OnControlRequested;
 
         // [INTENCJA I POWÓD DZIAŁANIA]
@@ -561,13 +562,47 @@ public sealed partial class MainViewModel : ObservableObject
 
     private async Task ResetScanAsync()
     {
+        await ClearControllerAsync(keepRetained: false);
+        UpdateFromEngine();
+    }
+
+    // [ARCHITEKTURA I ADR]
+    // Według pomocy VisiLogic inicjalizacja i restart z PCOM uruchamiają program od nowa, więc RUN wraca;
+    // przycisk RESET w oknie nadal zostawia STOP.
+    private async Task RestartScanAsync(bool initialize)
+    {
+        bool wasRunning;
+        lock (_engine.Memory.SyncRoot)
+        {
+            wasRunning = _engine.State == PlcRunState.Run;
+        }
+
+        await ClearControllerAsync(keepRetained: !initialize);
+        Hmi.ShowStartDisplay();
+        if (wasRunning && !IsPowerOff)
+        {
+            _scanLoop.Start();
+        }
+
+        UpdateFromEngine();
+    }
+
+    private async Task ClearControllerAsync(bool keepRetained)
+    {
         await _scanLoop.StopAsync();
 
         // [ARCHITEKTURA I ADR]
-        // Reset czyści pamięć, więc wymaga tej samej blokady co skan, UI i serwer PCOM.
+        // Czyszczenie pamięci wymaga tej samej blokady co skan, UI i serwer PCOM.
         lock (_engine.Memory.SyncRoot)
         {
-            _engine.Reset();
+            if (keepRetained)
+            {
+                _engine.PowerCycle();
+            }
+            else
+            {
+                _engine.Reset();
+            }
 
             // [INTENCJA I POWÓD DZIAŁANIA]
             // Wejścia ustawione ręcznie i przez klienta Modbus działają jak sygnały fizyczne, więc przeżywają RESET.
@@ -576,14 +611,18 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         await Task.Run(_retainedMemory.Save);
-        UpdateFromEngine();
     }
 
     private void OnControlRequested(object? sender, PcomControlCommand command) =>
-        _dispatcher.InvokeAsync<Task>(() => HandleControlAsync(command));
+        _dispatcher.InvokeAsync<Task>(() => _lastControl = HandleControlAsync(_lastControl, command));
 
-    private async Task HandleControlAsync(PcomControlCommand command)
+    // [INTENCJA I POWÓD DZIAŁANIA]
+    // Polecenia wykonujemy po kolei: CCS odebrane w trakcie restartu (CCE) musi zadziałać po wznowieniu RUN, a nie przed.
+    // Pole _lastControl jest używane tylko na wątku UI; błąd poprzedniego polecenia nie blokuje następnych.
+    private async Task HandleControlAsync(Task previous, PcomControlCommand command)
     {
+        await previous.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+
         if (IsPowerOff)
         {
             _log.Add($"PCOM: pominięto polecenie {command} — zasilanie sterownika wyłączone.");
@@ -601,7 +640,10 @@ public sealed partial class MainViewModel : ObservableObject
                     await StopScanAsync();
                     break;
                 case PcomControlCommand.Reset:
-                    await ResetScanAsync();
+                    await RestartScanAsync(initialize: true);
+                    break;
+                case PcomControlCommand.Restart:
+                    await RestartScanAsync(initialize: false);
                     break;
             }
 
@@ -647,6 +689,7 @@ public sealed partial class MainViewModel : ObservableObject
             }
         }
 
+        _pcom.SetControllerModel(project.ControllerModel);
         ShowProject(project);
         if (wasRunning)
         {

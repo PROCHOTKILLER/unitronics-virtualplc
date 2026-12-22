@@ -37,7 +37,7 @@ public static class PcomAsciiCodec
     /// </summary>
     public static readonly IReadOnlySet<string> ThreeLetterCommands = new HashSet<string>(StringComparer.Ordinal)
     {
-        "RNL", "RNH", "RND", "RNJ", "SNL", "SNH", "SND", "SNJ", "CCR", "CCS", "CCI",
+        "RNL", "RNH", "RND", "RNJ", "RNF", "SNL", "SNH", "SND", "SNJ", "SNF", "CCR", "CCS", "CCI", "CCE",
     };
 
     /// <summary>
@@ -46,12 +46,15 @@ public static class PcomAsciiCodec
     /// </summary>
     /// <remarks>
     /// [OSTRZEŻENIA I KONSEKWENCJE]
+    /// Odpowiedź powtarza tylko dwa pierwsze znaki polecenia (<c>RNL</c> → <c>RN</c>), tak odpowiada sterownik V350.
     /// Zakres sumy w odpowiedzi przyjęto wg opisu protokołu PCOM ASCII; do potwierdzenia klientem Unitronics
     /// (Remote Operator / UniDownloader) lub bibliotekę PCOM.
     /// </remarks>
     public static string BuildResponse(string unitId, string command, string data)
     {
-        var body = $"{unitId}{command}{data}";
+        ArgumentNullException.ThrowIfNull(command);
+
+        var body = $"{unitId}{command[..Math.Min(command.Length, 2)]}{data}";
         return $"{StartMarker}A{body}{Checksum(body)}{Terminator}";
     }
 

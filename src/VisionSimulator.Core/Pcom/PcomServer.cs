@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using VisionSimulator.Core.Engine;
 using VisionSimulator.Core.Memory;
 using VisionSimulator.Core.Net;
 
@@ -20,13 +21,13 @@ public sealed class PcomServer : IAsyncDisposable
     private readonly PcomAsciiCommandHandler _handler;
     private readonly TcpClientHost _host;
 
-    public PcomServer(PlcMemory memory, PcomServerOptions options)
+    public PcomServer(PlcMemory memory, PcomServerOptions options, PlcClock? clock = null)
     {
         ArgumentNullException.ThrowIfNull(memory);
         ArgumentNullException.ThrowIfNull(options);
 
         _options = options;
-        _handler = new PcomAsciiCommandHandler(memory, options.PlcName);
+        _handler = new PcomAsciiCommandHandler(memory, options.PlcName, clock);
         _handler.ControlRequested += (_, command) => ControlRequested?.Invoke(this, command);
         _host = new TcpClientHost("PCOM", options.ToEndPoint, options.MaxClients, HandleClientAsync);
         _host.Log += (_, message) => Log?.Invoke(this, message);
@@ -35,8 +36,11 @@ public sealed class PcomServer : IAsyncDisposable
     /// <summary>Komunikaty diagnostyczne (połączenia, błędy protokołu); wywoływane z wątków puli.</summary>
     public event EventHandler<string>? Log;
 
-    /// <summary>Żądanie Stop/Run/Reset z polecenia CCS/CCR/CCI lub ST; serwer nie ma dostępu do silnika, więc reaguje właściciel.</summary>
+    /// <summary>Żądanie Stop/Run/Reset/Restart z polecenia CCS/CCR/CCI/CCE lub ST; serwer nie ma dostępu do silnika, więc reaguje właściciel.</summary>
     public event EventHandler<PcomControlCommand>? ControlRequested;
+
+    /// <summary>Ustawia model sterownika z projektu, z którego wynika odpowiedź <c>ID</c>.</summary>
+    public void SetControllerModel(string? model) => _handler.SetControllerModel(model);
 
     /// <summary>Adres, na którym serwer nasłuchuje (po starcie; zawiera port przydzielony przy Port = 0).</summary>
     public IPEndPoint? LocalEndPoint => _host.LocalEndPoint;

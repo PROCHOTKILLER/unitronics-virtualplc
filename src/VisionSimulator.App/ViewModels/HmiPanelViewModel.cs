@@ -375,6 +375,12 @@ public sealed partial class HmiPanelViewModel : ObservableObject
     {
         IsPowerOff = false;
         TouchStatus = "Dotyk: kliknij element ekranu.";
+        ShowStartDisplay();
+    }
+
+    /// <summary>Przełącza na ekran startowy (pierwszy w projekcie), o ile projekt ma ekrany.</summary>
+    public void ShowStartDisplay()
+    {
         if (Displays.Count > 0)
         {
             _hmi.ShowDisplay(Displays[0].Id);
