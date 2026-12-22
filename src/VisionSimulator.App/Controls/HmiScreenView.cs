@@ -38,6 +38,7 @@ public sealed class HmiScreenView : FrameworkElement
     private const uint ActiveBorderArgb = 0xFF00E676;
     private const uint IdleBorderArgb = 0xFF7A8696;
     private const uint KeypadBorderArgb = 0xFF2563EB;
+    private const uint BargraphSurfaceArgb = 0xFFB8C2CE;
 
     private readonly Dictionary<uint, SolidColorBrush> _brushes = [];
     private HmiRenderItem? _pressed;
@@ -208,11 +209,11 @@ public sealed class HmiScreenView : FrameworkElement
             case HmiElementKind.TouchButton:
                 if (isPressed)
                 {
-                    fill = Blend(fill, 0xFF000000, 0.25);
+                    fill = Blend(OpaqueOr(fill, backgroundArgb), 0xFF000000, 0.25);
                 }
                 else if (item.IsActive)
                 {
-                    fill = Blend(fill, 0xFFFFFFFF, 0.35);
+                    fill = Blend(OpaqueOr(fill, backgroundArgb), 0xFFFFFFFF, 0.35);
                     border = ActiveBorderArgb;
                     borderThickness = 2;
                 }
@@ -220,9 +221,15 @@ public sealed class HmiScreenView : FrameworkElement
                 break;
             case HmiElementKind.BitIndicator:
             case HmiElementKind.BinaryIndicator:
-                if (item.IsActive)
+                if (item.HasStateStyle)
                 {
-                    fill = Blend(fill, 0xFFFFFFFF, 0.45);
+                    // [INTENCJA I POWÓD DZIAŁANIA]
+                    // Projekt podaje kolory każdego stanu, więc ekran ma wyglądać jak na sterowniku, bez własnych oznaczeń.
+                    border = HmiColor.Transparent;
+                }
+                else if (item.IsActive)
+                {
+                    fill = Blend(OpaqueOr(fill, backgroundArgb), 0xFFFFFFFF, 0.45);
                     border = ActiveBorderArgb;
                     borderThickness = 2;
                 }
@@ -232,6 +239,8 @@ public sealed class HmiScreenView : FrameworkElement
                 }
 
                 break;
+            case HmiElementKind.NumericVariable:
+            case HmiElementKind.TextList:
             case HmiElementKind.StaticText:
             case HmiElementKind.Unknown:
                 border = HmiColor.Transparent;
@@ -240,7 +249,7 @@ public sealed class HmiScreenView : FrameworkElement
 
         if (item.TouchAddress is not null && item.Kind != HmiElementKind.TouchButton && isPressed)
         {
-            fill = Blend(fill >> 24 == 0 ? 0xFFFFFFFF : fill, 0xFF000000, 0.25);
+            fill = Blend(OpaqueOr(fill, backgroundArgb), 0xFF000000, 0.25);
         }
 
         if (item.IsKeypadEntry)
@@ -263,20 +272,22 @@ public sealed class HmiScreenView : FrameworkElement
             }
         }
 
-        DrawText(dc, item, rect, fill, backgroundArgb, pixelsPerDip);
+        DrawText(dc, item, rect, fill, pixelsPerDip);
     }
 
-    private void DrawText(DrawingContext dc, HmiRenderItem item, Rect rect, uint fill, uint backgroundArgb, double pixelsPerDip)
+    private void DrawText(DrawingContext dc, HmiRenderItem item, Rect rect, uint fill, double pixelsPerDip)
     {
         if (item.Text.Length == 0)
         {
             return;
         }
 
-        var surface = fill >> 24 == 0 ? backgroundArgb : fill;
+        // [INTENCJA I POWÓD DZIAŁANIA]
+        // Tekst ma kolor z projektu, także gdy jest słabo czytelny: ekran ma pokazać to, co pokaże sterownik. Wyjątkiem
+        // jest bargraf, na którym wartość dopisuje symulator, a słupek ma ten sam kolor co tekst.
         var foreground = item.Kind == HmiElementKind.Bargraph
-            ? ReadableOn(0xFFB8C2CE, item.ForegroundArgb)
-            : ReadableOn(surface, item.ForegroundArgb);
+            ? ReadableOn(OpaqueOr(fill, BargraphSurfaceArgb), item.ForegroundArgb)
+            : item.ForegroundArgb;
 
         var alignment = item.Kind is HmiElementKind.StaticText or HmiElementKind.Unknown or HmiElementKind.Frame
             ? TextAlignment.Left
@@ -334,7 +345,7 @@ public sealed class HmiScreenView : FrameworkElement
 
     // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
     // Jeśli kolor tekstu i tło mają podobną jasność (różnica poniżej 0,35), tekst przyjmuje biały albo czarny
-    // zależnie od jasności tła — projekt nie gwarantuje kontrastu, a nieczytelny tekst utrudnia testy HMI.
+    // zależnie od jasności tła.
     private static uint ReadableOn(uint backgroundArgb, uint foregroundArgb)
     {
         var background = Luminance(backgroundArgb);
@@ -345,6 +356,8 @@ public sealed class HmiScreenView : FrameworkElement
 
         return background < FallbackBackgroundLuminance ? 0xFFFFFFFF : 0xFF000000;
     }
+
+    private static uint OpaqueOr(uint argb, uint fallbackArgb) => argb >> 24 == 0 ? fallbackArgb : argb;
 
     private static uint Blend(uint from, uint to, double amount)
     {

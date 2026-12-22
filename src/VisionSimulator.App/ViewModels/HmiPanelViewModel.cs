@@ -12,10 +12,10 @@ using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.App.ViewModels;
 
-/// <summary>Pozycja listy ekranów HMI projektu.</summary>
-public sealed record DisplayChoice(int Id, string Name)
+/// <summary>Pozycja listy ekranów HMI projektu; <c>Number</c> to numer widoczny w SI 252.</summary>
+public sealed record DisplayChoice(int Id, int Number, string Name)
 {
-    public string Label => Name.Length == 0 ? $"Ekran {Id}" : $"{Id}: {Name}";
+    public string Label => Name.Length == 0 ? $"Ekran {Number}" : $"{Number}: {Name}";
 }
 
 /// <summary>Panel HMI: lista ekranów, bieżąca migawka ekranu, dotyk, wpis wartości i diagnostyka dotyku.</summary>
@@ -39,6 +39,7 @@ public sealed partial class HmiPanelViewModel : ObservableObject
     private readonly Dispatcher _dispatcher;
     private readonly Dictionary<OperandAddress, (long Stamp, int Generation)> _touches = [];
     private Dictionary<int, HmiDisplay> _displaysById = [];
+    private HmiPalette _palette = HmiPalette.Direct;
     private bool _isSyncingSelection;
 
     [ObservableProperty]
@@ -92,6 +93,8 @@ public sealed partial class HmiPanelViewModel : ObservableObject
         }
 
         _displaysById = byId;
+        _palette = HmiPalette.Parse(project.HmiPalette.Span);
+        _hmi.LoadDisplays(project.Displays);
         _jumps.Load(project.Displays);
         JumpSummary = _jumps.JumpCount == 0
             ? "Skoki ekranów (HMIJumps): brak — nawigacja przez drabinkę (bit MB z przycisku → skok do ekranu, tylko w RUN)."
@@ -103,7 +106,7 @@ public sealed partial class HmiPanelViewModel : ObservableObject
             Displays.Clear();
             foreach (var display in byId.Values.OrderBy(d => d.Id))
             {
-                Displays.Add(new DisplayChoice(display.Id, display.Name ?? string.Empty));
+                Displays.Add(new DisplayChoice(display.Id, display.Number, display.Name ?? string.Empty));
             }
 
             HasDisplays = Displays.Count > 0;
@@ -124,7 +127,7 @@ public sealed partial class HmiPanelViewModel : ObservableObject
     /// <summary>Buduje migawkę bieżącego ekranu; wywołujący trzyma <c>lock (memory.SyncRoot)</c>.</summary>
     public HmiScreen? CaptureScreen() =>
         _displaysById.TryGetValue(_hmi.CurrentDisplayId, out var display)
-            ? HmiScreenBuilder.Build(display, _memory)
+            ? HmiScreenBuilder.Build(display, _memory, _palette)
             : null;
 
     /// <summary>Publikuje migawkę do interfejsu; pomija zapis, gdy zawartość się nie zmieniła.</summary>

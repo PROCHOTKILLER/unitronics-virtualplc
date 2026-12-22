@@ -10,7 +10,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
 {
     /// <summary>Tabele, które czyta symulator; pozostałe trafiają do ostrzeżeń i eksportu schematu.</summary>
     public static readonly IReadOnlySet<string> ReadTables = new HashSet<string>(
-        ["HW_Elements", "LdrOperands", "LdrFunctions", "LdrStrips", "LdrElements", "LdrElmsOprs", "Pages", "HMI_Elements", "HMI_Operands", "HMIJumps"],
+        ["HW_Elements", "LdrOperands", "LdrFunctions", "LdrStrips", "LdrElements", "LdrElmsOprs", "Pages", "HMI_Elements", "HMI_Operands", "HMIJumps", "HMI_Palettes"],
         StringComparer.OrdinalIgnoreCase);
 
     private readonly VisiLogicDatabaseOptions _options;
@@ -53,6 +53,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
         cancellationToken.ThrowIfCancellationRequested();
 
         var displays = TryRead(warnings, "Pages/HMI_Elements", () => ReadDisplays(connection, warnings), []);
+        var palette = TryRead(warnings, "HMI_Palettes", () => ReadPalette(connection), []);
         cancellationToken.ThrowIfCancellationRequested();
 
         // [ZADANIA DO WYKONANIA (TODO)]
@@ -73,7 +74,10 @@ public sealed class VisiLogicProjectReader : IProjectReader
             operands.Where(o => !VisiLogicOperandCodes.IsConstant(o.TypeCode)).ToList(),
             displays,
             schema,
-            warnings);
+            warnings)
+        {
+            HmiPalette = palette,
+        };
     }
 
     private static List<DatabaseTable> ReadSchema(OleDbConnection connection)
@@ -338,11 +342,21 @@ public sealed class VisiLogicProjectReader : IProjectReader
         var touchOperands = TryRead(warnings, "HMI_Operands", () => ReadTouchOperands(connection), new Dictionary<int, (int Type, int Address)>());
         var jumpsByDisplay = TryRead(warnings, "HMIJumps", () => ReadJumps(connection), new Dictionary<int, List<HmiJump>>());
 
+        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+        // Projekty paneli monochromatycznych i starszych wersji VisiLogic nie mają części kolumn; brakującą zastępuje
+        // stała, żeby ekrany wczytały się mimo starszego układu tabel.
+        var elementColumns = ColumnNames(connection, "HMI_Elements");
+        var pageColumns = ColumnNames(connection, "Pages");
+
         var elementsByDisplay = new Dictionary<int, List<HmiElement>>();
         using (var reader = Execute(
             connection,
             "SELECT ID, DisplayID, Type, VarType, Text, Xs, Ys, Dx, Dy, ColorBack, ColorFore, VarOprndType, VarOprndAddr, " +
-            "TouchOprndAddr, VisibleOpAddr, VarKeyPadEntry FROM HMI_Elements ORDER BY DisplayID, ID"))
+            "TouchOprndAddr, VarKeyPadEntry, " +
+            ColumnOr(elementColumns, "VisibleOpAddr", "-1") + ", " +
+            ColumnOr(elementColumns, "HatchStyle", "0") + ", " +
+            ColumnOr(elementColumns, "Binary", "NULL") +
+            " FROM HMI_Elements ORDER BY DisplayID, ID"))
         {
             while (reader.Read())
             {
@@ -372,19 +386,26 @@ public sealed class VisiLogicProjectReader : IProjectReader
                     Int(reader, "Ys"),
                     Int(reader, "Dx"),
                     Int(reader, "Dy"),
-                    Int(reader, "ColorBack"),
-                    Int(reader, "ColorFore"),
+                    Int(reader, "ColorBack", -1),
+                    Int(reader, "ColorFore", -1),
                     Int(reader, "VarOprndType"),
                     Int(reader, "VarOprndAddr"),
                     touchType,
                     touchAddress,
                     Int(reader, "VisibleOpAddr", -1),
-                    Int(reader, "VarKeyPadEntry") != 0));
+                    Int(reader, "VarKeyPadEntry") != 0,
+                    Int(reader, "HatchStyle"),
+                    HmiPropertyBag.TryParse(Bytes(reader, "Binary"))));
             }
         }
 
         var displays = new List<HmiDisplay>();
-        using (var reader = Execute(connection, "SELECT Id, Description, ColorBack FROM Pages ORDER BY Id"))
+        using (var reader = Execute(
+            connection,
+            "SELECT Id, Description, " +
+            ColumnOr(pageColumns, "ColorBack", "-1") + ", " +
+            ColumnOr(pageColumns, "GUID", "0") +
+            " FROM Pages ORDER BY Id"))
         {
             while (reader.Read())
             {
@@ -392,14 +413,34 @@ public sealed class VisiLogicProjectReader : IProjectReader
                 displays.Add(new HmiDisplay(
                     id,
                     Text(reader, "Description"),
-                    Int(reader, "ColorBack"),
+                    Int(reader, "ColorBack", -1),
                     elementsByDisplay.TryGetValue(id, out var elements) ? elements : [],
-                    jumpsByDisplay.TryGetValue(id, out var jumps) ? jumps : []));
+                    jumpsByDisplay.TryGetValue(id, out var jumps) ? jumps : [],
+                    Int(reader, "GUID")));
             }
         }
 
         return displays;
     }
+
+    private static byte[] ReadPalette(OleDbConnection connection)
+    {
+        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+        // Panel monochromatyczny nie ma tabeli palet; to poprawny projekt, więc bez ostrzeżenia.
+        if (ColumnNames(connection, "HMI_Palettes").Count == 0)
+        {
+            return [];
+        }
+
+        using var reader = Execute(connection, "SELECT [Palette] FROM HMI_Palettes ORDER BY ID");
+        return reader.Read() ? Bytes(reader, "Palette") : [];
+    }
+
+    private static HashSet<string> ColumnNames(OleDbConnection connection, string table) =>
+        ReadColumns(connection, table).Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private static string ColumnOr(HashSet<string> columns, string column, string fallback) =>
+        columns.Contains(column) ? $"[{column}]" : $"{fallback} AS [{column}]";
 
     private static Dictionary<int, (int Type, int Address)> ReadTouchOperands(OleDbConnection connection)
     {
@@ -447,7 +488,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
     private static OleDbDataReader Execute(OleDbConnection connection, string sql)
     {
         // [OSTRZEŻENIA I KONSEKWENCJE]
-        // Zapytania są stałe (bez danych wejściowych), więc nie ma ryzyka SQL Injection.
+        // Zapytania składają się wyłącznie ze stałych w kodzie (także nazwy kolumn opcjonalnych), więc nie ma ryzyka SQL Injection.
         using var command = connection.CreateCommand();
         command.CommandText = sql;
         return command.ExecuteReader();
@@ -461,6 +502,8 @@ public sealed class VisiLogicProjectReader : IProjectReader
         var value = record[column];
         return value is DBNull ? fallback : Convert.ToInt32(value, CultureInfo.InvariantCulture);
     }
+
+    private static byte[] Bytes(OleDbDataReader record, string column) => record[column] as byte[] ?? [];
 
     private static string Text(OleDbDataReader record, string column)
     {

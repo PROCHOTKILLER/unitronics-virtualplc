@@ -251,7 +251,7 @@ public sealed class LadderInterpreterTests
     [Fact]
     public void DisplayJump_SwitchesHmiState()
     {
-        var h = new LadderHarness(MainProject(Rung(Linear(1, 200, Mb(0)), Linear(2, 800, Page(3)))));
+        var h = new LadderHarness(MainProject(Rung(Linear(1, 200, Mb(0)), Linear(2, 603, Page(3)))));
 
         h.Scan();
         Assert.Equal(0, h.Hmi.CurrentDisplayId);

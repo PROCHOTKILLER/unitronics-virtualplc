@@ -105,6 +105,29 @@ public sealed class HmiInteractionTests
     }
 
     [Fact]
+    public void JumpStep_RegisterTargetIsControllerNumber()
+    {
+        var memory = NewMemory();
+        var hmi = new HmiState();
+        var step = new HmiJumpStep(hmi);
+        HmiDisplay[] displays =
+        [
+            Display(1, new HmiJump(1, 1, CodeMb, 21, CodeMi, 7)) with { Guid = 2 },
+            Display(3) with { Guid = 179 },
+        ];
+        hmi.LoadDisplays(displays);
+        step.Load(displays);
+        hmi.ShowDisplay(1);
+        step.Execute(memory, Scan(1));
+
+        memory.SetNumber(new OperandAddress(OperandType.MI, 7), 179);
+        memory.SetBit(new OperandAddress(OperandType.MB, 21), true);
+        step.Execute(memory, Scan(2));
+
+        Assert.Equal(3, hmi.CurrentDisplayId);
+    }
+
+    [Fact]
     public void JumpStep_IgnoresNonBitCondition()
     {
         var step = new HmiJumpStep(new HmiState());

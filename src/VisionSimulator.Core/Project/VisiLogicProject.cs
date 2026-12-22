@@ -14,6 +14,9 @@ public sealed record VisiLogicProject(
     IReadOnlyList<DatabaseTable> Schema,
     IReadOnlyList<string> Warnings)
 {
+    /// <summary>Surowa paleta kolorów HMI (tabela HMI_Palettes); pusta dla paneli monochromatycznych.</summary>
+    public ReadOnlyMemory<byte> HmiPalette { get; init; }
+
     public int RungCount => Subroutines.Sum(s => s.Rungs.Count);
 
     public int ElementCount => Subroutines.Sum(s => s.Rungs.Sum(r => r.Elements.Count));
@@ -77,7 +80,23 @@ public sealed record OperandInfo(
     bool PowerUpEnabled);
 
 /// <summary>Ekran HMI (tabela Pages) z elementami (HMI_Elements) i warunkami skoku (HMIJumps).</summary>
-public sealed record HmiDisplay(int Id, string Name, int ColorBack, IReadOnlyList<HmiElement> Elements, IReadOnlyList<HmiJump> Jumps);
+/// <param name="Id">Identyfikator w projekcie (Pages.Id); wskazują go operandy ekranu w LAD i HMIJumps.</param>
+/// <param name="Name">Nazwa ekranu.</param>
+/// <param name="ColorBack">Kod koloru tła (indeks palety albo kolor wprost); -1, gdy projekt go nie podaje.</param>
+/// <param name="Elements">Elementy ekranu.</param>
+/// <param name="Jumps">Warunki skoku obowiązujące na ekranie.</param>
+/// <param name="Guid">Numer ekranu w sterowniku (Pages.GUID); 0, gdy projekt go nie ma.</param>
+public sealed record HmiDisplay(
+    int Id,
+    string Name,
+    int ColorBack,
+    IReadOnlyList<HmiElement> Elements,
+    IReadOnlyList<HmiJump> Jumps,
+    int Guid = 0)
+{
+    /// <summary>Numer, który sterownik podaje w SI 252/251; starsze projekty bez GUID używają identyfikatora.</summary>
+    public int Number => Guid > 0 ? Guid : Id;
+}
 
 /// <summary>Warunek skoku ekranu (tabela HMIJumps): bit warunku i ekran docelowy.</summary>
 /// <param name="DisplayId">Ekran, na którym warunek obowiązuje (PageNum).</param>
@@ -109,7 +128,9 @@ public sealed record HmiElement(
     int TouchOperandType,
     int TouchOperandAddress,
     int VisibleOperandAddress,
-    bool KeypadEntry)
+    bool KeypadEntry,
+    int HatchStyle = 0,
+    HmiElementStyle? Style = null)
 {
     /// <summary>Kod typu operandu MB w VisiLogic — domyślny typ dotyku, gdy HMI_Operands go nie podaje.</summary>
     public const int DefaultTouchOperandType = 1;

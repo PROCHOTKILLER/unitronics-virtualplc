@@ -7,7 +7,7 @@ namespace VisionSimulator.Core.Hmi;
 /// <remarks>
 /// [ARCHITEKTURA I ADR]
 /// Sterownik Vision udostępnia numer wyświetlanego ekranu w SI 252, a poprzedniego w SI 251; drabinka często
-/// warunkuje nimi logikę przycisków. Krok jest rejestrowany przed interpreterem LAD, więc drabinka widzi ekran
+/// warunkuje nimi logikę przycisków. Jest to numer nadany w sterowniku (Pages.GUID), a nie Pages.Id. Krok jest rejestrowany przed interpreterem LAD, więc drabinka widzi ekran
 /// ustawiony w poprzednim skanie (przez skok, listę ekranów w UI albo tablicę skoków).
 /// [OSTRZEŻENIA I KONSEKWENCJE]
 /// Zapis do SI 252 z drabinki nie przełącza ekranu — dokumentacja Unitronics opisuje ten operand jako odczyt.
@@ -36,12 +36,12 @@ public sealed class HmiDisplayStatusStep : IScanStep
         // Układ pamięci z profilu może mieć mniej SI — wtedy operand po prostu nie jest publikowany.
         if (memory.Contains(CurrentDisplay))
         {
-            memory.SetNumber(CurrentDisplay, _hmi.CurrentDisplayId);
+            memory.SetNumber(CurrentDisplay, _hmi.CurrentDisplayNumber);
         }
 
         if (memory.Contains(PreviousDisplay))
         {
-            memory.SetNumber(PreviousDisplay, _hmi.PreviousDisplayId);
+            memory.SetNumber(PreviousDisplay, _hmi.PreviousDisplayNumber);
         }
     }
 }

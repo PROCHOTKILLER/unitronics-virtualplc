@@ -28,8 +28,10 @@ public sealed class HmiScreenBuilderTests
         int varOperandAddress = -1,
         int touch = -1,
         int touchType = HmiElement.DefaultTouchOperandType,
-        bool keypad = false) =>
-        new(1, type, varType, text, xs, ys, dx, dy, colorBack, colorFore, varOperandType, varOperandAddress, touchType, touch, -1, keypad);
+        bool keypad = false,
+        int hatchStyle = 0,
+        HmiElementStyle? style = null) =>
+        new(1, type, varType, text, xs, ys, dx, dy, colorBack, colorFore, varOperandType, varOperandAddress, touchType, touch, -1, keypad, hatchStyle, style);
 
     private static HmiScreen Build(PlcMemory memory, params HmiElement[] elements) =>
         HmiScreenBuilder.Build(new HmiDisplay(7, "Ekran", 0, elements, []), memory);
@@ -41,6 +43,8 @@ public sealed class HmiScreenBuilderTests
     [InlineData(5, 2, CodeMi, HmiElementKind.BinaryIndicator)]
     [InlineData(5, 0, CodeO, HmiElementKind.BinaryIndicator)]
     [InlineData(5, 0, CodeMb, HmiElementKind.BinaryIndicator)]
+    [InlineData(5, 3, CodeMi, HmiElementKind.TextList)]
+    [InlineData(5, 3, CodeMb, HmiElementKind.BinaryIndicator)]
     [InlineData(5, 0, CodeMi, HmiElementKind.NumericVariable)]
     [InlineData(5, 0, 0, HmiElementKind.NumericVariable)]
     [InlineData(1, 0, 0, HmiElementKind.Frame)]
@@ -193,17 +197,92 @@ public sealed class HmiScreenBuilderTests
         Assert.False(HmiTouch.Press(memory, new OperandAddress(OperandType.MI, 0), pressed: true));
     }
 
+    // Paleta testowa: 0 = czerwony, 1 = zielony, 2 = niebieski, 3 = biały (wpis: B, G, R, numer).
+    private static HmiPalette TestPalette() =>
+        HmiPalette.Parse([0, 0, 255, 0, 0, 255, 0, 1, 255, 0, 0, 2, 255, 255, 255, 3]);
+
     [Fact]
-    public void Decode_UsesFallbackForEmptyColor()
+    public void Build_UsesPaletteIndexesForScreenAndElements()
     {
-        Assert.Equal(HmiColor.DefaultBackground, HmiColor.Decode(0, HmiColor.DefaultBackground));
-        Assert.Equal(HmiColor.DefaultBackground, HmiColor.Decode(-1, HmiColor.DefaultBackground));
+        var display = new HmiDisplay(7, "Ekran", 2, [Element(4, colorBack: 0, colorFore: 3), Element(4, colorBack: -1, colorFore: 1)], []);
+
+        var screen = HmiScreenBuilder.Build(display, NewMemory(), TestPalette());
+
+        Assert.Equal(0xFF0000FFu, screen.BackgroundArgb);
+        Assert.Equal(0xFFFF0000u, screen.Items[0].FillArgb);
+        Assert.Equal(0xFFFFFFFFu, screen.Items[0].ForegroundArgb);
+        Assert.Equal(HmiColor.Transparent, screen.Items[1].FillArgb);
     }
 
     [Fact]
-    public void Decode_ProducesOpaqueRgb()
+    public void Build_FrameWithoutFillKeepsOnlyOutline()
     {
-        Assert.Equal(0xFF336699u, HmiColor.Decode(0x336699, HmiColor.DefaultBackground));
+        var display = new HmiDisplay(
+            7, "Ekran", 2, [Element(1, colorBack: 1, colorFore: 3, hatchStyle: 99), Element(1, colorBack: 1, colorFore: 3)], []);
+
+        var screen = HmiScreenBuilder.Build(display, NewMemory(), TestPalette());
+
+        Assert.Equal(HmiColor.Transparent, screen.Items[0].FillArgb);
+        Assert.Equal(0xFFFFFFFFu, screen.Items[0].ForegroundArgb);
+        Assert.Equal(0xFF00FF00u, screen.Items[1].FillArgb);
+    }
+
+    [Fact]
+    public void Build_BitVariableUsesTextAndColorsOfState()
+    {
+        var memory = NewMemory();
+        var style = new HmiElementStyle(null, [new("STOP", 3, 0), new("PRACA", 2, 1)]);
+        var display = new HmiDisplay(
+            7, "Ekran", 2, [Element(5, varType: 2, varOperandType: CodeMb, varOperandAddress: 4, style: style)], []);
+
+        var off = HmiScreenBuilder.Build(display, memory, TestPalette()).Items[0];
+        memory.SetBit(new OperandAddress(OperandType.MB, 4), true);
+        var on = HmiScreenBuilder.Build(display, memory, TestPalette()).Items[0];
+
+        Assert.Equal(("STOP", 0xFFFFFFFFu, 0xFFFF0000u, true), (off.Text, off.ForegroundArgb, off.FillArgb, off.HasStateStyle));
+        Assert.Equal(("PRACA", 0xFF0000FFu, 0xFF00FF00u, true), (on.Text, on.ForegroundArgb, on.FillArgb, on.HasStateStyle));
+    }
+
+    [Theory]
+    [InlineData(0, "A")]
+    [InlineData(1, "B")]
+    [InlineData(2, "?")]
+    [InlineData(-1, "?")]
+    public void Build_TextListShowsTextForRegisterValue(int value, string expected)
+    {
+        var memory = NewMemory();
+        var address = new OperandAddress(OperandType.MI, 9);
+        memory.SetNumber(address, value);
+        var style = new HmiElementStyle(null, [new("A", null, null), new("B", null, null)]);
+
+        var item = Build(memory, Element(5, varType: 3, varOperandType: CodeMi, varOperandAddress: 9, style: style)).Items[0];
+
+        Assert.Equal(expected, item.Text);
+        Assert.Equal(address, item.EditAddress);
+    }
+
+    [Fact]
+    public void Build_TextListWithoutTextsShowsNumber()
+    {
+        var memory = NewMemory();
+        memory.SetNumber(new OperandAddress(OperandType.MI, 9), 5);
+
+        var item = Build(memory, Element(5, varType: 3, varOperandType: CodeMi, varOperandAddress: 9)).Items[0];
+
+        Assert.Equal("5", item.Text);
+        Assert.False(item.HasStateStyle);
+    }
+
+    [Fact]
+    public void Build_VariableTextColorComesFromStyle()
+    {
+        var element = Element(
+            5, varType: 8, colorBack: 2, colorFore: 0, varOperandType: CodeMi, varOperandAddress: 1, style: new HmiElementStyle(3, []));
+
+        var item = HmiScreenBuilder.Build(new HmiDisplay(7, "Ekran", 2, [element], []), NewMemory(), TestPalette()).Items[0];
+
+        Assert.Equal(0xFFFFFFFFu, item.ForegroundArgb);
+        Assert.Equal(0xFF0000FFu, item.FillArgb);
     }
 
     [Fact]

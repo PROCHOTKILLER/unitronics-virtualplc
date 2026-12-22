@@ -108,7 +108,7 @@ public sealed class HmiJumpStep : IScanStep
         && memory.Contains(address)
         && memory.GetBit(address);
 
-    private static bool TryResolveTarget(PlcMemory memory, HmiJump jump, JumpTable table, out int target)
+    private bool TryResolveTarget(PlcMemory memory, HmiJump jump, JumpTable table, out int target)
     {
         target = jump.TargetAddress;
         if (jump.TargetTypeCode != HmiJump.DisplayTargetCode)
@@ -132,7 +132,12 @@ public sealed class HmiJumpStep : IScanStep
                 return false;
             }
 
-            target = (int)value;
+            // [INTENCJA I POWÓD DZIAŁANIA]
+            // Rejestr niesie numer ekranu ze sterownika (taki jak w SI 252), a tablica skoków identyfikatory projektu.
+            if (!_hmi.TryFindByNumber((int)value, out target))
+            {
+                return false;
+            }
         }
 
         // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]

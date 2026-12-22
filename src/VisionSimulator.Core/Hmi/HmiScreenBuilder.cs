@@ -16,6 +16,9 @@ public static class HmiScreenBuilder
     public const int ScreenHeight = 240;
     public const string UnknownValueText = "?";
 
+    /// <summary>Wartość HatchStyle ramki bez wypełnienia (sam obrys).</summary>
+    private const int HatchStyleNoFill = 99;
+
     private const double BargraphFullScale = 100.0;
     private const uint ButtonFill = 0xFFDDE3EC;
     private const uint FrameFill = 0xFFDCE1E8;
@@ -23,25 +26,29 @@ public static class HmiScreenBuilder
     private const uint NumericFill = 0xFFFFFFFF;
     private const uint BargraphFill = 0xFFB8C2CE;
 
-    public static HmiScreen Build(HmiDisplay display, PlcMemory memory)
+    /// <param name="display">Definicja ekranu.</param>
+    /// <param name="memory">Pamięć sterownika.</param>
+    /// <param name="palette">Paleta projektu; brak oznacza kolory zapisane wprost.</param>
+    public static HmiScreen Build(HmiDisplay display, PlcMemory memory, HmiPalette? palette = null)
     {
         ArgumentNullException.ThrowIfNull(display);
         ArgumentNullException.ThrowIfNull(memory);
 
+        var colors = palette ?? HmiPalette.Direct;
         var items = new List<HmiRenderItem>(display.Elements.Count);
         foreach (var element in display.Elements)
         {
-            items.Add(BuildItem(element, memory));
+            items.Add(BuildItem(element, memory, colors));
         }
 
         return new HmiScreen(
             display.Id,
             display.Name ?? string.Empty,
-            HmiColor.Decode(display.ColorBack, HmiColor.DefaultBackground),
+            colors.Decode(display.ColorBack, HmiColor.DefaultBackground),
             items);
     }
 
-    private static HmiRenderItem BuildItem(HmiElement element, PlcMemory memory)
+    private static HmiRenderItem BuildItem(HmiElement element, PlcMemory memory, HmiPalette palette)
     {
         var kind = HmiElementKindResolver.Resolve(element);
 
@@ -68,9 +75,9 @@ public static class HmiScreenBuilder
         }
 
         // [INTENCJA I POWÓD DZIAŁANIA]
-        // Wpis wartości tylko do zmiennej liczbowej z rejestrem w pamięci; liczniki i timery pomijamy,
-        // bo ich wartość bieżącą nadpisuje skan.
-        OperandAddress? edit = kind == HmiElementKind.NumericVariable
+        // Wpis wartości tylko do zmiennej z rejestrem w pamięci (liczba lub pozycja listy tekstów); liczniki i timery
+        // pomijamy, bo ich wartość bieżącą nadpisuje skan.
+        OperandAddress? edit = kind is HmiElementKind.NumericVariable or HmiElementKind.TextList
                                && operand is { } editable
                                && !editable.Type.IsBit()
                                && !editable.Type.IsTimerOrCounter()
@@ -82,6 +89,7 @@ public static class HmiScreenBuilder
         var text = elementText;
         var isActive = false;
         double? ratio = null;
+        HmiElementState? state = null;
 
         switch (kind)
         {
@@ -91,9 +99,37 @@ public static class HmiScreenBuilder
             case HmiElementKind.BitIndicator:
             case HmiElementKind.BinaryIndicator:
                 isActive = operand is { } bitAddress && ReadBit(memory, bitAddress);
-                if (kind == HmiElementKind.BinaryIndicator && elementText.Length == 0)
+                if (kind != HmiElementKind.BinaryIndicator)
+                {
+                    break;
+                }
+
+                state = StateAt(element, isActive ? 1 : 0);
+                if (state is not null)
+                {
+                    text = state.Text;
+                }
+                else if (elementText.Length == 0)
                 {
                     text = isActive ? "ON" : "OFF";
+                }
+
+                break;
+            case HmiElementKind.TextList:
+                if (operand is not { } listAddress || !memory.Contains(listAddress))
+                {
+                    text = UnknownValueText;
+                }
+                else if (element.Style is not { States.Count: > 0 } || listAddress.Type == OperandType.MF)
+                {
+                    text = FormatValue(memory, listAddress);
+                }
+                else
+                {
+                    // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+                    // Wartość spoza listy pokazujemy jako „?”: projekt nie ma dla niej tekstu.
+                    state = StateAt(element, memory.GetNumber(listAddress));
+                    text = state?.Text ?? UnknownValueText;
                 }
 
                 break;
@@ -109,6 +145,13 @@ public static class HmiScreenBuilder
                 break;
         }
 
+        // [INTENCJA I POWÓD DZIAŁANIA]
+        // Zmienne trzymają kolor tekstu we właściwościach stylu, a stany mają własną parę kolorów; kolory elementu
+        // obowiązują dopiero wtedy, gdy projekt nie zapisał bardziej szczegółowych.
+        var foreCode = state?.ColorFore ?? element.Style?.ColorFore ?? element.ColorFore;
+        var backCode = state?.ColorBack ?? element.ColorBack;
+        var hasNoFill = backCode < 0 || (kind == HmiElementKind.Frame && element.HatchStyle == HatchStyleNoFill);
+
         return new HmiRenderItem(
             element.Id,
             kind,
@@ -116,16 +159,20 @@ public static class HmiScreenBuilder
             y,
             width,
             height,
-            HmiColor.Decode(element.ColorBack, DefaultFill(kind)),
-            HmiColor.Decode(element.ColorFore, HmiColor.DefaultForeground),
+            hasNoFill ? HmiColor.Transparent : palette.Decode(backCode, DefaultFill(kind)),
+            palette.Decode(foreCode, HmiColor.DefaultForeground),
             text,
             operand?.ToString(),
             touch,
             isActive,
             ratio,
             edit,
-            edit is not null && element.KeypadEntry);
+            edit is not null && element.KeypadEntry,
+            state is not null);
     }
+
+    private static HmiElementState? StateAt(HmiElement element, long value) =>
+        element.Style is { } style && value >= 0 && value < style.States.Count ? style.States[(int)value] : null;
 
     private static (int X, int Y, int Width, int Height) Clip(HmiElement element)
     {
@@ -141,7 +188,7 @@ public static class HmiScreenBuilder
         HmiElementKind.TouchButton => ButtonFill,
         HmiElementKind.Frame => FrameFill,
         HmiElementKind.BitIndicator or HmiElementKind.BinaryIndicator => IndicatorFill,
-        HmiElementKind.NumericVariable => NumericFill,
+        HmiElementKind.NumericVariable or HmiElementKind.TextList => NumericFill,
         HmiElementKind.Bargraph => BargraphFill,
         _ => HmiColor.Transparent,
     };

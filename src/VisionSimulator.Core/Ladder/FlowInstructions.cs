@@ -2,18 +2,19 @@ using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Core.Ladder;
 
-/// <summary>Sterowanie przebiegiem i transfer danych: CALL (601), skok do ekranu (800), MOV (900), LIN/timer (1300).</summary>
+/// <summary>Sterowanie przebiegiem i transfer danych: CALL (601), Load HMI Display (603), MOV (900), LIN/timer (1300).</summary>
 internal static class FlowInstructions
 {
     private const int BlockWidth = 6;
 
     public const int CallOpcode = 601;
+    public const int LoadDisplayOpcode = 603;
     public const int StoreOpcode = 900;
 
     public static IEnumerable<InstructionDefinition> Definitions()
     {
         yield return new(CallOpcode, "CALL", InstructionRole.Action, BlockWidth, Action: CallOrStore);
-        yield return new(800, "JUMP-HMI", InstructionRole.Action, BlockWidth, Action: ShowDisplay);
+        yield return new(LoadDisplayOpcode, "LOAD-HMI", InstructionRole.Action, BlockWidth, Action: ShowDisplay);
         yield return new(StoreOpcode, "MOV", InstructionRole.Action, BlockWidth, Action: StoreOrCall);
         yield return new(1300, "LIN/TMR", InstructionRole.Action, BlockWidth, Action: LinearizeOrTimer);
     }
@@ -96,26 +97,40 @@ internal static class FlowInstructions
         }
 
         // [ARCHITEKTURA I ADR]
-        // Operand typu „ekran” niesie identyfikator w adresie, inny operand — w wartości. Element bez operandu
-        // ma numer ekranu w parametrze MoreParamsLng (tak jak wywołanie podprogramu).
-        int id;
+        // Operand typu „ekran” niesie identyfikator projektu (Pages.Id) w adresie, inny operand — numer ekranu ze sterownika
+        // w wartości. Element bez operandu ma identyfikator w parametrze MoreParamsLng (tak jak wywołanie podprogramu).
+        var id = element.MoreParamsLng;
         if (element.Operands.Length >= 1)
         {
             var operand = element.Operands[0];
-            id = operand.Kind == ElementOperandKind.HmiPage ? operand.RawAddress : (int)execution.ReadLong(operand);
-        }
-        else
-        {
-            id = element.MoreParamsLng;
+            if (operand.Kind == ElementOperandKind.HmiPage)
+            {
+                id = operand.RawAddress;
+            }
+            else
+            {
+                var number = execution.ReadLong(operand);
+                if (number is <= 0 or > int.MaxValue || !execution.Hmi.TryFindByNumber((int)number, out id))
+                {
+                    execution.ReportAnomaly(element, "skok do ekranu o nieznanym numerze");
+                    return;
+                }
+            }
         }
 
-        if (id > 0)
+        if (id <= 0)
         {
-            execution.Hmi.ShowDisplay(id);
+            execution.ReportAnomaly(element, "skok do ekranu bez numeru ekranu");
+        }
+        else if (!execution.Hmi.IsKnownDisplay(id))
+        {
+            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+            // Ekran usunięty z projektu: zostajemy na bieżącym, żeby panel nie został pusty.
+            execution.ReportAnomaly(element, "skok do ekranu, którego nie ma w projekcie");
         }
         else
         {
-            execution.ReportAnomaly(element, "skok do ekranu bez numeru ekranu");
+            execution.Hmi.ShowDisplay(id);
         }
     }
 

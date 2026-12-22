@@ -4,7 +4,7 @@ A desktop Soft-PLC and HMI simulator for **Unitronics Vision** controllers (defa
 
 Version 2 is a complete rewrite in **.NET 10 / WPF (MVVM)**. The previous .NET Framework 4.0 line (tags `v0.0.3`–`v0.0.17`) is preserved on the [`legacy/net40`](../../tree/legacy/net40) branch.
 
-![Version](https://img.shields.io/badge/version-v0.2.2-green.svg)
+![Version](https://img.shields.io/badge/version-v0.2.3-green.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20x86-lightgrey.svg)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4.svg)
 
@@ -12,10 +12,10 @@ Version 2 is a complete rewrite in **.NET 10 / WPF (MVVM)**. The previous .NET F
 
 ## Features
 - **Project import:** `.vlp` (ZIP container) and `.udb` (Jet database) — hardware, subroutines, rungs and LAD elements, operand descriptions, HMI displays, display jumps and touch operands. A schema export (Markdown, structure only, no data values) helps with unsupported tables.
-- **Ladder interpreter:** contacts, coils, SET/RESET, timers, counters, comparisons, MOV, arithmetic, CALL/RET and JUMP-HMI. The program is compiled once on load, and unsupported elements and runtime anomalies are reported without stopping the scan.
-- **Scan cycle** on a dedicated thread (default 25 ms): plant simulation → input forces → system bits → HMI display status (SI 252 current, SI 251 previous) → ladder → output forces → HMI display jumps.
+- **Ladder interpreter:** contacts, coils, SET/RESET, timers, counters, comparisons, MOV, arithmetic, CALL/RET and Load HMI Display. The program is compiled once on load, and unsupported elements and runtime anomalies are reported without stopping the scan.
+- **Scan cycle** on a dedicated thread (default 25 ms): plant simulation → input forces → system bits → HMI display status (SI 252 current, SI 251 previous, using the controller display numbers) → ladder → output forces → HMI display jumps.
 - **Live ladder view:** energised wires, contacts, coils and blocks with the current operand values, one subroutine at a time.
-- **HMI panel** at 320×240, with touch (minimum 150 ms hold, so a short click is not lost between scans), numeric value entry with range validation and display navigation. It shows a banner in STOP, where navigation driven by the ladder cannot work.
+- **HMI panel** at 320×240, drawn with the project colour palette, including the texts and colours of bit states and register text lists. It supports touch (minimum 150 ms hold, so a short click is not lost between scans), numeric value entry with range validation and display navigation. It shows a banner in STOP, where navigation driven by the ladder cannot work.
 - **Operand table:** built automatically from the project (described operands, ladder operands and HMI operands). It has filters, LAD/HMI usage counts, bit toggling, forcing and register writes.
 - **Force table** for bit operands, which take precedence over the ladder and the plant model.
 - **PCOM ASCII server** on TCP, `127.0.0.1:20256` by default. It reads and writes MB/MI/ML and handles RUN/STOP/RESET.
