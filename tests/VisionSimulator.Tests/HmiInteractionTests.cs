@@ -112,8 +112,8 @@ public sealed class HmiInteractionTests
         var step = new HmiJumpStep(hmi);
         HmiDisplay[] displays =
         [
-            Display(1, new HmiJump(1, 1, CodeMb, 21, CodeMi, 7)) with { Guid = 2 },
-            Display(3) with { Guid = 179 },
+            Display(1, new HmiJump(1, 1, CodeMb, 21, CodeMi, 7)) with { ControllerNumber = 2 },
+            Display(3) with { ControllerNumber = 179 },
         ];
         hmi.LoadDisplays(displays);
         step.Load(displays);

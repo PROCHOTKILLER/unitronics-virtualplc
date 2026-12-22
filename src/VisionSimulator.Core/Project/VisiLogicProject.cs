@@ -85,17 +85,17 @@ public sealed record OperandInfo(
 /// <param name="ColorBack">Kod koloru tła (indeks palety albo kolor wprost); -1, gdy projekt go nie podaje.</param>
 /// <param name="Elements">Elementy ekranu.</param>
 /// <param name="Jumps">Warunki skoku obowiązujące na ekranie.</param>
-/// <param name="Guid">Numer ekranu w sterowniku (Pages.GUID); 0, gdy projekt go nie ma.</param>
+/// <param name="ControllerNumber">Numer ekranu w sterowniku (Pages.GUID); 0, gdy projekt go nie ma.</param>
 public sealed record HmiDisplay(
     int Id,
     string Name,
     int ColorBack,
     IReadOnlyList<HmiElement> Elements,
     IReadOnlyList<HmiJump> Jumps,
-    int Guid = 0)
+    int ControllerNumber = 0)
 {
     /// <summary>Numer, który sterownik podaje w SI 252/251; starsze projekty bez GUID używają identyfikatora.</summary>
-    public int Number => Guid > 0 ? Guid : Id;
+    public int Number => ControllerNumber > 0 ? ControllerNumber : Id;
 }
 
 /// <summary>Warunek skoku ekranu (tabela HMIJumps): bit warunku i ekran docelowy.</summary>
