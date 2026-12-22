@@ -10,7 +10,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
 {
     /// <summary>Tabele, które czyta symulator; pozostałe trafiają do ostrzeżeń i eksportu schematu.</summary>
     public static readonly IReadOnlySet<string> ReadTables = new HashSet<string>(
-        ["HW_Elements", "HW_Elements_Operands", "LdrOperands", "LdrFunctions", "LdrStrips", "LdrElements", "LdrElmsOprs", "Pages", "HMI_Elements", "HMI_Operands", "HMIJumps", "HMI_Palettes", "tblFonts"],
+        ["HW_Elements", "HW_Elements_Operands", "LdrOperands", "LdrFunctions", "LdrStrips", "LdrElements", "LdrElmsOprs", "Pages", "HMI_Elements", "HMI_Operands", "HMIJumps", "HMI_Palettes", "tblFonts", "Trends", "Curves"],
         StringComparer.OrdinalIgnoreCase);
 
     private readonly VisiLogicDatabaseOptions _options;
@@ -48,12 +48,14 @@ public sealed class VisiLogicProjectReader : IProjectReader
         cancellationToken.ThrowIfCancellationRequested();
 
         var operands = TryRead(warnings, "LdrOperands", () => ReadOperandRows(connection), []);
+        var constants = BuildConstants(operands);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var subroutines = TryRead(warnings, "LdrFunctions/LdrStrips/LdrElements/LdrElmsOprs", () => ReadLadder(connection, operands, warnings), []);
+        var subroutines = TryRead(warnings, "LdrFunctions/LdrStrips/LdrElements/LdrElmsOprs", () => ReadLadder(connection, constants, warnings), []);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var displays = TryRead(warnings, "Pages/HMI_Elements", () => ReadDisplays(connection, warnings), []);
+        var displays = TryRead(warnings, "Pages/HMI_Elements", () => ReadDisplays(connection, constants, warnings), []);
+        var trends = TryRead(warnings, "Trends/Curves", () => ReadTrends(connection), []);
         var palette = TryRead(warnings, "HMI_Palettes", () => ReadPalette(connection), []);
         var fonts = TryRead(warnings, "tblFonts", () => ReadFonts(connection), []);
         cancellationToken.ThrowIfCancellationRequested();
@@ -81,6 +83,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
             HmiPalette = palette,
             HmiFonts = fonts,
             IoPoints = ioPoints,
+            HmiTrends = trends,
         };
     }
 
@@ -275,7 +278,8 @@ public sealed class VisiLogicProjectReader : IProjectReader
         return operands;
     }
 
-    private static List<LadderSubroutine> ReadLadder(OleDbConnection connection, List<OperandInfo> operandRows, List<string> warnings)
+    /// <summary>Wartości stałych projektu według kodu typu i numeru wiersza LdrOperands.</summary>
+    internal static Dictionary<(int Code, int Address), long> BuildConstants(IReadOnlyList<OperandInfo> operandRows)
     {
         var constants = new Dictionary<(int Code, int Address), long>();
         foreach (var row in operandRows.Where(r => VisiLogicOperandCodes.IsConstant(r.TypeCode)))
@@ -286,6 +290,25 @@ public sealed class VisiLogicProjectReader : IProjectReader
             }
         }
 
+        return constants;
+    }
+
+    /// <summary>Uzupełnia limity wpisu o wartości stałych; granice będące operandami pozostają bez zmian.</summary>
+    internal static HmiElementStyle? ResolveLimits(HmiElementStyle? style, Dictionary<(int Code, int Address), long> constants)
+    {
+        return style?.EntryLimits is { } limits
+            ? style with { EntryLimits = new HmiEntryLimits(Resolve(limits.Minimum), Resolve(limits.Maximum)) }
+            : style;
+
+        HmiLimit Resolve(HmiLimit limit) =>
+            VisiLogicOperandCodes.IsConstant(limit.TypeCode) && constants.TryGetValue((limit.TypeCode, limit.Address), out var value)
+                ? limit with { ConstantValue = value }
+                : limit;
+    }
+
+    private static List<LadderSubroutine> ReadLadder(
+        OleDbConnection connection, Dictionary<(int Code, int Address), long> constants, List<string> warnings)
+    {
         var functions = new List<(int Id, string Name)>();
         using (var reader = Execute(connection, "SELECT FuncID, FuncName FROM LdrFunctions ORDER BY FuncID"))
         {
@@ -401,7 +424,8 @@ public sealed class VisiLogicProjectReader : IProjectReader
             .ToList();
     }
 
-    private static List<HmiDisplay> ReadDisplays(OleDbConnection connection, List<string> warnings)
+    private static List<HmiDisplay> ReadDisplays(
+        OleDbConnection connection, Dictionary<(int Code, int Address), long> constants, List<string> warnings)
     {
         // [ARCHITEKTURA I ADR]
         // HMI_Operands i HMIJumps czytamy osobno: brak którejś z nich (starszy format, eksport .vld) daje ostrzeżenie,
@@ -465,7 +489,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
                     visibleAddress,
                     Int(reader, "VarKeyPadEntry") != 0,
                     Int(reader, "HatchStyle"),
-                    HmiPropertyBag.TryParse(Bytes(reader, "Binary")),
+                    ResolveLimits(HmiPropertyBag.TryParse(Bytes(reader, "Binary")), constants),
                     visibleType,
                     Int(reader, "Alignment", -1),
                     Int(reader, "FontNumber")));
@@ -495,6 +519,84 @@ public sealed class VisiLogicProjectReader : IProjectReader
 
         return displays;
     }
+
+    private static List<HmiTrend> ReadTrends(OleDbConnection connection)
+    {
+        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+        // Trendy mają tylko kolorowe panele; projekt bez tych tabel jest poprawny, więc bez ostrzeżenia.
+        // Kolumna CurveLinkOpAddess ma literówkę w samej bazie VisiLogic.
+        var trendColumns = ColumnNames(connection, "Trends");
+        var curveColumns = ColumnNames(connection, "Curves");
+        if (!trendColumns.Contains("TrendID") || !curveColumns.Contains("CurveID") || !curveColumns.Contains("CurveLinkOpAddess"))
+        {
+            return [];
+        }
+
+        var curvesByTrend = new Dictionary<int, List<HmiTrendCurve>>();
+        using (var reader = Execute(
+            connection,
+            "SELECT [CurveID], [CurveLinkOpAddess], " +
+            ColumnOr(curveColumns, "MinValue", "0") + ", " +
+            ColumnOr(curveColumns, "MaxValue", "0") + ", " +
+            ColumnOr(curveColumns, "MinOprndType", "0") + ", " +
+            ColumnOr(curveColumns, "MaxOprndType", "0") + ", " +
+            ColumnOr(curveColumns, "Name", "''") + ", " +
+            ColumnOr(curveColumns, "DefaultColor", "-1") +
+            " FROM Curves ORDER BY [CurveID]"))
+        {
+            while (reader.Read())
+            {
+                var id = Int(reader, "CurveID");
+                var trendId = HmiTrend.TrendOf(id);
+                if (!curvesByTrend.TryGetValue(trendId, out var list))
+                {
+                    curvesByTrend[trendId] = list = [];
+                }
+
+                list.Add(new HmiTrendCurve(
+                    id,
+                    Int(reader, "CurveLinkOpAddess", -1),
+                    CurveLimit(Int(reader, "MinOprndType"), Int(reader, "MinValue")),
+                    CurveLimit(Int(reader, "MaxOprndType"), Int(reader, "MaxValue")),
+                    Text(reader, "Name"),
+                    Int(reader, "DefaultColor", -1)));
+            }
+        }
+
+        var trends = new List<HmiTrend>();
+        using (var reader = Execute(
+            connection,
+            "SELECT [TrendID], " +
+            ColumnOr(trendColumns, "SamplingInterval", "10") + ", " +
+            ColumnOr(trendColumns, "HistoryPoints", "0") + ", " +
+            ColumnOr(trendColumns, "EraseHistoryOpAddress", "-1") + ", " +
+            ColumnOr(trendColumns, "Name", "''") +
+            " FROM Trends ORDER BY [TrendID]"))
+        {
+            while (reader.Read())
+            {
+                var id = Int(reader, "TrendID");
+                trends.Add(new HmiTrend(
+                    id,
+                    Text(reader, "Name"),
+                    TimeSpan.FromMilliseconds(TrendIntervalUnitMs * (double)Math.Max(Int(reader, "SamplingInterval", 1), 1)),
+                    Int(reader, "HistoryPoints"),
+                    Int(reader, "EraseHistoryOpAddress", -1),
+                    curvesByTrend.TryGetValue(id, out var curves) ? curves : []));
+            }
+        }
+
+        return trends;
+    }
+
+    // Trends.SamplingInterval jest zapisany w dziesiątych częściach sekundy.
+    private const int TrendIntervalUnitMs = 100;
+
+    /// <summary>Granica osi krzywej: liczba wprost, a przy operandzie w pamięci jego adres.</summary>
+    internal static HmiLimit CurveLimit(int typeCode, int value) =>
+        VisiLogicOperandCodes.TryGetOperandType(typeCode, out _)
+            ? new HmiLimit(typeCode, value)
+            : new HmiLimit(typeCode, 0, value);
 
     private static byte[] ReadPalette(OleDbConnection connection)
     {

@@ -16,6 +16,12 @@ public enum HmiElementKind
 
     /// <summary>Zmienna rejestrowa pokazująca tekst z listy zamiast liczby.</summary>
     TextList,
+
+    /// <summary>Tekst ASCII czytany z wektora rejestrów; operand zmiennej jest bitem odświeżenia.</summary>
+    AsciiText,
+
+    /// <summary>Wykres trendu; operand zmiennej to rejestr z numerem krzywej na wierzchu.</summary>
+    Trend,
     Frame,
     StaticText,
 }
@@ -30,11 +36,14 @@ public static class HmiElementKindResolver
     private const int VarTypeBargraph = 24;
     private const int VarTypeBit = 2;
     private const int VarTypeTextList = 3;
+    private const int VarTypeAscii = 15;
+    private const int VarTypeTrend = 23;
 
     /// <summary>Klasyfikuje element wyłącznie wg pól <c>Type</c>, <c>VarType</c> i typu operandu zmiennej.</summary>
     /// <remarks>
     /// [ARCHITEKTURA I ADR]
-    /// Kolejność: przycisk, wskaźnik bitu, zmienna (bargraf, wskaźnik binarny, lista tekstów, liczba), ramka, tekst. Brak reguł
+    /// Kolejność: przycisk, wskaźnik bitu, zmienna (bargraf, tekst ASCII, trend, wskaźnik binarny, lista tekstów, liczba), ramka,
+    /// tekst. Tekst ASCII ma operand bitowy (bit odświeżenia), więc musi być rozpoznany przed wskaźnikiem binarnym. Brak reguł
     /// zależnych od tekstu elementu lub numeru adresu — zachowania specyficzne dla projektu należą do profilu (etap 5).
     /// </remarks>
     public static HmiElementKind Resolve(HmiElement element)
@@ -48,9 +57,14 @@ public static class HmiElementKindResolver
             case TypeBitIndicator:
                 return HmiElementKind.BitIndicator;
             case TypeVariable:
-                if (element.VarType == VarTypeBargraph)
+                switch (element.VarType)
                 {
-                    return HmiElementKind.Bargraph;
+                    case VarTypeBargraph:
+                        return HmiElementKind.Bargraph;
+                    case VarTypeAscii:
+                        return HmiElementKind.AsciiText;
+                    case VarTypeTrend:
+                        return HmiElementKind.Trend;
                 }
 
                 var isBitOperand = VisiLogicOperandCodes.TryGetOperandType(element.VarOperandType, out var type) && type.IsBit();

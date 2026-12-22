@@ -62,6 +62,120 @@ public sealed class HmiStyleTests
     }
 
     [Fact]
+    public void PropertyBag_ReadsPostfixAndEntryLimits()
+    {
+        var limited = HmiPropertyBag.TryParse(Bag(
+            Text("postfix", " kg"),
+            Bool("useentrylimits"),
+            Number("entrylimitminoptype", 37),
+            Number("entrylimitminopaddress", 4),
+            Number("entrylimitmaxoptype", 3),
+            Number("entrylimitmaxopaddress", 120)))!;
+        var unlimited = HmiPropertyBag.TryParse(Bag(Number("entrylimitminoptype", 37), Number("entrylimitminopaddress", 4)))!;
+
+        Assert.Equal(" kg", limited.Postfix);
+        Assert.Equal(new HmiEntryLimits(new HmiLimit(37, 4), new HmiLimit(3, 120)), limited.EntryLimits);
+        Assert.Empty(unlimited.Postfix);
+        Assert.Null(unlimited.EntryLimits);
+    }
+
+    [Theory]
+    [InlineData(25, 25)]
+    [InlineData(0, null)]
+    [InlineData(int.MaxValue, null)]
+    public void PropertyBag_ReadsAsciiVector(int length, int? expected)
+    {
+        var style = HmiPropertyBag.TryParse(Bag(
+            Number("startvectoroptype", 3), Number("startvectoropaddress", 40), Number("vectorlength", length)))!;
+
+        Assert.Equal(expected is { } known ? new HmiAsciiSettings(3, 40, known) : null, style.Ascii);
+    }
+
+    [Fact]
+    public void PropertyBag_ReadsBargraphZones()
+    {
+        var bargraph = HmiPropertyBag.TryParse(Bag(
+            Number("direction", 3),
+            Number("numofleds", 10),
+            Currency("minvalue", 1.5m),
+            Currency("maxvalue", 100),
+            Number("listcount", 2),
+            Currency("from_1", 1.5m),
+            Number("coloroff_1", 8),
+            Number("coloron_1", 9),
+            Currency("from_2", 71),
+            Number("coloroff_2", 18),
+            Number("coloron_2", 19)))!.Bargraph!;
+
+        Assert.Equal((3, 10, 1.5m, 100m), (bargraph.Direction, bargraph.SegmentCount, bargraph.Minimum, bargraph.Maximum));
+        Assert.Equal(2, bargraph.Zones.Count);
+        Assert.Equal(new HmiBargraphZone(1.5m, 8, 9), bargraph.Zones[0]);
+        Assert.Equal(new HmiBargraphZone(71, 18, 19), bargraph.Zones[1]);
+    }
+
+    [Fact]
+    public void PropertyBag_SkipsBargraphWithoutRange()
+    {
+        var bag = Bag(Number("numofleds", 10), Currency("minvalue", 5), Currency("maxvalue", 5));
+
+        Assert.Null(HmiPropertyBag.TryParse(bag)!.Bargraph);
+    }
+
+    [Fact]
+    public void PropertyBag_ReadsTrendCurves()
+    {
+        var trend = HmiPropertyBag.TryParse(Bag(
+            Number("trendid", 2),
+            Number("numpointsdisplay", 50),
+            Number("pointsdistance", 4),
+            Number("xticks", 5),
+            Number("yticks", 1_000_000),
+            Bool("cyclictouch"),
+            Number("colorback", 7),
+            Number("showgridoptype", 1),
+            Number("showgridopaddress", 60),
+            Number("listcount", 1),
+            Number("curveid_1", 9),
+            Text("name_1", "PV"),
+            Number("color_1", 3),
+            Number("showcurveoptype_1", 1),
+            Number("showcurveopaddress_1", 61)))!.Trend!;
+
+        Assert.Equal((2, 50, 4, 5), (trend.TrendId, trend.PointCount, trend.PointDistance, trend.TicksX));
+        Assert.InRange(trend.TicksY, 1, 1000);
+        Assert.True(trend.CyclicTouch);
+        Assert.Equal((7, 1, 60), (trend.ColorBack, trend.GridTypeCode, trend.GridAddress));
+        Assert.Equal(new HmiTrendCurveStyle(9, "PV", 3, 1, 61), Assert.Single(trend.Curves));
+    }
+
+    [Fact]
+    public void Reader_FillsConstantsOfEntryLimits()
+    {
+        var constants = VisiLogicProjectReader.BuildConstants(
+        [
+            new OperandInfo(37, 4, null, string.Empty, "150", false),
+            new OperandInfo(3, 4, null, string.Empty, "7", false),
+        ]);
+        var style = new HmiElementStyle(null, [])
+        {
+            EntryLimits = new HmiEntryLimits(new HmiLimit(3, 4), new HmiLimit(37, 4)),
+        };
+
+        var limits = VisiLogicProjectReader.ResolveLimits(style, constants)!.EntryLimits!;
+
+        Assert.Equal(new HmiLimit(3, 4), limits.Minimum);
+        Assert.Equal(new HmiLimit(37, 4, 150), limits.Maximum);
+        Assert.Null(VisiLogicProjectReader.ResolveLimits(null, constants));
+    }
+
+    [Fact]
+    public void Reader_TreatsCurveRangeAsRegisterOrNumber()
+    {
+        Assert.Equal(new HmiLimit(3, 12), VisiLogicProjectReader.CurveLimit(3, 12));
+        Assert.Equal(1000, VisiLogicProjectReader.CurveLimit(37, 1000).ConstantValue);
+    }
+
+    [Fact]
     public void PropertyBag_ReadsFontNumber()
     {
         Assert.Equal(-7, HmiPropertyBag.TryParse(Bag(Number("drawingtext_fontnumber", 5), Number("fontnumber", -7)))!.FontNumber);
@@ -158,6 +272,13 @@ public sealed class HmiStyleTests
         var data = new byte[4];
         BinaryPrimitives.WriteInt32LittleEndian(data, value);
         return (3, name, data);
+    }
+
+    private static (short Type, string Name, byte[] Value) Currency(string name, decimal value)
+    {
+        var data = new byte[8];
+        BinaryPrimitives.WriteInt64LittleEndian(data, (long)(value * 10000));
+        return (6, name, data);
     }
 
     private static (short Type, string Name, byte[] Value) Text(string name, string value)

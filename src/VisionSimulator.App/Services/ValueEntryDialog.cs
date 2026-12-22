@@ -9,20 +9,25 @@ namespace VisionSimulator.App.Services;
 public interface IValueEntryDialog
 {
     /// <summary>Pokazuje okno modalne; zwraca wpisany tekst albo null po anulowaniu.</summary>
-    string? Ask(string title, string currentValue, string? errorMessage = null);
+    /// <param name="title">Opis zapisywanej zmiennej.</param>
+    /// <param name="currentValue">Wartość początkowa pola.</param>
+    /// <param name="errorMessage">Powód odrzucenia poprzedniego wpisu.</param>
+    /// <param name="isText">Wpis tekstu: bez klawiatury numerycznej.</param>
+    string? Ask(string title, string currentValue, string? errorMessage = null, bool isText = false);
 }
 
 /// <summary>Proste okno modalne z polem tekstowym i klawiaturą numeryczną (jak klawiatura ekranowa sterownika).</summary>
 public sealed class ValueEntryDialog : IValueEntryDialog
 {
-    public string? Ask(string title, string currentValue, string? errorMessage = null)
+    public string? Ask(string title, string currentValue, string? errorMessage = null, bool isText = false)
     {
         var input = new TextBox
         {
             Text = currentValue,
             FontSize = 18,
+            MinWidth = 236,
             Margin = new Thickness(0, 0, 0, 8),
-            HorizontalContentAlignment = HorizontalAlignment.Right,
+            HorizontalContentAlignment = isText ? HorizontalAlignment.Left : HorizontalAlignment.Right,
         };
 
         var panel = new StackPanel { Margin = new Thickness(12) };
@@ -47,7 +52,10 @@ public sealed class ValueEntryDialog : IValueEntryDialog
 
         // [INTENCJA I POWÓD DZIAŁANIA]
         // Układ klawiatury jak na panelu sterownika; klawiatura fizyczna działa równolegle (Enter = OK, Esc = anuluj).
-        string[] keys = ["7", "8", "9", "CLR", "4", "5", "6", "←", "1", "2", "3", "ESC", "+/-", "0", ".", "OK"];
+        // Tekst wpisuje się z klawiatury fizycznej, więc zostają same przyciski edycji.
+        string[] keys = isText
+            ? ["CLR", "←", "ESC", "OK"]
+            : ["7", "8", "9", "CLR", "4", "5", "6", "←", "1", "2", "3", "ESC", "+/-", "0", ".", "OK"];
         var grid = new UniformGrid { Columns = 4 };
         foreach (var key in keys)
         {

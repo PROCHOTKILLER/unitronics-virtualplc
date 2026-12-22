@@ -57,8 +57,9 @@ public partial class App : Application
         // Kolejność rejestracji IScanStep = kolejność wykonania w skanie (PlcEngine pobiera GetServices<IScanStep>()):
         // symulacja obiektu (wejścia z wyjść poprzedniego skanu) -> wejścia od klientów Modbus -> wirtualne wejścia
         // użytkownika -> wymuszenia wejść -> bity systemowe -> numer ekranu HMI (SI 252/251) -> drabinka ->
-        // wymuszenia wyjść -> skoki ekranów HMI. Każdy kolejny etap wejść ma pierwszeństwo przed poprzednim: profil,
-        // Modbus, ustawienie ręczne, wymuszenie; skoki ekranów na końcu widzą bity po drabince i wymuszeniach.
+        // wymuszenia wyjść -> odświeżenie tekstów ASCII -> próbki trendów -> skoki ekranów HMI. Każdy kolejny etap wejść
+        // ma pierwszeństwo przed poprzednim: profil, Modbus, ustawienie ręczne, wymuszenie; kroki HMI na końcu widzą
+        // wartości po drabince i wymuszeniach.
         builder.Services.AddSingleton<PlantSimulationStep>();
         builder.Services.AddSingleton<VirtualInputs>();
         builder.Services.AddSingleton(sp => new ModbusInputs(
@@ -68,6 +69,8 @@ public partial class App : Application
         builder.Services.AddSingleton<ForceTable>();
         builder.Services.AddSingleton<HmiState>();
         builder.Services.AddSingleton<HmiDisplayStatusStep>();
+        builder.Services.AddSingleton<HmiAsciiRefreshStep>();
+        builder.Services.AddSingleton<TrendRecorder>();
         builder.Services.AddSingleton<HmiJumpStep>();
         builder.Services.AddSingleton<LadderInterpreter>();
         builder.Services.AddSingleton<SystemBitsStep>();
@@ -79,6 +82,8 @@ public partial class App : Application
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<HmiDisplayStatusStep>());
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<LadderInterpreter>());
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<ForceTable>().AfterLogic);
+        builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<HmiAsciiRefreshStep>());
+        builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<TrendRecorder>());
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<HmiJumpStep>());
         builder.Services.AddSingleton(sp => new PlcEngine(sp.GetRequiredService<PlcMemory>(), sp.GetServices<IScanStep>()));
 

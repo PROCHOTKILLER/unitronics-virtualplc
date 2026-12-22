@@ -20,6 +20,9 @@ public sealed record ProjectOperand(
 /// </remarks>
 public static class ProjectOperandCatalog
 {
+    private const int BitCode = 1;
+    private const int IntegerCode = 3;
+
     public static IReadOnlyList<ProjectOperand> Build(VisiLogicProject project, LadderLayout layout, PlcMemory memory)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -35,6 +38,7 @@ public static class ProjectOperandCatalog
                 AddDisplay(displays, element.VarOperandType, element.VarOperandAddress, display.Id);
                 AddDisplay(displays, element.TouchOperandType, element.TouchOperandAddress, display.Id);
                 AddDisplay(displays, element.VisibleOperandType, element.VisibleOperandAddress, display.Id);
+                AddStyleOperands(displays, element.Style, project, display.Id);
             }
         }
 
@@ -109,6 +113,31 @@ public static class ProjectOperandCatalog
         }
 
         return lines.Count == 0 ? "Operand tylko w tabeli operandów projektu (nieużywany w drabince i na ekranach)." : string.Join(Environment.NewLine, lines);
+    }
+
+    // [INTENCJA I POWÓD DZIAŁANIA]
+    // Rejestry tekstu ASCII i krzywych trendu nie są operandami elementu, tylko jego ustawieniami. Bez nich tabela nie
+    // pokazywałaby, skąd ekran bierze tekst i wykres.
+    private static void AddStyleOperands(
+        Dictionary<OperandAddress, SortedSet<int>> displays, HmiElementStyle? style, VisiLogicProject project, int displayId)
+    {
+        if (style?.Ascii is { } ascii && VisiLogicOperandCodes.TryGetOperandType(ascii.VectorTypeCode, out var vectorType))
+        {
+            var perRegister = vectorType == OperandType.MI ? 2 : 4;
+            for (var n = 0; n * perRegister < ascii.Length; n++)
+            {
+                AddDisplay(displays, ascii.VectorTypeCode, ascii.VectorAddress + n, displayId);
+            }
+        }
+
+        if (style?.Trend is { } settings && project.HmiTrends.FirstOrDefault(t => t.Id == settings.TrendId) is { } trend)
+        {
+            AddDisplay(displays, BitCode, trend.RunAddress, displayId);
+            foreach (var curve in trend.Curves)
+            {
+                AddDisplay(displays, IntegerCode, curve.Address, displayId);
+            }
+        }
     }
 
     private static void AddDisplay(Dictionary<OperandAddress, SortedSet<int>> displays, int typeCode, int index, int displayId)

@@ -44,6 +44,8 @@ public sealed class HmiScreenBuilderTests
     [InlineData(11, 0, 0, HmiElementKind.TouchButton)]
     [InlineData(6, 0, 0, HmiElementKind.BitIndicator)]
     [InlineData(5, 24, CodeMi, HmiElementKind.Bargraph)]
+    [InlineData(5, 15, CodeMb, HmiElementKind.AsciiText)]
+    [InlineData(5, 23, CodeMi, HmiElementKind.Trend)]
     [InlineData(5, 2, CodeMi, HmiElementKind.BinaryIndicator)]
     [InlineData(5, 0, CodeO, HmiElementKind.BinaryIndicator)]
     [InlineData(5, 0, CodeMb, HmiElementKind.BinaryIndicator)]

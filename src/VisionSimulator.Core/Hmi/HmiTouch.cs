@@ -24,4 +24,24 @@ public static class HmiTouch
         memory.SetBit(address, pressed);
         return true;
     }
+
+    /// <summary>
+    /// Dotyk wykresu trendu: na wierzch przechodzi następna krzywa, po ostatniej znowu pierwsza.
+    /// Wywołujący musi trzymać <c>lock (memory.SyncRoot)</c>.
+    /// </summary>
+    /// <param name="memory">Pamięć sterownika.</param>
+    /// <param name="address">Rejestr z numerem krzywej na wierzchu (od 1).</param>
+    /// <param name="curveCount">Liczba krzywych wykresu.</param>
+    /// <returns>True po zapisie; false dla adresu spoza pamięci, operandu nieliczbowego lub wykresu bez krzywych.</returns>
+    public static bool NextCurve(PlcMemory memory, OperandAddress address, int curveCount)
+    {
+        ArgumentNullException.ThrowIfNull(memory);
+        if (curveCount < 1 || !HmiScreenBuilder.IsWritableRegister(memory, address) || address.Type == OperandType.MF)
+        {
+            return false;
+        }
+
+        memory.SetNumber(address, (HmiGraphBuilder.FrontCurve(memory.GetNumber(address), curveCount) % curveCount) + 1);
+        return true;
+    }
 }

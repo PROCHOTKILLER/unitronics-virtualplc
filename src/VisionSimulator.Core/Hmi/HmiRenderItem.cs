@@ -37,6 +37,10 @@ public enum HmiTextAlignment
 /// <param name="EditDecimals">Miejsca po kropce w formacie zmiennej; wpis wartości używa tej samej skali co ekran.</param>
 /// <param name="Font">Czcionka z projektu albo null, gdy projekt jej nie podaje.</param>
 /// <param name="Alignment">Położenie tekstu w elemencie.</param>
+/// <param name="EditLimits">Limity wpisu z projektu albo null.</param>
+/// <param name="AsciiVector">Wektor tekstu ASCII; wpis zapisuje wtedy tekst zamiast liczby.</param>
+/// <param name="Bargraph">Diody bargrafu według projektu albo null (widok rysuje wtedy <paramref name="Ratio"/>).</param>
+/// <param name="Trend">Wykres trendu albo null.</param>
 public sealed record HmiRenderItem(
     int ElementId,
     HmiElementKind Kind,
@@ -56,7 +60,11 @@ public sealed record HmiRenderItem(
     bool HasStateStyle = false,
     int EditDecimals = 0,
     HmiFont? Font = null,
-    HmiTextAlignment Alignment = HmiTextAlignment.MiddleCenter);
+    HmiTextAlignment Alignment = HmiTextAlignment.MiddleCenter,
+    HmiEntryLimits? EditLimits = null,
+    HmiAsciiSettings? AsciiVector = null,
+    HmiBargraphView? Bargraph = null,
+    HmiTrendView? Trend = null);
 
 /// <summary>Migawka ekranu HMI do wyświetlenia.</summary>
 public sealed record HmiScreen(

@@ -23,6 +23,9 @@ public sealed record VisiLogicProject(
     /// <summary>Punkty I/O z konfiguracji sprzętu; puste, gdy projekt jej nie zawiera.</summary>
     public IReadOnlyList<IoPoint> IoPoints { get; init; } = [];
 
+    /// <summary>Trendy z krzywymi (tabele Trends i Curves); puste, gdy projekt ich nie ma.</summary>
+    public IReadOnlyList<HmiTrend> HmiTrends { get; init; } = [];
+
     public int RungCount => Subroutines.Sum(s => s.Rungs.Count);
 
     public int ElementCount => Subroutines.Sum(s => s.Rungs.Sum(r => r.Elements.Count));

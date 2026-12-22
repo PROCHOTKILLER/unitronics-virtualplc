@@ -29,12 +29,14 @@ public static class HmiScreenBuilder
     /// <param name="palette">Paleta projektu; brak oznacza kolory zapisane wprost.</param>
     /// <param name="screenSize">Rozdzielczość panelu; brak oznacza <see cref="HmiScreenSize.Default"/>.</param>
     /// <param name="fonts">Czcionki projektu według numeru (FontCRC); brak oznacza czcionkę domyślną widoku.</param>
+    /// <param name="trends">Historia trendów; brak oznacza wykresy bez krzywych.</param>
     public static HmiScreen Build(
         HmiDisplay display,
         PlcMemory memory,
         HmiPalette? palette = null,
         HmiScreenSize? screenSize = null,
-        IReadOnlyDictionary<int, HmiFont>? fonts = null)
+        IReadOnlyDictionary<int, HmiFont>? fonts = null,
+        TrendRecorder? trends = null)
     {
         ArgumentNullException.ThrowIfNull(display);
         ArgumentNullException.ThrowIfNull(memory);
@@ -46,7 +48,7 @@ public static class HmiScreenBuilder
         {
             if (!IsHidden(element, memory))
             {
-                items.Add(BuildItem(element, memory, colors, size, fonts));
+                items.Add(BuildItem(element, memory, colors, size, fonts, trends));
             }
         }
 
@@ -67,7 +69,12 @@ public static class HmiScreenBuilder
         && ReadBit(memory, new OperandAddress(type, element.VisibleOperandAddress));
 
     private static HmiRenderItem BuildItem(
-        HmiElement element, PlcMemory memory, HmiPalette palette, HmiScreenSize size, IReadOnlyDictionary<int, HmiFont>? fonts)
+        HmiElement element,
+        PlcMemory memory,
+        HmiPalette palette,
+        HmiScreenSize size,
+        IReadOnlyDictionary<int, HmiFont>? fonts,
+        TrendRecorder? trends)
     {
         var kind = HmiElementKindResolver.Resolve(element);
         var (x, y, width, height) = Clip(element, size);
@@ -91,22 +98,23 @@ public static class HmiScreenBuilder
         }
 
         // [INTENCJA I POWÓD DZIAŁANIA]
-        // Wpis wartości tylko do zmiennej z rejestrem w pamięci (liczba lub pozycja listy tekstów); liczniki i timery
-        // pomijamy, bo ich wartość bieżącą nadpisuje skan.
-        OperandAddress? edit = kind is HmiElementKind.NumericVariable or HmiElementKind.TextList
-                               && operand is { } editable
-                               && !editable.Type.IsBit()
-                               && !editable.Type.IsTimerOrCounter()
-                               && memory.Contains(editable)
-            ? editable
-            : null;
+        // Wpis wartości tylko do zmiennej z rejestrem w pamięci (liczba, pozycja listy tekstów lub numer krzywej trendu
+        // przełączanej dotykiem); liczniki i timery pomijamy, bo ich wartość bieżącą nadpisuje skan.
+        var isEditableKind = kind is HmiElementKind.NumericVariable or HmiElementKind.TextList
+                             || (kind == HmiElementKind.Trend && element.Style?.Trend is { CyclicTouch: true });
+        OperandAddress? edit = isEditableKind && operand is { } editable && IsWritableRegister(memory, editable) ? editable : null;
 
         var elementText = element.Text ?? string.Empty;
         var text = elementText;
         var isActive = false;
         double? ratio = null;
         HmiElementState? state = null;
+        HmiAsciiSettings? asciiVector = null;
+        HmiBargraphView? bargraph = null;
+        HmiTrendView? trend = null;
         var decimals = kind == HmiElementKind.NumericVariable ? HmiNumberFormat.CountDecimals(element.Style?.Format) : 0;
+        var foreground = palette.Decode(element.Style?.ColorFore ?? element.ColorFore, HmiColor.DefaultForeground);
+        var background = palette.Decode(element.ColorBack, DefaultFill(kind));
 
         switch (kind)
         {
@@ -152,22 +160,61 @@ public static class HmiScreenBuilder
                 break;
             case HmiElementKind.NumericVariable:
                 text = operand is { } numberAddress ? FormatValue(memory, numberAddress, decimals) : UnknownValueText;
+
+                // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+                // Jednostka przy „?” sugerowałaby odczytaną wartość, więc dopisek dostaje tylko prawdziwa liczba.
+                if (text != UnknownValueText)
+                {
+                    text += element.Style?.Postfix;
+                }
+
+                break;
+            case HmiElementKind.AsciiText:
+                var ascii = element.Style?.Ascii;
+                var asciiText = ascii is null ? null : HmiAsciiText.Read(memory, ascii);
+                text = asciiText ?? UnknownValueText;
+                asciiVector = asciiText is not null && element.KeypadEntry ? ascii : null;
+                break;
+            case HmiElementKind.Trend:
+                text = string.Empty;
+                if (element.Style?.Trend is { } trendSettings)
+                {
+                    long? selected = operand is { } link && memory.Contains(link) && !link.Type.IsBit() && link.Type != OperandType.MF
+                        ? memory.GetNumber(link)
+                        : null;
+                    var frontCurve = HmiGraphBuilder.FrontCurve(selected, trendSettings.Curves.Count);
+                    trend = HmiGraphBuilder.BuildTrend(trendSettings, frontCurve, memory, palette, trends);
+                }
+
                 break;
             case HmiElementKind.Bargraph:
-                text = operand is { } barAddress ? FormatValue(memory, barAddress) : UnknownValueText;
+                var value = operand is { } barAddress ? ReadAnalog(memory, barAddress) : 0.0;
+                if (element.Style?.Bargraph is { } settings && settings.Maximum > settings.Minimum)
+                {
+                    var (minimum, maximum) = ((double)settings.Minimum, (double)settings.Maximum);
+                    var clamped = Math.Clamp(value, minimum, maximum);
+                    text = string.Empty;
+                    ratio = (clamped - minimum) / (maximum - minimum);
+                    bargraph = HmiGraphBuilder.BuildBargraph(settings, (decimal)clamped, palette, foreground, background);
+                }
+                else
+                {
+                    // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+                    // Projekt bez odczytanych właściwości bargrafu: skala 0..100 z wartością wypisaną na pasku.
+                    text = operand is { } valueAddress ? FormatValue(memory, valueAddress) : UnknownValueText;
+                    ratio = Math.Clamp(value / BargraphFullScale, 0.0, 1.0);
+                }
 
-                // [ZADANIA DO WYKONANIA (TODO)]
-                // Zakres min/max bargrafu nie jest odczytywany z projektu; przyjęto skalę 0..100.
-                ratio = operand is { } ratioAddress ? ComputeRatio(memory, ratioAddress) : 0.0;
                 break;
         }
 
         // [INTENCJA I POWÓD DZIAŁANIA]
-        // Zmienne trzymają kolor tekstu we właściwościach stylu, a stany mają własną parę kolorów; kolory elementu
+        // Zmienne trzymają kolor tekstu we właściwościach stylu, a stany i wykres mają własne kolory; kolory elementu
         // obowiązują dopiero wtedy, gdy projekt nie zapisał bardziej szczegółowych.
         var foreCode = state?.ColorFore ?? element.Style?.ColorFore ?? element.ColorFore;
-        var backCode = state?.ColorBack ?? element.ColorBack;
+        var backCode = state?.ColorBack ?? element.Style?.Trend?.ColorBack ?? element.ColorBack;
         var hasNoFill = backCode < 0 || (kind == HmiElementKind.Frame && element.HatchStyle == HatchStyleNoFill);
+        var isKeypadEntry = element.KeypadEntry && kind != HmiElementKind.Trend && (edit is not null || asciiVector is not null);
 
         return new HmiRenderItem(
             element.Id,
@@ -184,12 +231,20 @@ public static class HmiScreenBuilder
             isActive,
             ratio,
             edit,
-            edit is not null && element.KeypadEntry,
+            isKeypadEntry,
             state is not null,
             edit is not null ? decimals : 0,
             FindFont(element, fonts),
-            ResolveAlignment(element, kind));
+            ResolveAlignment(element, kind),
+            edit is not null && kind == HmiElementKind.NumericVariable ? element.Style?.EntryLimits : null,
+            asciiVector,
+            bargraph,
+            trend);
     }
+
+    /// <summary>Czy pod adresem jest rejestr w pamięci, do którego ekran może zapisać liczbę.</summary>
+    internal static bool IsWritableRegister(PlcMemory memory, OperandAddress address) =>
+        !address.Type.IsBit() && !address.Type.IsTimerOrCounter() && memory.Contains(address);
 
     // [INTENCJA I POWÓD DZIAŁANIA]
     // Zmienne trzymają numer czcionki we właściwościach stylu, a kolumna FontNumber bywa u nich zerem; teksty i przyciski
@@ -237,7 +292,7 @@ public static class HmiScreenBuilder
         HmiElementKind.TouchButton => ButtonFill,
         HmiElementKind.Frame => FrameFill,
         HmiElementKind.BitIndicator or HmiElementKind.BinaryIndicator => IndicatorFill,
-        HmiElementKind.NumericVariable or HmiElementKind.TextList => NumericFill,
+        HmiElementKind.NumericVariable or HmiElementKind.TextList or HmiElementKind.AsciiText or HmiElementKind.Trend => NumericFill,
         HmiElementKind.Bargraph => BargraphFill,
         _ => HmiColor.Transparent,
     };
@@ -276,27 +331,26 @@ public static class HmiScreenBuilder
         return HmiNumberFormat.Format(memory.GetNumber(address), address.Type.IsTimerOrCounter() ? 0 : decimals);
     }
 
-    private static double ComputeRatio(PlcMemory memory, OperandAddress address)
+    // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+    // Adres spoza pamięci i nieskończona liczba MF dają zero: bargraf ma być pusty, a nie przerwać budowę ekranu.
+    private static double ReadAnalog(PlcMemory memory, OperandAddress address)
     {
         if (!memory.Contains(address))
         {
             return 0.0;
         }
 
-        double value;
         if (address.Type == OperandType.MF)
         {
-            value = memory.GetFloat(address.Index);
-        }
-        else if (address.Type.IsBit())
-        {
-            value = memory.GetBit(address) ? BargraphFullScale : 0.0;
-        }
-        else
-        {
-            value = memory.GetNumber(address);
+            var real = memory.GetFloat(address.Index);
+            return float.IsFinite(real) ? real : 0.0;
         }
 
-        return double.IsFinite(value) ? Math.Clamp(value / BargraphFullScale, 0.0, 1.0) : 0.0;
+        if (address.Type.IsBit())
+        {
+            return memory.GetBit(address) ? BargraphFullScale : 0.0;
+        }
+
+        return memory.GetNumber(address);
     }
 }

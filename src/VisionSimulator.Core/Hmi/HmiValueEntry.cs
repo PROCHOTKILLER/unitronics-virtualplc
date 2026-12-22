@@ -1,5 +1,6 @@
 using System.Globalization;
 using VisionSimulator.Core.Memory;
+using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Core.Hmi;
 
@@ -15,8 +16,10 @@ public static class HmiValueEntry
     /// <param name="text">Tekst wpisany przez operatora.</param>
     /// <param name="error">Opis błędu albo pusty tekst.</param>
     /// <param name="decimals">Miejsca po kropce rejestru całkowitego w skali ekranu: przy 1 tekst „55.5” zapisuje 555, a „55” — 550.</param>
+    /// <param name="limits">Limity wpisu z projektu w jednostkach surowych; nie dotyczą rejestrów MF.</param>
     /// <returns>True po zapisie; false z opisem błędu w <paramref name="error"/>.</returns>
-    public static bool TryWrite(PlcMemory memory, OperandAddress address, string? text, out string error, int decimals = 0)
+    public static bool TryWrite(
+        PlcMemory memory, OperandAddress address, string? text, out string error, int decimals = 0, HmiEntryLimits? limits = null)
     {
         ArgumentNullException.ThrowIfNull(memory);
 
@@ -54,9 +57,25 @@ public static class HmiValueEntry
             return false;
         }
 
+        // [INTENCJA I POWÓD DZIAŁANIA]
+        // Limit bywa rejestrem, więc sprawdzamy go w chwili zapisu, a nie przy budowie ekranu.
+        if (limits is not null)
+        {
+            var minimum = HmiLimitReader.Read(memory, limits.Minimum);
+            var maximum = HmiLimitReader.Read(memory, limits.Maximum);
+            if (number < minimum || number > maximum)
+            {
+                error = $"Limit wpisu: {FormatLimit(minimum, decimals)}..{FormatLimit(maximum, decimals)}.";
+                return false;
+            }
+        }
+
         memory.SetNumber(address, number);
         return true;
     }
+
+    private static string FormatLimit(long? value, int decimals) =>
+        value is { } known ? HmiNumberFormat.Format(known, decimals) : string.Empty;
 
     private static bool TryParseScaled(OperandType type, string text, int decimals, out long number, out string error)
     {

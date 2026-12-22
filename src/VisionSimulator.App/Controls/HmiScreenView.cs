@@ -12,7 +12,7 @@ namespace VisionSimulator.App.Controls;
 /// [ARCHITEKTURA I ADR]
 /// Kontrolka ma rozmiar logiczny równy rozdzielczości panelu z migawki; skalowanie (także przy DPI 125/150%) zapewnia otaczający <c>Viewbox</c>.
 /// Dotyk trafia do <see cref="PressCommand"/> / <see cref="ReleaseCommand"/>, wpis wartości do <see cref="EditCommand"/>
-/// (zmienna z klawiaturą: kliknięcie, pozostałe zmienne liczbowe: dwuklik), a kliknięcie elementu bez funkcji do
+/// (zmienna z klawiaturą i trend: kliknięcie, pozostałe zmienne liczbowe: dwuklik), a kliknięcie elementu bez funkcji do
 /// <see cref="ProbeCommand"/> (diagnostyka). Parametrem jest <see cref="HmiRenderItem"/>; kontrolka nie zna pamięci sterownika.
 /// </remarks>
 public sealed class HmiScreenView : FrameworkElement
@@ -43,6 +43,9 @@ public sealed class HmiScreenView : FrameworkElement
     private const double TextMargin = 2;
     private const double MinimumTextScale = 0.75;
     private const double TextScaleReserve = 0.99;
+    private const double SegmentGap = 2;
+    private const double MinimumSegmentLength = 2;
+    private const double TrendLabelSize = 10;
     private const string FallbackFamily = "Segoe UI";
 
     private static readonly Typeface DefaultTypeface = CreateTypeface(FallbackFamily, FontWeights.Normal, FontStyles.Normal);
@@ -143,7 +146,8 @@ public sealed class HmiScreenView : FrameworkElement
             return;
         }
 
-        if (HitItem(point, static i => i.EditAddress is not null) is { } edit && (edit.IsKeypadEntry || e.ClickCount >= 2))
+        if (HitItem(point, static i => IsEditable(i)) is { } edit
+            && (edit.IsKeypadEntry || edit.Kind == HmiElementKind.Trend || e.ClickCount >= 2))
         {
             // [OSTRZEŻENIA I KONSEKWENCJE]
             // Okno modalne otwieramy po zakończeniu obsługi zdarzenia myszy, żeby nie przejęło niedokończonego kliknięcia.
@@ -175,10 +179,12 @@ public sealed class HmiScreenView : FrameworkElement
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        Cursor = HitItem(e.GetPosition(this), static i => i.TouchAddress is not null || i.EditAddress is not null) is null
+        Cursor = HitItem(e.GetPosition(this), static i => i.TouchAddress is not null || IsEditable(i)) is null
             ? null
             : Cursors.Hand;
     }
+
+    private static bool IsEditable(HmiRenderItem item) => item.EditAddress is not null || item.AsciiVector is not null;
 
     private void ReleasePressed()
     {
@@ -267,8 +273,14 @@ public sealed class HmiScreenView : FrameworkElement
                 break;
             case HmiElementKind.NumericVariable:
             case HmiElementKind.TextList:
+            case HmiElementKind.AsciiText:
+            case HmiElementKind.Trend:
             case HmiElementKind.StaticText:
             case HmiElementKind.Unknown:
+                border = HmiColor.Transparent;
+                break;
+            case HmiElementKind.Bargraph when item.Bargraph is not null:
+                fill = item.ForegroundArgb;
                 border = HmiColor.Transparent;
                 break;
         }
@@ -289,7 +301,17 @@ public sealed class HmiScreenView : FrameworkElement
             dc.DrawRectangle(fill >> 24 == 0 ? null : BrushFor(fill), pen, rect);
         }
 
-        if (item.Kind == HmiElementKind.Bargraph && item.Ratio is { } ratio && rect.Width > 2 && rect.Height > 2)
+        if (item.Trend is { } trend)
+        {
+            DrawTrend(dc, trend, rect, pixelsPerDip);
+            return;
+        }
+
+        if (item.Bargraph is { } bargraph)
+        {
+            DrawSegments(dc, bargraph, rect);
+        }
+        else if (item.Kind == HmiElementKind.Bargraph && item.Ratio is { } ratio && rect.Width > 2 && rect.Height > 2)
         {
             var bar = new Rect(rect.X + 1, rect.Y + 1, (rect.Width - 2) * ratio, rect.Height - 2);
             if (bar.Width > 0)
@@ -300,6 +322,141 @@ public sealed class HmiScreenView : FrameworkElement
 
         DrawText(dc, item, rect, fill, pixelsPerDip);
     }
+
+    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
+    // Długość słupka dzieli się na równe odcinki całkowitej liczby pikseli: dioda i stały odstęp. Reszta z dzielenia
+    // zostaje na końcu w kolorze obudowy, dlatego wszystkie diody mają jednakowy rozmiar.
+    private void DrawSegments(DrawingContext dc, HmiBargraphView bargraph, Rect rect)
+    {
+        var count = bargraph.SegmentArgb.Count;
+        var across = bargraph.Direction == HmiBargraphDirection.Right ? rect.Height : rect.Width;
+        var along = bargraph.Direction == HmiBargraphDirection.Right ? rect.Width : rect.Height;
+        var thickness = across - (2 * SegmentGap);
+        if (count == 0 || thickness <= 0)
+        {
+            return;
+        }
+
+        var pitch = Math.Max(Math.Floor((along - SegmentGap) / count), MinimumSegmentLength + SegmentGap);
+        var length = pitch - SegmentGap;
+        dc.PushClip(new RectangleGeometry(rect));
+        for (var n = 0; n < count; n++)
+        {
+            var offset = SegmentGap + (n * pitch);
+            var segment = bargraph.Direction switch
+            {
+                HmiBargraphDirection.Right => new Rect(rect.X + offset, rect.Y + SegmentGap, length, thickness),
+                HmiBargraphDirection.Down => new Rect(rect.X + SegmentGap, rect.Y + offset, thickness, length),
+                _ => new Rect(rect.X + SegmentGap, rect.Bottom - offset - length, thickness, length),
+            };
+            dc.DrawRectangle(BrushFor(bargraph.SegmentArgb[n]), null, segment);
+        }
+
+        dc.Pop();
+    }
+
+    // [INTENCJA I POWÓD DZIAŁANIA]
+    // Nad wykresem jest nazwa krzywej na wierzchu i stan zapisu, po lewej granice jej osi. Punkty mają odstęp
+    // z projektu, więc wykres zapełnia się od lewej w tym samym tempie co na panelu.
+    private void DrawTrend(DrawingContext dc, HmiTrendView trend, Rect rect, double pixelsPerDip)
+    {
+        dc.PushClip(new RectangleGeometry(rect));
+
+        var maximum = Label(trend.FrontMaximum, trend.FrontArgb, pixelsPerDip);
+        var minimum = Label(trend.FrontMinimum, trend.FrontArgb, pixelsPerDip);
+        var name = Label(trend.FrontName, trend.FrontArgb, pixelsPerDip);
+        var state = Label(trend.IsRunning ? "Run" : "Stop", trend.TextArgb, pixelsPerDip);
+
+        var labelWidth = Math.Max(maximum.Width, minimum.Width);
+        var left = Math.Round(rect.X + labelWidth + (2 * TextMargin));
+        var top = Math.Round(rect.Y + name.Height + TextMargin);
+        var available = rect.Right - left - TextMargin;
+        var plotWidth = trend.PointCount > 1 && trend.PointDistance > 0
+            ? Math.Min(available, (trend.PointCount - 1) * trend.PointDistance)
+            : available;
+        var plotHeight = rect.Bottom - top - TextMargin;
+        dc.DrawText(name, new Point(left, rect.Y));
+        dc.DrawText(state, new Point(rect.Right - state.Width - TextMargin, rect.Y));
+
+        if (plotWidth > 1 && plotHeight > 1)
+        {
+            var plot = new Rect(left, top, plotWidth, plotHeight);
+            dc.DrawText(maximum, new Point(left - maximum.Width - TextMargin, plot.Top));
+            dc.DrawText(minimum, new Point(left - minimum.Width - TextMargin, plot.Bottom - minimum.Height));
+            if (trend.ShowGrid)
+            {
+                DrawGrid(dc, trend, plot);
+            }
+
+            dc.DrawLine(PenFor(trend.AxisArgb, 1), plot.BottomLeft, plot.BottomRight);
+            dc.DrawLine(PenFor(trend.FrontArgb, 1), plot.TopLeft, plot.BottomLeft);
+
+            var distance = trend.PointDistance > 0 ? trend.PointDistance : plotWidth / Math.Max(1, trend.PointCount - 1);
+            dc.PushClip(new RectangleGeometry(plot));
+            foreach (var line in trend.Lines)
+            {
+                DrawCurve(dc, line, plot, distance, trend.DrawLines);
+            }
+
+            dc.Pop();
+        }
+
+        dc.Pop();
+    }
+
+    private void DrawGrid(DrawingContext dc, HmiTrendView trend, Rect plot)
+    {
+        var pen = PenFor(trend.GridArgb, 1);
+        for (var n = 1; n <= trend.TicksX; n++)
+        {
+            var x = Math.Round(plot.X + (plot.Width * n / trend.TicksX));
+            dc.DrawLine(pen, new Point(x, plot.Top), new Point(x, plot.Bottom));
+        }
+
+        for (var n = 0; n < trend.TicksY; n++)
+        {
+            var y = Math.Round(plot.Y + (plot.Height * n / trend.TicksY));
+            dc.DrawLine(pen, new Point(plot.Left, y), new Point(plot.Right, y));
+        }
+    }
+
+    private void DrawCurve(DrawingContext dc, HmiTrendLine line, Rect plot, double distance, bool drawLines)
+    {
+        var pen = PenFor(line.Argb, 1);
+        var brush = BrushFor(line.Argb);
+        Point? previous = null;
+        for (var n = 0; n < line.Points.Count; n++)
+        {
+            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+            // Brak próbki przerywa linię; punkty po obu stronach przerwy nie są łączone.
+            if (line.Points[n] is not { } level)
+            {
+                previous = null;
+                continue;
+            }
+
+            var point = new Point(plot.X + (n * distance), plot.Bottom - (level * plot.Height));
+            if (drawLines && previous is { } start)
+            {
+                dc.DrawLine(pen, start, point);
+            }
+            else
+            {
+                dc.DrawRectangle(brush, null, new Rect(point.X - 0.5, point.Y - 0.5, 1, 1));
+            }
+
+            previous = point;
+        }
+    }
+
+    private FormattedText Label(string text, uint argb, double pixelsPerDip) => new(
+        text,
+        CultureInfo.CurrentUICulture,
+        FlowDirection.LeftToRight,
+        DefaultTypeface,
+        TrendLabelSize,
+        BrushFor(argb),
+        pixelsPerDip);
 
     private void DrawText(DrawingContext dc, HmiRenderItem item, Rect rect, uint fill, double pixelsPerDip)
     {

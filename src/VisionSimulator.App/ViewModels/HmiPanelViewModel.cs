@@ -34,6 +34,8 @@ public sealed partial class HmiPanelViewModel : ObservableObject
     private readonly PlcMemory _memory;
     private readonly HmiState _hmi;
     private readonly HmiJumpStep _jumps;
+    private readonly HmiAsciiRefreshStep _asciiRefresh;
+    private readonly TrendRecorder _trends;
     private readonly LadderInterpreter _ladder;
     private readonly IValueEntryDialog _valueEntry;
     private readonly Dispatcher _dispatcher;
@@ -62,16 +64,27 @@ public sealed partial class HmiPanelViewModel : ObservableObject
     [ObservableProperty]
     private string _jumpSummary = string.Empty;
 
-    public HmiPanelViewModel(PlcMemory memory, HmiState hmi, HmiJumpStep jumps, LadderInterpreter ladder, IValueEntryDialog valueEntry)
+    public HmiPanelViewModel(
+        PlcMemory memory,
+        HmiState hmi,
+        HmiJumpStep jumps,
+        HmiAsciiRefreshStep asciiRefresh,
+        TrendRecorder trends,
+        LadderInterpreter ladder,
+        IValueEntryDialog valueEntry)
     {
         ArgumentNullException.ThrowIfNull(memory);
         ArgumentNullException.ThrowIfNull(hmi);
         ArgumentNullException.ThrowIfNull(jumps);
+        ArgumentNullException.ThrowIfNull(asciiRefresh);
+        ArgumentNullException.ThrowIfNull(trends);
         ArgumentNullException.ThrowIfNull(ladder);
         ArgumentNullException.ThrowIfNull(valueEntry);
         _memory = memory;
         _hmi = hmi;
         _jumps = jumps;
+        _asciiRefresh = asciiRefresh;
+        _trends = trends;
         _ladder = ladder;
         _valueEntry = valueEntry;
         _dispatcher = Dispatcher.CurrentDispatcher;
@@ -100,6 +113,8 @@ public sealed partial class HmiPanelViewModel : ObservableObject
         _fonts = project.HmiFonts;
         _hmi.LoadDisplays(project.Displays);
         _jumps.Load(project.Displays);
+        _asciiRefresh.Load(project.Displays);
+        _trends.Load(project.HmiTrends);
         JumpSummary = _jumps.JumpCount == 0
             ? "Skoki ekranów (HMIJumps): brak — nawigacja przez drabinkę (bit MB z przycisku → skok do ekranu, tylko w RUN)."
             : string.Create(CultureInfo.CurrentCulture, $"Skoki ekranów (HMIJumps): {_jumps.JumpCount} — działają w RUN, na zbocze bitu.");
@@ -131,7 +146,7 @@ public sealed partial class HmiPanelViewModel : ObservableObject
     /// <summary>Buduje migawkę bieżącego ekranu; wywołujący trzyma <c>lock (memory.SyncRoot)</c>.</summary>
     public HmiScreen? CaptureScreen() =>
         _displaysById.TryGetValue(_hmi.CurrentDisplayId, out var display)
-            ? HmiScreenBuilder.Build(display, _memory, _palette, _screenSize, _fonts)
+            ? HmiScreenBuilder.Build(display, _memory, _palette, _screenSize, _fonts, _trends)
             : null;
 
     /// <summary>Publikuje migawkę do interfejsu; pomija zapis, gdy zawartość się nie zmieniła.</summary>
@@ -242,8 +257,20 @@ public sealed partial class HmiPanelViewModel : ObservableObject
     [RelayCommand]
     private void Edit(HmiRenderItem? item)
     {
+        if (item?.AsciiVector is { } vector)
+        {
+            EditText(item, vector);
+            return;
+        }
+
         if (item?.EditAddress is not { } address)
         {
+            return;
+        }
+
+        if (item.Trend is { } trend)
+        {
+            SelectNextCurve(address, trend.CurveCount);
             return;
         }
 
@@ -265,7 +292,7 @@ public sealed partial class HmiPanelViewModel : ObservableObject
             bool written;
             lock (_memory.SyncRoot)
             {
-                written = HmiValueEntry.TryWrite(_memory, address, text, out error, item.EditDecimals);
+                written = HmiValueEntry.TryWrite(_memory, address, text, out error, item.EditDecimals, item.EditLimits);
             }
 
             if (written)
@@ -274,6 +301,51 @@ public sealed partial class HmiPanelViewModel : ObservableObject
                 return;
             }
         }
+    }
+
+    private void EditText(HmiRenderItem item, HmiAsciiSettings vector)
+    {
+        string? error = null;
+        while (true)
+        {
+            string current;
+            lock (_memory.SyncRoot)
+            {
+                current = HmiAsciiText.Read(_memory, vector) ?? string.Empty;
+            }
+
+            var title = string.Create(CultureInfo.CurrentCulture, $"Tekst, do {vector.Length} znaków (element {item.ElementId})");
+            var text = _valueEntry.Ask(title, current, error, isText: true);
+            if (text is null)
+            {
+                return;
+            }
+
+            bool written;
+            lock (_memory.SyncRoot)
+            {
+                written = HmiAsciiText.TryWrite(_memory, vector, text, out error);
+            }
+
+            if (written)
+            {
+                TouchStatus = $"Wpis tekstu: element {item.ElementId} = „{text}”{StopHint()}";
+                return;
+            }
+        }
+    }
+
+    private void SelectNextCurve(OperandAddress address, int curveCount)
+    {
+        bool written;
+        lock (_memory.SyncRoot)
+        {
+            written = HmiTouch.NextCurve(_memory, address, curveCount);
+        }
+
+        TouchStatus = written
+            ? $"Trend: następna krzywa na wierzchu ({address}){StopHint()}"
+            : $"Trend: nie można przełączyć krzywej ({address}).";
     }
 
     /// <summary>Aktualizuje stan sterownika widoczny w panelu (wołane z wątku UI po odczycie stanu silnika).</summary>
