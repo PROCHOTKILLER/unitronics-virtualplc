@@ -10,8 +10,13 @@ public static class HmiValueEntry
     /// Parsuje tekst (kropka lub przecinek dziesiętny) i zapisuje wartość do rejestru.
     /// Wywołujący musi trzymać <c>lock (memory.SyncRoot)</c>.
     /// </summary>
+    /// <param name="memory">Pamięć sterownika.</param>
+    /// <param name="address">Rejestr docelowy.</param>
+    /// <param name="text">Tekst wpisany przez operatora.</param>
+    /// <param name="error">Opis błędu albo pusty tekst.</param>
+    /// <param name="decimals">Miejsca po kropce rejestru całkowitego w skali ekranu: przy 1 tekst „55.5” zapisuje 555, a „55” — 550.</param>
     /// <returns>True po zapisie; false z opisem błędu w <paramref name="error"/>.</returns>
-    public static bool TryWrite(PlcMemory memory, OperandAddress address, string? text, out string error)
+    public static bool TryWrite(PlcMemory memory, OperandAddress address, string? text, out string error, int decimals = 0)
     {
         ArgumentNullException.ThrowIfNull(memory);
 
@@ -41,12 +46,47 @@ public static class HmiValueEntry
             return true;
         }
 
-        if (!TryParseInteger(address.Type, normalized, out var number, out error))
+        var parsed = decimals > 0
+            ? TryParseScaled(address.Type, normalized, Math.Min(decimals, HmiNumberFormat.MaxDecimals), out var number, out error)
+            : TryParseInteger(address.Type, normalized, out number, out error);
+        if (!parsed)
         {
             return false;
         }
 
         memory.SetNumber(address, number);
+        return true;
+    }
+
+    private static bool TryParseScaled(OperandType type, string text, int decimals, out long number, out string error)
+    {
+        number = 0;
+        const NumberStyles Style = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
+        if (!decimal.TryParse(text, Style, CultureInfo.InvariantCulture, out var value))
+        {
+            error = "Niepoprawna liczba (np. 12.5).";
+            return false;
+        }
+
+        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+        // Zakres sprawdzamy przed mnożeniem: bardzo długa liczba przepełniłaby typ decimal.
+        var scale = HmiNumberFormat.Scale(decimals);
+        var (min, max) = Range(type);
+        if (value < min / scale || value > max / scale)
+        {
+            error = $"Zakres {type}: {HmiNumberFormat.Format(min, decimals)}..{HmiNumberFormat.Format(max, decimals)}.";
+            return false;
+        }
+
+        var scaled = value * scale;
+        if (scaled != decimal.Truncate(scaled))
+        {
+            error = string.Create(CultureInfo.InvariantCulture, $"Za dużo cyfr po kropce (dozwolone: {decimals}).");
+            return false;
+        }
+
+        number = (long)scaled;
+        error = string.Empty;
         return true;
     }
 

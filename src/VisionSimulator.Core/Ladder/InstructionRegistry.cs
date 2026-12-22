@@ -42,7 +42,8 @@ internal static class InstructionRegistry
         foreach (var definition in ContactInstructions.Definitions()
                      .Concat(CoilInstructions.Definitions())
                      .Concat(ArithmeticInstructions.Definitions())
-                     .Concat(FlowInstructions.Definitions()))
+                     .Concat(FlowInstructions.Definitions())
+                     .Concat(VectorInstructions.Definitions()))
         {
             map.Add(definition.Opcode, definition);
         }

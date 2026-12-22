@@ -95,6 +95,25 @@ public sealed class HmiScreenBuilderTests
     }
 
     [Fact]
+    public void Build_NumericVariableUsesProjectFormat()
+    {
+        var memory = NewMemory();
+        memory.SetNumber(new OperandAddress(OperandType.MI, 5), 1200);
+        memory.SetFloat(2, 1.5f);
+        var style = new HmiElementStyle(null, [], "999.9");
+
+        var screen = Build(
+            memory,
+            Element(5, varOperandType: CodeMi, varOperandAddress: 5, style: style),
+            Element(5, varOperandType: CodeMf, varOperandAddress: 2, style: style),
+            Element(5, varOperandType: CodeMi, varOperandAddress: 1_000_000, style: style));
+
+        Assert.Equal(("120.0", 1), (screen.Items[0].Text, screen.Items[0].EditDecimals));
+        Assert.Equal("1.5", screen.Items[1].Text);
+        Assert.Equal(("?", 0), (screen.Items[2].Text, screen.Items[2].EditDecimals));
+    }
+
+    [Fact]
     public void Build_OperandOutsideMemoryShowsQuestionMark()
     {
         var screen = Build(

@@ -55,6 +55,33 @@ public sealed class HmiStyleTests
     }
 
     [Fact]
+    public void PropertyBag_ReadsNumberFormat()
+    {
+        Assert.Equal("999.9", HmiPropertyBag.TryParse(Bag(Text("format", "999.9"), Number("colorfore", 7)))?.Format);
+        Assert.Null(HmiPropertyBag.TryParse(Bag(Number("colorfore", 7)))!.Format);
+    }
+
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData("", 0)]
+    [InlineData("99999", 0)]
+    [InlineData("999.", 0)]
+    [InlineData("999.9", 1)]
+    [InlineData("9.99", 2)]
+    [InlineData("9.999999999999", 9)]
+    public void NumberFormat_CountsDecimals(string? format, int expected) =>
+        Assert.Equal(expected, HmiNumberFormat.CountDecimals(format));
+
+    [Theory]
+    [InlineData(1200, 1, "120.0")]
+    [InlineData(-5, 1, "-0.5")]
+    [InlineData(0, 2, "0.00")]
+    [InlineData(-32768, 0, "-32768")]
+    [InlineData(int.MinValue, 9, "-2.147483648")]
+    public void NumberFormat_PlacesDecimalPoint(long value, int decimals, string expected) =>
+        Assert.Equal(expected, HmiNumberFormat.Format(value, decimals));
+
+    [Fact]
     public void PropertyBag_CountWithoutTextsGivesNoStates()
     {
         var style = HmiPropertyBag.TryParse(Bag(Number("listcount", 4)));

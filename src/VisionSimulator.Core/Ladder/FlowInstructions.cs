@@ -75,19 +75,8 @@ internal static class FlowInstructions
         }
     }
 
-    private static void Move(CompiledElement element, LadderExecution execution)
-    {
-        var source = element.Operands[0];
-        var destination = element.Operands[1];
-        if (source.IsFloat || destination.IsFloat)
-        {
-            execution.WriteDouble(element, destination, execution.ReadDouble(source));
-        }
-        else
-        {
-            execution.WriteLong(element, destination, execution.ReadLong(source));
-        }
-    }
+    private static void Move(CompiledElement element, LadderExecution execution) =>
+        execution.Copy(element, element.Operands[0], element.Operands[1]);
 
     private static void ShowDisplay(CompiledElement element, LadderExecution execution, bool power)
     {

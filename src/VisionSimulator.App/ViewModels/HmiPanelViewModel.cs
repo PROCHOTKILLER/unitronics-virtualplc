@@ -248,7 +248,7 @@ public sealed partial class HmiPanelViewModel : ObservableObject
             string current;
             lock (_memory.SyncRoot)
             {
-                current = HmiScreenBuilder.FormatValue(_memory, address);
+                current = HmiScreenBuilder.FormatValue(_memory, address, item.EditDecimals);
             }
 
             var text = _valueEntry.Ask($"{address} (element {item.ElementId})", current, error);
@@ -260,7 +260,7 @@ public sealed partial class HmiPanelViewModel : ObservableObject
             bool written;
             lock (_memory.SyncRoot)
             {
-                written = HmiValueEntry.TryWrite(_memory, address, text, out error);
+                written = HmiValueEntry.TryWrite(_memory, address, text, out error, item.EditDecimals);
             }
 
             if (written)

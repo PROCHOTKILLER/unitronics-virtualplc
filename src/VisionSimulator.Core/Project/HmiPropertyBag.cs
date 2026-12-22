@@ -3,10 +3,11 @@ using System.Text;
 
 namespace VisionSimulator.Core.Project;
 
-/// <summary>Wygląd zmiennej HMI zapisany w kolumnie <c>Binary</c> (kolor tekstu i teksty stanów).</summary>
+/// <summary>Wygląd zmiennej HMI zapisany w kolumnie <c>Binary</c> (kolor tekstu, teksty stanów i format liczby).</summary>
 /// <param name="ColorFore">Kod koloru tekstu (<c>colorfore</c>) albo null, gdy projekt go nie zapisał.</param>
 /// <param name="States">Stany w kolejności: indeks 0 = wartość 0; pusta lista dla zmiennych bez tekstów stanów.</param>
-public sealed record HmiElementStyle(int? ColorFore, IReadOnlyList<HmiElementState> States);
+/// <param name="Format">Format liczby (<c>format</c>), np. <c>999.9</c>, albo null, gdy projekt go nie zapisał.</param>
+public sealed record HmiElementStyle(int? ColorFore, IReadOnlyList<HmiElementState> States, string? Format = null);
 
 /// <summary>Tekst i kolory jednego stanu zmiennej dwustanowej lub listy tekstów.</summary>
 public sealed record HmiElementState(string Text, int? ColorFore, int? ColorBack);
@@ -71,7 +72,7 @@ public static class HmiPropertyBag
             rest = rest[end..];
         }
 
-        return new HmiElementStyle(Find(numbers, "colorfore"), ReadStates(numbers, texts));
+        return new HmiElementStyle(Find(numbers, "colorfore"), ReadStates(numbers, texts), texts.GetValueOrDefault("format"));
     }
 
     private static bool TryAddValue(

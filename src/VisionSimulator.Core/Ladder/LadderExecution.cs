@@ -207,6 +207,19 @@ internal sealed class LadderExecution(
         }
     }
 
+    /// <summary>Przepisuje wartość między operandami; gdy jeden z nich jest zmiennoprzecinkowy, bez utraty części ułamkowej po drodze.</summary>
+    public void Copy(CompiledElement element, CompiledOperand source, CompiledOperand destination)
+    {
+        if (source.IsFloat || destination.IsFloat)
+        {
+            WriteDouble(element, destination, ReadDouble(source));
+        }
+        else
+        {
+            WriteLong(element, destination, ReadLong(source));
+        }
+    }
+
     // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
     // Rzutowanie double → long poza zakresem lub dla NaN daje wynik nieokreślony; rejestry mają najwyżej 32 bity,
     // więc obcinamy do zakresu mieszczącego wszystkie typy, a NaN i nieskończoność zamieniamy na 0.

@@ -90,6 +90,7 @@ public static class HmiScreenBuilder
         var isActive = false;
         double? ratio = null;
         HmiElementState? state = null;
+        var decimals = kind == HmiElementKind.NumericVariable ? HmiNumberFormat.CountDecimals(element.Style?.Format) : 0;
 
         switch (kind)
         {
@@ -134,7 +135,7 @@ public static class HmiScreenBuilder
 
                 break;
             case HmiElementKind.NumericVariable:
-                text = operand is { } numberAddress ? FormatValue(memory, numberAddress) : UnknownValueText;
+                text = operand is { } numberAddress ? FormatValue(memory, numberAddress, decimals) : UnknownValueText;
                 break;
             case HmiElementKind.Bargraph:
                 text = operand is { } barAddress ? FormatValue(memory, barAddress) : UnknownValueText;
@@ -168,7 +169,8 @@ public static class HmiScreenBuilder
             ratio,
             edit,
             edit is not null && element.KeypadEntry,
-            state is not null);
+            state is not null,
+            edit is not null ? decimals : 0);
     }
 
     private static HmiElementState? StateAt(HmiElement element, long value) =>
@@ -200,7 +202,10 @@ public static class HmiScreenBuilder
     /// Tekst wartości operandu (liczby w <c>InvariantCulture</c>, bity jako 0/1, adres spoza pamięci jako „?”).
     /// Wywołujący musi trzymać <c>lock (memory.SyncRoot)</c>.
     /// </summary>
-    public static string FormatValue(PlcMemory memory, OperandAddress address)
+    /// <param name="memory">Pamięć sterownika.</param>
+    /// <param name="address">Adres operandu.</param>
+    /// <param name="decimals">Miejsca po kropce rejestru całkowitego; dla bitów, timerów, liczników i MF bez znaczenia.</param>
+    public static string FormatValue(PlcMemory memory, OperandAddress address, int decimals = 0)
     {
         ArgumentNullException.ThrowIfNull(memory);
 
@@ -221,7 +226,7 @@ public static class HmiScreenBuilder
             return memory.GetBit(address) ? "1" : "0";
         }
 
-        return memory.GetNumber(address).ToString(CultureInfo.InvariantCulture);
+        return HmiNumberFormat.Format(memory.GetNumber(address), address.Type.IsTimerOrCounter() ? 0 : decimals);
     }
 
     private static double ComputeRatio(PlcMemory memory, OperandAddress address)

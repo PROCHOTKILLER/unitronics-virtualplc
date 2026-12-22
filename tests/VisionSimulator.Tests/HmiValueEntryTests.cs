@@ -14,6 +14,40 @@ public sealed class HmiValueEntryTests
         Assert.Contains("Zakres", error);
     }
 
+    [Theory]
+    [InlineData("55.5", 555)]
+    [InlineData("55,5", 555)]
+    [InlineData("55", 550)]
+    [InlineData("-0.5", -5)]
+    [InlineData("55.50", 555)]
+    [InlineData("3276.7", 32767)]
+    public void TryWrite_ScalesTextToRegister(string text, long expected)
+    {
+        var memory = new PlcMemory(PlcMemoryLayout.V350);
+        var address = new OperandAddress(OperandType.MI, 1);
+
+        Assert.True(HmiValueEntry.TryWrite(memory, address, text, out var error, decimals: 1));
+        Assert.Empty(error);
+        Assert.Equal(expected, memory.GetNumber(address));
+    }
+
+    [Theory]
+    [InlineData("55.55", "po kropce")]
+    [InlineData("3276.8", "3276.7")]
+    [InlineData("79228162514264337593543950335", "Zakres")]
+    [InlineData("abc", "Niepoprawna")]
+    [InlineData("", "Niepoprawna")]
+    public void TryWrite_RejectsTextOutsideFormat(string text, string expectedError)
+    {
+        var memory = new PlcMemory(PlcMemoryLayout.V350);
+        var address = new OperandAddress(OperandType.MI, 1);
+        memory.SetNumber(address, 7);
+
+        Assert.False(HmiValueEntry.TryWrite(memory, address, text, out var error, decimals: 1));
+        Assert.Contains(expectedError, error);
+        Assert.Equal(7, memory.GetNumber(address));
+    }
+
     [Fact]
     public void TryParseInteger_RejectsLetters()
     {

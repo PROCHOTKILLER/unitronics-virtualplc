@@ -189,7 +189,9 @@ public sealed partial class MainViewModel : ObservableObject
         ProjectSummary = $"Wczytywanie: {Path.GetFileName(path)}…";
         try
         {
-            ShowProject(await _projectReader.ReadAsync(path));
+            var project = await _projectReader.ReadAsync(path);
+            await SwitchProjectAsync(project);
+            _log.Add($"Projekt: wczytano '{Path.GetFileName(path)}', pamięć sterownika wyczyszczona (zimny start).");
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or OleDbException
                                        or PlatformNotSupportedException or UnauthorizedAccessException)
@@ -468,6 +470,33 @@ public sealed partial class MainViewModel : ObservableObject
             // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
             // Polecenie z klienta PCOM dotarło w trakcie zamykania aplikacji — pomijamy je.
         }
+    }
+
+    // [INTENCJA I POWÓD DZIAŁANIA]
+    // Wczytanie projektu to zimny start, jak po wgraniu programu do sterownika: rejestry poprzedniego projektu
+    // (np. punkty skalowania wejść analogowych) nie mogą zostać w pamięci nowego. Reset przywraca też pierwszy skan
+    // (SB 2), więc nowy program wykona swoją inicjalizację; po wczytaniu wraca poprzedni stan RUN.
+    private async Task SwitchProjectAsync(VisiLogicProject project)
+    {
+        bool wasRunning;
+        lock (_engine.Memory.SyncRoot)
+        {
+            wasRunning = _engine.State == PlcRunState.Run;
+        }
+
+        await _scanLoop.StopAsync();
+        lock (_engine.Memory.SyncRoot)
+        {
+            _engine.Reset();
+        }
+
+        ShowProject(project);
+        if (wasRunning)
+        {
+            _scanLoop.Start();
+        }
+
+        UpdateFromEngine();
     }
 
     private void ShowProject(VisiLogicProject project)

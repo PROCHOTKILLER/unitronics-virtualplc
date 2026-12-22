@@ -19,6 +19,7 @@ namespace VisionSimulator.Core.Hmi;
 /// <param name="EditAddress">Rejestr zmiennej liczbowej, do którego można wpisać wartość, albo null.</param>
 /// <param name="IsKeypadEntry">Zmienna z włączonym wprowadzaniem z klawiatury w projekcie (pojedyncze kliknięcie).</param>
 /// <param name="HasStateStyle">Tekst i kolory pochodzą ze stanu zapisanego w projekcie; widok nie dodaje własnych oznaczeń stanu.</param>
+/// <param name="EditDecimals">Miejsca po kropce w formacie zmiennej; wpis wartości używa tej samej skali co ekran.</param>
 public sealed record HmiRenderItem(
     int ElementId,
     HmiElementKind Kind,
@@ -35,7 +36,8 @@ public sealed record HmiRenderItem(
     double? Ratio,
     OperandAddress? EditAddress = null,
     bool IsKeypadEntry = false,
-    bool HasStateStyle = false);
+    bool HasStateStyle = false,
+    int EditDecimals = 0);
 
 /// <summary>Migawka ekranu HMI do wyświetlenia.</summary>
 public sealed record HmiScreen(int DisplayId, string Name, uint BackgroundArgb, IReadOnlyList<HmiRenderItem> Items);
