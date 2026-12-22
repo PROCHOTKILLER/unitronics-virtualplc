@@ -4,7 +4,7 @@ A desktop Soft-PLC and HMI simulator for **Unitronics Vision** controllers (defa
 
 Version 2 is a complete rewrite in **.NET 10 / WPF (MVVM)**. The previous .NET Framework 4.0 line (tags `v0.0.3`–`v0.0.17`) is preserved on the [`legacy/net40`](../../tree/legacy/net40) branch.
 
-![Version](https://img.shields.io/badge/version-v0.2.7-green.svg)
+![Version](https://img.shields.io/badge/version-v0.2.8-green.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20x86-lightgrey.svg)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4.svg)
 
@@ -44,7 +44,13 @@ Both builds produce an executable named `virtualplc.exe`; the architecture is pa
 In Visual Studio, set `VisionSimulator.App` as the startup project (F5 runs the x64 build).
 
 ## Configuration
-`src/VisionSimulator.App/appsettings.json`, overridden by an optional `appsettings.Local.json` (git-ignored) and by environment variables (for example `Pcom__Port`):
+`src/VisionSimulator.App/appsettings.json`, overridden by an optional `appsettings.Local.json` (git-ignored), by environment variables (for example `Pcom__Port`) and by command-line arguments, which take precedence over everything else:
+
+```powershell
+# Load a project and switch to RUN straight away
+.\virtualplc.exe --Simulation:ProjectPath="C:\Projects\Warehouse.vlp" --Simulation:RunOnStart=true
+```
+
 
 | Key | Default | Meaning |
 | :--- | :--- | :--- |
@@ -56,6 +62,8 @@ In Visual Studio, set `VisionSimulator.App` as the startup project (F5 runs the 
 | `VisiLogicDatabase:Password` | VisiLogic default | Override the project database password only if needed. |
 | `Simulation:ScanIntervalMs` | `25` | Scan interval in milliseconds. |
 | `Simulation:ProfilePath` | — | Project profile JSON. A relative path is resolved from the executable directory, and the memory layout is applied at startup. |
+| `Simulation:ProjectPath` | — | VisiLogic project (`.vlp` or `.udb`) loaded at startup. A relative path is resolved from the executable directory. |
+| `Simulation:RunOnStart` | `false` | Switches the controller to RUN after `Simulation:ProjectPath` has loaded successfully. |
 
 ## Connecting Factory I/O
 The simulator is the Modbus TCP server and Factory I/O is the client. You need a Factory I/O edition that includes the *Modbus TCP/IP Client* driver.

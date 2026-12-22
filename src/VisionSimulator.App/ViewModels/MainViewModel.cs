@@ -193,11 +193,27 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task LoadProjectAsync()
     {
         var path = _fileDialog.PickProjectFile();
-        if (path is null)
+        if (path is not null)
         {
-            return;
+            await LoadProjectFileAsync(path);
         }
+    }
 
+    /// <summary>Wczytuje projekt wskazany w konfiguracji i opcjonalnie przechodzi w RUN.</summary>
+    /// <remarks>
+    /// [OSTRZEŻENIA I KONSEKWENCJE]
+    /// RUN tylko po udanym wczytaniu: bez projektu wyjścia widoczne dla klienta Modbus nie miałyby programu.
+    /// </remarks>
+    public async Task LoadStartupProjectAsync(string path, bool runAfterLoad)
+    {
+        if (await LoadProjectFileAsync(path) && runAfterLoad)
+        {
+            StartScan();
+        }
+    }
+
+    private async Task<bool> LoadProjectFileAsync(string path)
+    {
         IsLoading = true;
         ProjectSummary = $"Wczytywanie: {Path.GetFileName(path)}…";
         try
@@ -205,6 +221,7 @@ public sealed partial class MainViewModel : ObservableObject
             var project = await _projectReader.ReadAsync(path);
             await SwitchProjectAsync(project);
             _log.Add($"Projekt: wczytano '{Path.GetFileName(path)}', pamięć sterownika wyczyszczona (zimny start).");
+            return true;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or OleDbException
                                        or PlatformNotSupportedException or UnauthorizedAccessException)
@@ -224,6 +241,7 @@ public sealed partial class MainViewModel : ObservableObject
             var message = $"Błąd wczytywania '{Path.GetFileName(path)}': {ex.Message}{hint}";
             Warnings.Insert(0, message);
             _log.Add(message);
+            return false;
         }
         finally
         {

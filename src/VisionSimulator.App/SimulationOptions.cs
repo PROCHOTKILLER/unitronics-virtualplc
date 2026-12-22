@@ -12,4 +12,13 @@ public sealed class SimulationOptions
     /// Pusty = model V350 bez symulacji obiektu. Układ pamięci z profilu działa tylko przy starcie.
     /// </summary>
     public string? ProfilePath { get; set; }
+
+    /// <summary>
+    /// Projekt VisiLogic (.vlp lub .udb) wczytywany przy starcie (ścieżka bezwzględna albo względna do katalogu
+    /// programu). Pusty = program startuje bez projektu.
+    /// </summary>
+    public string? ProjectPath { get; set; }
+
+    /// <summary>Przejście w RUN po udanym wczytaniu <see cref="ProjectPath"/>. Bez projektu nie ma znaczenia.</summary>
+    public bool RunOnStart { get; set; }
 }

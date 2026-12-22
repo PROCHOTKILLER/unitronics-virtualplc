@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,8 +26,10 @@ public partial class App : Application
         base.OnStartup(e);
 
         // [ARCHITEKTURA I ADR]
-        // Generic Host daje DI, konfigurację (appsettings.json -> appsettings.Local.json -> zmienne środowiskowe)
-        // i logowanie. ContentRoot = katalog exe, aby konfiguracja działała niezależnie od katalogu startowego.
+        // Generic Host daje DI, konfigurację i logowanie. Kolejność źródeł (późniejsze wygrywa): appsettings.json ->
+        // appsettings.Local.json -> zmienne środowiskowe -> argumenty wiersza poleceń (dodane ponownie na końcu, bo
+        // host czyta je przed appsettings.Local.json). ContentRoot = katalog exe, aby konfiguracja działała
+        // niezależnie od katalogu startowego.
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
         {
             Args = e.Args,
@@ -34,6 +37,7 @@ public partial class App : Application
         });
         builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: false);
         builder.Configuration.AddEnvironmentVariables();
+        builder.Configuration.AddCommandLine(e.Args);
 
         builder.Services.Configure<PcomServerOptions>(builder.Configuration.GetSection(PcomServerOptions.SectionName));
         builder.Services.Configure<ModbusServerOptions>(builder.Configuration.GetSection(ModbusServerOptions.SectionName));
@@ -124,6 +128,14 @@ public partial class App : Application
         var window = _host.Services.GetRequiredService<MainWindow>();
         MainWindow = window;
         window.Show();
+
+        // [INTENCJA I POWÓD DZIAŁANIA]
+        // Projekt wczytujemy po pokazaniu okna: odczyt bazy trwa kilka sekund, a błąd ma być widoczny w oknie.
+        if (!string.IsNullOrWhiteSpace(simulation.ProjectPath))
+        {
+            var projectPath = Path.GetFullPath(simulation.ProjectPath.Trim(), AppContext.BaseDirectory);
+            await _host.Services.GetRequiredService<MainViewModel>().LoadStartupProjectAsync(projectPath, simulation.RunOnStart);
+        }
     }
 
     protected override async void OnExit(ExitEventArgs e)
