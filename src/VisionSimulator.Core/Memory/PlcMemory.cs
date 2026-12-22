@@ -140,16 +140,47 @@ public sealed class PlcMemory
 
     public void SetFloat(int index, float value) => _floats[CheckIndex(index, _floats.Length, OperandType.MF)] = value;
 
-    public void Clear()
+    /// <summary>
+    /// Zanik zasilania: zeruje operandy niepodtrzymywane baterią (I, O, SB, SI, SL, SDW i operandy X);
+    /// MB, MI, ML, DW, MF, timery i liczniki zachowują wartości.
+    /// </summary>
+    public void ClearVolatile()
     {
-        foreach (var array in _bits.Values)
+        foreach (var (type, array) in _bits)
         {
-            Array.Clear(array);
+            if (!type.IsBatteryBacked())
+            {
+                Array.Clear(array);
+            }
         }
 
-        foreach (var array in _numbers.Values)
+        foreach (var (type, array) in _numbers)
         {
-            Array.Clear(array);
+            if (!type.IsBatteryBacked())
+            {
+                Array.Clear(array);
+            }
+        }
+    }
+
+    /// <summary>Zeruje całą pamięć razem z obszarem podtrzymywanym.</summary>
+    public void Clear()
+    {
+        ClearVolatile();
+        foreach (var (type, array) in _bits)
+        {
+            if (type.IsBatteryBacked())
+            {
+                Array.Clear(array);
+            }
+        }
+
+        foreach (var (type, array) in _numbers)
+        {
+            if (type.IsBatteryBacked())
+            {
+                Array.Clear(array);
+            }
         }
 
         Array.Clear(_floats);

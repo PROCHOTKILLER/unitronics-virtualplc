@@ -10,7 +10,8 @@ namespace VisionSimulator.Core.Memory;
 /// </remarks>
 public sealed class PlcCounter
 {
-    private bool _previousInput;
+    /// <summary>Stan wejścia z ostatniego wywołania <see cref="Count"/> (pamięć zbocza).</summary>
+    public bool PreviousInput { get; private set; }
 
     /// <summary>Nastawa licznika.</summary>
     public long Preset { get; set; }
@@ -24,12 +25,12 @@ public sealed class PlcCounter
     /// <summary>Jeden krok licznika: zlicza tylko przejście 0 → 1 sygnału <paramref name="input"/>.</summary>
     public void Count(bool input)
     {
-        if (input && !_previousInput && Current < int.MaxValue)
+        if (input && !PreviousInput && Current < int.MaxValue)
         {
             Current++;
         }
 
-        _previousInput = input;
+        PreviousInput = input;
         Output = Preset > 0 && Current >= Preset;
     }
 
@@ -40,11 +41,23 @@ public sealed class PlcCounter
         Output = false;
     }
 
+    /// <summary>
+    /// Odtwarza stan podtrzymany baterią. Pamięć zbocza jest częścią stanu, żeby sygnał obecny przed zanikiem
+    /// i po nim nie został policzony drugi raz.
+    /// </summary>
+    public void Restore(long preset, long current, bool output, bool previousInput)
+    {
+        Preset = preset;
+        Current = current;
+        Output = output;
+        PreviousInput = previousInput;
+    }
+
     /// <summary>Zimny start: zeruje także nastawę i pamięć zbocza.</summary>
     public void Clear()
     {
         Preset = 0;
-        _previousInput = false;
+        PreviousInput = false;
         Reset();
     }
 }

@@ -20,7 +20,8 @@ public enum ServerState
 /// <remarks>
 /// [ARCHITEKTURA I ADR]
 /// Pętla skanu nie startuje sama — RUN wydaje użytkownik albo klient PCOM. Zatrzymanie: najpierw skan,
-/// potem serwery, aby żaden klient nie zapisywał do pamięci po zakończeniu skanu.
+/// potem serwery, aby żaden klient nie zapisywał do pamięci po zakończeniu skanu, a na końcu zapis pamięci
+/// podtrzymywanej do pliku.
 /// </remarks>
 public sealed class SimulatorHostedService : IHostedService
 {
@@ -29,6 +30,7 @@ public sealed class SimulatorHostedService : IHostedService
     private readonly ScanLoop _scanLoop;
     private readonly PcomServerOptions _pcomOptions;
     private readonly ModbusServerOptions _modbusOptions;
+    private readonly RetainedMemoryService _retainedMemory;
     private readonly SimulatorLog _log;
     private volatile ServerState _pcomState = ServerState.Stopped;
     private volatile ServerState _modbusState = ServerState.Stopped;
@@ -39,8 +41,11 @@ public sealed class SimulatorHostedService : IHostedService
         ScanLoop scanLoop,
         IOptions<PcomServerOptions> pcomOptions,
         IOptions<ModbusServerOptions> modbusOptions,
+        RetainedMemoryService retainedMemory,
         SimulatorLog log)
     {
+        ArgumentNullException.ThrowIfNull(retainedMemory);
+        _retainedMemory = retainedMemory;
         ArgumentNullException.ThrowIfNull(pcom);
         ArgumentNullException.ThrowIfNull(modbus);
         ArgumentNullException.ThrowIfNull(scanLoop);
@@ -65,8 +70,7 @@ public sealed class SimulatorHostedService : IHostedService
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        _pcomState = await StartServerAsync("PCOM", PcomServerOptions.SectionName, _pcomOptions.Enabled, _pcom.StartAsync, cancellationToken)
-            .ConfigureAwait(false);
+        _pcomState = await StartPcomServerAsync(cancellationToken).ConfigureAwait(false);
         _modbusState = await StartServerAsync("Modbus", ModbusServerOptions.SectionName, _modbusOptions.Enabled, _modbus.StartAsync, cancellationToken)
             .ConfigureAwait(false);
     }
@@ -78,7 +82,27 @@ public sealed class SimulatorHostedService : IHostedService
         await _modbus.StopAsync().ConfigureAwait(false);
         _pcomState = AfterStop(_pcomState);
         _modbusState = AfterStop(_modbusState);
+        _retainedMemory.Save();
     }
+
+    /// <summary>Zanik zasilania sterownika: klienci PCOM tracą połączenie, a port przestaje odpowiadać.</summary>
+    public async Task StopPcomAsync()
+    {
+        await _pcom.StopAsync().ConfigureAwait(false);
+        _pcomState = AfterStop(_pcomState);
+    }
+
+    /// <summary>Powrót zasilania: uruchamia serwer PCOM zatrzymany przez <see cref="StopPcomAsync"/>.</summary>
+    public async Task StartPcomAsync()
+    {
+        if (_pcomState == ServerState.Stopped)
+        {
+            _pcomState = await StartPcomServerAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+    }
+
+    private Task<ServerState> StartPcomServerAsync(CancellationToken cancellationToken) =>
+        StartServerAsync("PCOM", PcomServerOptions.SectionName, _pcomOptions.Enabled, _pcom.StartAsync, cancellationToken);
 
     private static ServerState AfterStop(ServerState state) => state == ServerState.Running ? ServerState.Stopped : state;
 

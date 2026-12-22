@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using Microsoft.Extensions.Configuration;
@@ -19,6 +20,8 @@ namespace VisionSimulator.App;
 
 public partial class App : Application
 {
+    private static readonly TimeSpan ShutdownLimit = TimeSpan.FromSeconds(10);
+
     private IHost? _host;
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -100,6 +103,7 @@ public partial class App : Application
             sp.GetRequiredService<ModbusInputs>(),
             sp.GetRequiredService<IOptions<ModbusServerOptions>>().Value));
         builder.Services.AddSingleton<SimulatorLog>();
+        builder.Services.AddSingleton<RetainedMemoryService>();
         builder.Services.AddSingleton<SimulatorHostedService>();
         builder.Services.AddHostedService(sp => sp.GetRequiredService<SimulatorHostedService>());
 
@@ -143,14 +147,44 @@ public partial class App : Application
         }
     }
 
-    protected override async void OnExit(ExitEventArgs e)
+    protected override void OnExit(ExitEventArgs e)
     {
-        if (_host is not null)
+        if (_host is { } host)
         {
-            await _host.StopAsync(TimeSpan.FromSeconds(5));
-            _host.Dispose();
+            // [OSTRZEŻENIA I KONSEKWENCJE]
+            // Po powrocie z OnExit proces się kończy, więc na zatrzymanie skanu i zapis pamięci podtrzymywanej trzeba
+            // tu poczekać. Task.Run omija kontekst UI, na którym oczekiwanie zakleszczyłoby kontynuacje await.
+            try
+            {
+                Task.Run(() => ShutDownAsync(host)).Wait(ShutdownLimit);
+            }
+            catch (AggregateException ex)
+            {
+                Trace.TraceError($"Zamykanie: {ex.GetBaseException().Message}");
+            }
         }
 
         base.OnExit(e);
+    }
+
+    private static async Task ShutDownAsync(IHost host)
+    {
+        try
+        {
+            await host.StopAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        }
+        finally
+        {
+            // [ARCHITEKTURA I ADR]
+            // ScanLoop ma tylko DisposeAsync, a synchroniczne Dispose kontenera kończy się wtedy wyjątkiem.
+            if (host is IAsyncDisposable disposable)
+            {
+                await disposable.DisposeAsync().ConfigureAwait(false);
+            }
+            else
+            {
+                host.Dispose();
+            }
+        }
     }
 }

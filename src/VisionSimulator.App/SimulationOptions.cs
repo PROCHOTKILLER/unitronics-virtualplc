@@ -21,4 +21,13 @@ public sealed class SimulationOptions
 
     /// <summary>Przejście w RUN po udanym wczytaniu <see cref="ProjectPath"/>. Bez projektu nie ma znaczenia.</summary>
     public bool RunOnStart { get; set; }
+
+    /// <summary>Zapis pamięci podtrzymywanej (MB, MI, ML, DW, MF, T, C) do pliku i odtwarzanie jej z projektem.</summary>
+    public bool RetainMemory { get; set; } = true;
+
+    /// <summary>
+    /// Katalog plików pamięci (ścieżka bezwzględna albo względna do katalogu programu).
+    /// Pusty = <c>%LOCALAPPDATA%\virtualplc\memory</c>.
+    /// </summary>
+    public string? RetainedMemoryPath { get; set; }
 }

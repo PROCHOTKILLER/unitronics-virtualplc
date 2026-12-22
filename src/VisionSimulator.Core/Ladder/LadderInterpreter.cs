@@ -164,6 +164,14 @@ public sealed class LadderInterpreter : IScanStep
             loaded.Initialized = true;
         }
 
+        // [ZADANIA DO WYKONANIA (TODO)]
+        // Pamięć zboczy styków P/N zerowana w pierwszym skanie: sygnał obecny od włączenia zasilania daje zbocze P.
+        // Pomoc VisiLogic nie opisuje tego przypadku, więc zachowanie trzeba potwierdzić na sterowniku.
+        if (context.IsFirstScan)
+        {
+            Array.Clear(loaded.EdgeState);
+        }
+
         loaded.Stamp++;
         new LadderExecution(memory, _hmi, program, loaded.EdgeState, context.Elapsed, _anomalies, loaded.Traces, loaded.Stamp)
             .RunProgram();

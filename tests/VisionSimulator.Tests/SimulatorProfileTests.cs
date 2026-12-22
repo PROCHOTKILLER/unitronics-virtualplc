@@ -131,6 +131,24 @@ public sealed class SimulatorProfileTests
     }
 
     [Fact]
+    public void InitialValues_AfterPowerCycle_SkipRetainedOperands()
+    {
+        var (engine, _) = Build("""
+            { "initialValues": [ { "address": "MI 5", "value": 42 }, { "address": "I 1", "value": 1 } ] }
+            """);
+        var register = OperandAddress.Parse("MI 5");
+        engine.Scan(Scan25);
+        engine.Memory.SetNumber(register, 7);
+
+        engine.PowerCycle();
+        engine.Run();
+        engine.Scan(Scan25);
+
+        Assert.Equal(7, engine.Memory.GetNumber(register));
+        Assert.True(engine.Memory.GetBit(OperandAddress.Parse("I 1")));
+    }
+
+    [Fact]
     public void DigitalFeedback_RespectsOnAndOffDelay()
     {
         var (engine, _) = Build("""

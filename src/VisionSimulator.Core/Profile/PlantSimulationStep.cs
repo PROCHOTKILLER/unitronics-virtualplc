@@ -51,6 +51,14 @@ public sealed class PlantSimulationStep : IScanStep
                 Array.Clear(_analogInitialized);
                 foreach (var initial in Model.InitialValues)
                 {
+                    // [INTENCJA I POWÓD DZIAŁANIA]
+                    // Po zaniku zasilania sterownik ma wartości z pamięci podtrzymywanej; profil ustawia wtedy tylko
+                    // operandy, które zanik wyzerował (np. wejścia).
+                    if (context.MemoryRetained && initial.Address.Type.IsBatteryBacked())
+                    {
+                        continue;
+                    }
+
                     Write(memory, initial.Address, initial.Value);
                 }
             }

@@ -29,20 +29,23 @@
     <!-- ARCHITEKTURA I SEKCJE STRONY: pasek sterowania, podsumowanie, pasek stanu i zakładki robocze -->
     <DockPanel Margin="12">
         <!-- Pasek sterowania: wczytanie projektu i cykl skanu -->
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
-            <Button Content="Wczytaj projekt…" Padding="12,0" Margin="0,0,8,0" Command="{Binding LoadProjectCommand}" />
-            <Button Content="Eksport schematu…" Padding="12,0" Margin="0,0,16,0" Command="{Binding ExportSchemaCommand}"
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+            <Button Content="Wczytaj projekt…" Padding="12,0" Margin="0,0,8,4" Command="{Binding LoadProjectCommand}" />
+            <Button Content="Eksport schematu…" Padding="12,0" Margin="0,0,16,4" Command="{Binding ExportSchemaCommand}"
                     ToolTip="Zapisuje nazwy tabel, kolumn, typy i liczby wierszy bazy projektu (bez wartości) do pliku .md" />
-            <Button Content="Wczytaj profil…" Padding="12,0" Margin="0,0,8,0" Command="{Binding LoadProfileCommand}"
+            <Button Content="Wczytaj profil…" Padding="12,0" Margin="0,0,8,4" Command="{Binding LoadProfileCommand}"
                     ToolTip="Profil JSON: wartości początkowe i symulacja obiektu (sprzężenia bitowe, analogi). Układ pamięci tylko przy starcie (Simulation:ProfilePath)" />
-            <Button Content="Wyłącz profil" Padding="12,0" Margin="0,0,16,0" Command="{Binding UnloadProfileCommand}" />
-            <Button Content="Zainstaluj ACE…" Padding="12,0" Margin="0,0,16,0" Command="{Binding InstallAceCommand}"
+            <Button Content="Wyłącz profil" Padding="12,0" Margin="0,0,16,4" Command="{Binding UnloadProfileCommand}" />
+            <Button Content="Zainstaluj ACE…" Padding="12,0" Margin="0,0,16,4" Command="{Binding InstallAceCommand}"
                     Visibility="{Binding IsAceMissing, Converter={StaticResource BooleanToVisibility}}"
                     ToolTip="Instaluje Microsoft Access Database Engine 2016 (x64) z katalogu redist obok programu (wymaga zgody administratora)" />
-            <Button Content="RUN" Width="90" Margin="0,0,8,0" Command="{Binding RunCommand}" />
-            <Button Content="STOP" Width="90" Margin="0,0,8,0" Command="{Binding StopCommand}" />
-            <Button Content="RESET" Width="90" Command="{Binding ResetCommand}" />
-        </StackPanel>
+            <Button Content="RUN" Width="80" Margin="0,0,8,4" Command="{Binding RunCommand}" />
+            <Button Content="STOP" Width="80" Margin="0,0,8,4" Command="{Binding StopCommand}" />
+            <Button Content="RESET" Width="80" Margin="0,0,8,4" Command="{Binding ResetCommand}"
+                    ToolTip="Zeruje całą pamięć razem z podtrzymywaną i zatrzymuje sterownik (jak „Initialize &amp; Reset”)" />
+            <Button Content="{Binding PowerButtonText}" Width="130" Margin="0,0,0,4" Command="{Binding TogglePowerCommand}"
+                    ToolTip="Wyłącza i włącza zasilanie sterownika: MB, MI, ML, DW, MF, timery i liczniki zostają, pozostałe operandy są zerowane, a pierwszy skan ma SB 2" />
+        </WrapPanel>
 
         <!-- Podsumowanie wczytanego projektu -->
         <TextBlock DockPanel.Dock="Top" Text="{Binding ProjectSummary}" TextWrapping="Wrap" Margin="0,0,0,4" />
@@ -54,6 +57,9 @@
         <StatusBar DockPanel.Dock="Bottom">
             <StatusBarItem>
                 <TextBlock Text="{Binding State, StringFormat='Stan: {0}'}" />
+            </StatusBarItem>
+            <StatusBarItem Visibility="{Binding IsPowerOff, Converter={StaticResource BooleanToVisibility}}">
+                <TextBlock Text="Zasilanie wyłączone" Foreground="#B91C1C" FontWeight="SemiBold" />
             </StatusBarItem>
             <Separator />
             <StatusBarItem>
@@ -93,6 +99,7 @@
                     <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,4">
                         <TextBlock Text="Ekran:" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <ComboBox MinWidth="280"
+                                  IsEnabled="{Binding Hmi.IsPowerOn}"
                                   ItemsSource="{Binding Hmi.Displays}"
                                   SelectedItem="{Binding Hmi.SelectedDisplay}"
                                   DisplayMemberPath="Label" />
@@ -119,6 +126,10 @@
                                        Text="Wczytaj projekt, aby zobaczyć ekrany"
                                        Foreground="#CBD5E1" FontSize="16"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Border Background="#0F172A" Visibility="{Binding Hmi.IsPowerOff, Converter={StaticResource BooleanToVisibility}}">
+                                <TextBlock Text="Zasilanie wyłączone" Foreground="#CBD5E1" FontSize="16"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
                         </Grid>
                     </Border>
 

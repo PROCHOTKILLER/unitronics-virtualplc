@@ -74,6 +74,19 @@ public sealed class PlcTimer
         Output = false;
     }
 
+    /// <summary>
+    /// Odtwarza stan podtrzymany baterią. Timer zasilony przed zanikiem (<paramref name="enabled"/>) odlicza dalej
+    /// od <paramref name="current"/>, jeśli jego cewka jest zasilona w pierwszym skanie.
+    /// </summary>
+    public void Restore(long preset, long current, bool output, bool enabled)
+    {
+        Preset = Math.Max(0, preset);
+        Current = Math.Max(0, current);
+        Output = output;
+        Enabled = enabled;
+        _remainderMs = 0;
+    }
+
     /// <summary>Zimny start: zeruje także nastawę.</summary>
     public void Clear()
     {

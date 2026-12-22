@@ -29,4 +29,12 @@ public static class OperandTypeExtensions
 
     /// <summary>Timery i liczniki mają osobne obiekty stanu (<c>PlcTimer</c>, <c>PlcCounter</c>), a nie tablice bitów/liczb.</summary>
     public static bool IsTimerOrCounter(this OperandType type) => type is OperandType.T or OperandType.C;
+
+    /// <summary>
+    /// Czy bateria sterownika podtrzymuje operand po zaniku zasilania. Operandy szybkie (XB, XI, XL, XDW),
+    /// systemowe i obraz wejść/wyjść nie są podtrzymywane.
+    /// </summary>
+    public static bool IsBatteryBacked(this OperandType type) =>
+        type is OperandType.MB or OperandType.MI or OperandType.ML or OperandType.DW or OperandType.MF
+            or OperandType.T or OperandType.C;
 }

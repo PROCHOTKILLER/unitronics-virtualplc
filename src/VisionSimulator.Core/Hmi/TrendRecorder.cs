@@ -65,13 +65,14 @@ public sealed class TrendRecorder : IScanStep
 
         public void Update(PlcMemory memory, ScanContext context)
         {
-            var wasRunning = IsRunning && !context.IsFirstScan;
+            var wasRunning = IsRunning && !context.IsColdStart;
             IsRunning = ReadRunBit(memory);
             if (!IsRunning)
             {
                 // [INTENCJA I POWÓD DZIAŁANIA]
                 // Zatrzymany trend zachowuje wykres, ale zimny start sterownika nie może pokazywać próbek sprzed niego.
-                if (context.IsFirstScan)
+                // Po zaniku zasilania bit Run/Stop i próbki pochodzą z pamięci podtrzymywanej, więc wykres trwa dalej.
+                if (context.IsColdStart)
                 {
                     _samples.Clear();
                 }

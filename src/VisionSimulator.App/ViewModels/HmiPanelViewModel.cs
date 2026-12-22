@@ -58,6 +58,11 @@ public sealed partial class HmiPanelViewModel : ObservableObject
     [ObservableProperty]
     private bool _isPlcStopped = true;
 
+    /// <summary>Zasilanie sterownika wyłączone: ekran jest ciemny i nie reaguje na dotyk.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPowerOn))]
+    private bool _isPowerOff;
+
     [ObservableProperty]
     private string _touchStatus = "Dotyk: kliknij element ekranu.";
 
@@ -145,7 +150,7 @@ public sealed partial class HmiPanelViewModel : ObservableObject
 
     /// <summary>Buduje migawkę bieżącego ekranu; wywołujący trzyma <c>lock (memory.SyncRoot)</c>.</summary>
     public HmiScreen? CaptureScreen() =>
-        _displaysById.TryGetValue(_hmi.CurrentDisplayId, out var display)
+        IsPowerOn && _displaysById.TryGetValue(_hmi.CurrentDisplayId, out var display)
             ? HmiScreenBuilder.Build(display, _memory, _palette, _screenSize, _fonts, _trends)
             : null;
 
@@ -349,7 +354,32 @@ public sealed partial class HmiPanelViewModel : ObservableObject
     }
 
     /// <summary>Aktualizuje stan sterownika widoczny w panelu (wołane z wątku UI po odczycie stanu silnika).</summary>
-    public void ApplyRunState(bool isRunning) => IsPlcStopped = !isRunning;
+    public void ApplyRunState(bool isRunning) => IsPlcStopped = !isRunning && IsPowerOn;
+
+    public bool IsPowerOn => !IsPowerOff;
+
+    /// <summary>Wyłącza panel razem ze sterownikiem i zwalnia trzymane bity dotyku.</summary>
+    public void PowerOff()
+    {
+        IsPowerOff = true;
+        foreach (var (address, touch) in _touches.ToList())
+        {
+            ReleaseBit(address, touch.Generation);
+        }
+
+        TouchStatus = "Dotyk: zasilanie sterownika wyłączone.";
+    }
+
+    /// <summary>Włącza panel od ekranu startowego (pierwszego w projekcie).</summary>
+    public void PowerOn()
+    {
+        IsPowerOff = false;
+        TouchStatus = "Dotyk: kliknij element ekranu.";
+        if (Displays.Count > 0)
+        {
+            _hmi.ShowDisplay(Displays[0].Id);
+        }
+    }
 
     private string StopHint() => IsPlcStopped ? " | sterownik w STOP — drabinka i skoki ekranów nie reagują" : string.Empty;
 

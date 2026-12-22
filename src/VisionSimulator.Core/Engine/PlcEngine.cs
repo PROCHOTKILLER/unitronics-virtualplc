@@ -17,6 +17,7 @@ public sealed class PlcEngine
 
     private readonly IReadOnlyList<IScanStep> _steps;
     private bool _firstScanPending = true;
+    private bool _memoryRetained;
 
     public PlcEngine(PlcMemory memory, IEnumerable<IScanStep> steps)
     {
@@ -45,6 +46,20 @@ public sealed class PlcEngine
         Memory.Clear();
         ScanCount = 0;
         _firstScanPending = true;
+        _memoryRetained = false;
+    }
+
+    /// <summary>
+    /// Zanik i powrót zasilania: pamięć podtrzymywana baterią zostaje, pozostała jest zerowana, a następny skan jest
+    /// pierwszym (SB 2). Sterownik pozostaje w STOP do wywołania <see cref="Run"/>.
+    /// </summary>
+    public void PowerCycle()
+    {
+        Stop();
+        Memory.ClearVolatile();
+        ScanCount = 0;
+        _firstScanPending = true;
+        _memoryRetained = true;
     }
 
     public void Scan(TimeSpan elapsed)
@@ -60,7 +75,7 @@ public sealed class PlcEngine
         Memory.SetBit(AlwaysOn, true);
         Memory.SetBit(PowerUpBit, _firstScanPending);
 
-        var context = new ScanContext(elapsed, ScanCount, _firstScanPending);
+        var context = new ScanContext(elapsed, ScanCount, _firstScanPending, _memoryRetained);
         foreach (var step in _steps)
         {
             step.Execute(Memory, context);

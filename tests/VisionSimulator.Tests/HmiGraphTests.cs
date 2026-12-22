@@ -147,6 +147,21 @@ public sealed class HmiGraphTests
     }
 
     [Fact]
+    public void Recorder_PowerCycleKeepsSamples()
+    {
+        var memory = NewMemory();
+        var recorder = NewRecorder();
+        memory.SetBit(Mb(RunBit), true);
+        recorder.Execute(memory, Scan(25));
+        var before = recorder.Read(2, 10)!.Samples.Count;
+
+        recorder.Execute(memory, Scan(25, isFirst: true) with { MemoryRetained = true });
+
+        Assert.True(before > 0);
+        Assert.True(recorder.Read(2, 10)!.Samples.Count >= before);
+    }
+
+    [Fact]
     public void Trend_ScalesPointsAndPutsSelectedCurveOnTop()
     {
         var memory = NewMemory();

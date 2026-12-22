@@ -45,7 +45,9 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly VirtualInputs _virtualInputs;
     private readonly ModbusInputs _modbusInputs;
     private readonly ModbusTcpServer _modbus;
+    private readonly RetainedMemoryService _retainedMemory;
     private string? _profilePath;
+    private bool _runAfterPowerOn;
 
     [ObservableProperty]
     private string _runtimeInfo = string.Empty;
@@ -80,7 +82,16 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(LoadProjectCommand))]
+    [NotifyCanExecuteChangedFor(nameof(TogglePowerCommand))]
     private bool _isLoading;
+
+    /// <summary>Zasilanie sterownika wyłączone przyciskiem „Zanik zasilania”.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PowerButtonText))]
+    [NotifyCanExecuteChangedFor(nameof(LoadProjectCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RunCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ResetCommand))]
+    private bool _isPowerOff;
 
     [ObservableProperty]
     private string _projectSummary = "Brak wczytanego projektu.";
@@ -115,8 +126,10 @@ public sealed partial class MainViewModel : ObservableObject
         StartupProfile startupProfile,
         VirtualInputs virtualInputs,
         ModbusInputs modbusInputs,
-        ModbusTcpServer modbus)
+        ModbusTcpServer modbus,
+        RetainedMemoryService retainedMemory)
     {
+        ArgumentNullException.ThrowIfNull(retainedMemory);
         ArgumentNullException.ThrowIfNull(modbusInputs);
         ArgumentNullException.ThrowIfNull(modbus);
         ArgumentNullException.ThrowIfNull(plant);
@@ -128,6 +141,7 @@ public sealed partial class MainViewModel : ObservableObject
         _virtualInputs = virtualInputs;
         _modbusInputs = modbusInputs;
         _modbus = modbus;
+        _retainedMemory = retainedMemory;
 
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(scanLoop);
@@ -219,8 +233,9 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             var project = await _projectReader.ReadAsync(path);
-            await SwitchProjectAsync(project);
-            _log.Add($"Projekt: wczytano '{Path.GetFileName(path)}', pamięć sterownika wyczyszczona (zimny start).");
+            var restored = await SwitchProjectAsync(project);
+            var memoryState = restored ? "z pamięcią podtrzymywaną z ostatniej sesji" : "z wyzerowaną pamięcią (zimny start)";
+            _log.Add($"Projekt: wczytano '{Path.GetFileName(path)}' {memoryState}.");
             return true;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or OleDbException
@@ -249,7 +264,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    private bool CanLoadProject() => !IsLoading;
+    private bool CanLoadProject() => !IsLoading && !IsPowerOff;
 
     [RelayCommand(CanExecute = nameof(CanExportSchema))]
     private async Task ExportSchemaAsync()
@@ -434,15 +449,84 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanRun))]
     private void Run() => StartScan();
 
-    private bool CanRun() => State != PlcRunState.Run;
+    private bool CanRun() => State != PlcRunState.Run && !IsPowerOff;
 
     [RelayCommand(CanExecute = nameof(CanStop))]
     private async Task StopAsync() => await StopScanAsync();
 
     private bool CanStop() => State == PlcRunState.Run;
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanReset))]
     private async Task ResetAsync() => await ResetScanAsync();
+
+    private bool CanReset() => !IsPowerOff;
+
+    public string PowerButtonText => IsPowerOff ? "Włącz zasilanie" : "Zanik zasilania";
+
+    [RelayCommand(CanExecute = nameof(CanTogglePower))]
+    private async Task TogglePowerAsync()
+    {
+        if (IsPowerOff)
+        {
+            await PowerOnAsync();
+        }
+        else
+        {
+            await PowerOffAsync();
+        }
+    }
+
+    private bool CanTogglePower() => !IsLoading;
+
+    private async Task PowerOffAsync()
+    {
+        lock (_engine.Memory.SyncRoot)
+        {
+            _runAfterPowerOn = _engine.State == PlcRunState.Run;
+        }
+
+        // [OSTRZEŻENIA I KONSEKWENCJE]
+        // Flaga przed pierwszym await: od tej chwili RUN, RESET i polecenia PCOM są odrzucane, więc nic nie uruchomi
+        // skanu w trakcie wyłączania.
+        IsPowerOff = true;
+        await _scanLoop.StopAsync();
+
+        // [ARCHITEKTURA I ADR]
+        // Bez zasilania sterownik nie odpowiada na PCOM. Modbus TCP zostaje, bo to łącze do symulacji obiektu
+        // (np. Factory I/O), które w rzeczywistości ma własne zasilanie; wyjścia czyta wtedy jako 0.
+        await _simulatorHost.StopPcomAsync();
+        Hmi.PowerOff();
+        lock (_engine.Memory.SyncRoot)
+        {
+            _engine.PowerCycle();
+        }
+
+        await Task.Run(_retainedMemory.Save);
+        _log.Add("Zasilanie: wyłączone. MB, MI, ML, DW, MF, T i C podtrzymane, pozostałe operandy wyzerowane.");
+        UpdateFromEngine();
+    }
+
+    private async Task PowerOnAsync()
+    {
+        await _simulatorHost.StartPcomAsync();
+        lock (_engine.Memory.SyncRoot)
+        {
+            _modbusInputs.Reapply();
+            _virtualInputs.Reapply();
+        }
+
+        IsPowerOff = false;
+        Hmi.PowerOn();
+        if (_runAfterPowerOn)
+        {
+            _scanLoop.Start();
+        }
+
+        _log.Add(_runAfterPowerOn
+            ? "Zasilanie: włączone, pierwszy skan z SB 2 i zachowaną pamięcią."
+            : "Zasilanie: włączone, sterownik w STOP jak przed zanikiem.");
+        UpdateFromEngine();
+    }
 
     private void StartScan()
     {
@@ -472,6 +556,7 @@ public sealed partial class MainViewModel : ObservableObject
             _virtualInputs.Reapply();
         }
 
+        await Task.Run(_retainedMemory.Save);
         UpdateFromEngine();
     }
 
@@ -480,6 +565,12 @@ public sealed partial class MainViewModel : ObservableObject
 
     private async Task HandleControlAsync(PcomControlCommand command)
     {
+        if (IsPowerOff)
+        {
+            _log.Add($"PCOM: pominięto polecenie {command} — zasilanie sterownika wyłączone.");
+            return;
+        }
+
         try
         {
             switch (command)
@@ -505,10 +596,11 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     // [INTENCJA I POWÓD DZIAŁANIA]
-    // Wczytanie projektu to zimny start, jak po wgraniu programu do sterownika: rejestry poprzedniego projektu
-    // (np. punkty skalowania wejść analogowych) nie mogą zostać w pamięci nowego. Reset przywraca też pierwszy skan
-    // (SB 2), więc nowy program wykona swoją inicjalizację; po wczytaniu wraca poprzedni stan RUN.
-    private async Task SwitchProjectAsync(VisiLogicProject project)
+    // Każdy projekt ma własną pamięć: rejestry poprzedniego (np. punkty skalowania wejść analogowych) nie mogą zostać
+    // w nowym, więc pamięć jest zerowana, a potem wracają wartości zapisane przy ostatniej pracy tego projektu.
+    // W obu przypadkach następny skan jest pierwszym (SB 2); po wczytaniu wraca poprzedni stan RUN.
+    // Zwraca true, gdy pamięć podtrzymywana została odtworzona.
+    private async Task<bool> SwitchProjectAsync(VisiLogicProject project)
     {
         bool wasRunning;
         lock (_engine.Memory.SyncRoot)
@@ -517,6 +609,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         await _scanLoop.StopAsync();
+        _retainedMemory.Detach();
         lock (_engine.Memory.SyncRoot)
         {
             // [OSTRZEŻENIA I KONSEKWENCJE]
@@ -526,6 +619,15 @@ public sealed partial class MainViewModel : ObservableObject
             _engine.Reset();
         }
 
+        var restored = _retainedMemory.Attach(project.SourcePath, project.ProjectName);
+        if (restored)
+        {
+            lock (_engine.Memory.SyncRoot)
+            {
+                _engine.PowerCycle();
+            }
+        }
+
         ShowProject(project);
         if (wasRunning)
         {
@@ -533,6 +635,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         UpdateFromEngine();
+        return restored;
     }
 
     private void ShowProject(VisiLogicProject project)
