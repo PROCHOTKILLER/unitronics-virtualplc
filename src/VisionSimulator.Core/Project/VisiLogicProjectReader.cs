@@ -10,7 +10,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
 {
     /// <summary>Tabele, które czyta symulator; pozostałe trafiają do ostrzeżeń i eksportu schematu.</summary>
     public static readonly IReadOnlySet<string> ReadTables = new HashSet<string>(
-        ["HW_Elements", "HW_Elements_Operands", "LdrOperands", "LdrFunctions", "LdrStrips", "LdrElements", "LdrElmsOprs", "Pages", "HMI_Elements", "HMI_Operands", "HMIJumps", "HMI_Palettes"],
+        ["HW_Elements", "HW_Elements_Operands", "LdrOperands", "LdrFunctions", "LdrStrips", "LdrElements", "LdrElmsOprs", "Pages", "HMI_Elements", "HMI_Operands", "HMIJumps", "HMI_Palettes", "tblFonts"],
         StringComparer.OrdinalIgnoreCase);
 
     private readonly VisiLogicDatabaseOptions _options;
@@ -55,6 +55,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
 
         var displays = TryRead(warnings, "Pages/HMI_Elements", () => ReadDisplays(connection, warnings), []);
         var palette = TryRead(warnings, "HMI_Palettes", () => ReadPalette(connection), []);
+        var fonts = TryRead(warnings, "tblFonts", () => ReadFonts(connection), []);
         cancellationToken.ThrowIfCancellationRequested();
 
         // [ZADANIA DO WYKONANIA (TODO)]
@@ -78,6 +79,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
             warnings)
         {
             HmiPalette = palette,
+            HmiFonts = fonts,
             IoPoints = ioPoints,
         };
     }
@@ -165,29 +167,44 @@ public sealed class VisiLogicProjectReader : IProjectReader
 
     private static (string Controller, IReadOnlyList<HardwareModule> Modules) ReadHardware(OleDbConnection connection)
     {
-        var controller = string.Empty;
-        var modules = new List<HardwareModule>();
-        using var reader = Execute(connection, "SELECT ElementModel, ElementPosition, RailIndex FROM HW_Elements");
+        var columns = ColumnNames(connection, "HW_Elements");
+        var elements = new List<(int GeneralType, HardwareModule Module)>();
+        using var reader = Execute(
+            connection,
+            $"SELECT ElementModel, ElementPosition, RailIndex, {ColumnOr(columns, "GeneralType", "0")} FROM HW_Elements");
         while (reader.Read())
         {
             var model = Text(reader, "ElementModel");
-            var position = Int(reader, "ElementPosition", -1);
-            if (model.Length == 0)
+            if (model.Length > 0)
             {
-                continue;
-            }
-
-            if (position == -1)
-            {
-                controller = model;
-            }
-            else
-            {
-                modules.Add(new HardwareModule(position, Int(reader, "RailIndex"), model));
+                elements.Add((
+                    Int(reader, "GeneralType"),
+                    new HardwareModule(Int(reader, "ElementPosition", -1), Int(reader, "RailIndex"), model)));
             }
         }
 
-        return (controller, modules.OrderBy(m => m.Position).ToList());
+        return SplitHardware(elements);
+    }
+
+    // Rodzaj wiersza HW_Elements (GeneralType): 1 = sterownik z panelem, 2 = moduł snap-in, 3 = moduł na szynie.
+    private const int ControllerGeneralType = 1;
+
+    /// <summary>Oddziela jednostkę centralną od modułów I/O.</summary>
+    internal static (string Controller, IReadOnlyList<HardwareModule> Modules) SplitHardware(
+        IReadOnlyList<(int GeneralType, HardwareModule Module)> elements)
+    {
+        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+        // Moduł snap-in ma tę samą pozycję -1 co sterownik, więc o jednostce centralnej decyduje GeneralType.
+        // Sama pozycja rozstrzyga tylko wtedy, gdy projekt nie podaje rodzaju.
+        var controller =
+            elements.FirstOrDefault(e => e.GeneralType == ControllerGeneralType).Module
+            ?? elements.FirstOrDefault(e => e.Module.Position == -1).Module;
+        var modules = elements
+            .Select(e => e.Module)
+            .Where(m => !ReferenceEquals(m, controller))
+            .OrderBy(m => m.Position)
+            .ToList();
+        return (controller?.Model ?? string.Empty, modules);
     }
 
     private static IReadOnlyList<IoPoint> ReadIoPoints(OleDbConnection connection, List<string> warnings)
@@ -397,6 +414,8 @@ public sealed class VisiLogicProjectReader : IProjectReader
             "TouchOprndAddr, VarKeyPadEntry, " +
             ColumnOr(elementColumns, "VisibleOpAddr", "-1") + ", " +
             ColumnOr(elementColumns, "HatchStyle", "0") + ", " +
+            ColumnOr(elementColumns, "Alignment", "-1") + ", " +
+            ColumnOr(elementColumns, "FontNumber", "0") + ", " +
             ColumnOr(elementColumns, "Binary", "NULL") +
             " FROM HMI_Elements ORDER BY DisplayID, ID"))
         {
@@ -438,7 +457,9 @@ public sealed class VisiLogicProjectReader : IProjectReader
                     Int(reader, "VarKeyPadEntry") != 0,
                     Int(reader, "HatchStyle"),
                     HmiPropertyBag.TryParse(Bytes(reader, "Binary")),
-                    visibleType));
+                    visibleType,
+                    Int(reader, "Alignment", -1),
+                    Int(reader, "FontNumber")));
             }
         }
 
@@ -477,6 +498,31 @@ public sealed class VisiLogicProjectReader : IProjectReader
 
         using var reader = Execute(connection, "SELECT [Palette] FROM HMI_Palettes ORDER BY ID");
         return reader.Read() ? Bytes(reader, "Palette") : [];
+    }
+
+    private static Dictionary<int, HmiFont> ReadFonts(OleDbConnection connection)
+    {
+        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+        // Brak tabeli czcionek (starszy format) to poprawny projekt: widok użyje wtedy czcionki domyślnej.
+        var fonts = new Dictionary<int, HmiFont>();
+        var columns = ColumnNames(connection, "tblFonts");
+        if (!columns.Contains("FontCRC") || !columns.Contains("Height") || !columns.Contains("FaceName"))
+        {
+            return fonts;
+        }
+
+        using var reader = Execute(
+            connection,
+            $"SELECT [FontCRC], [Height], [FaceName], {ColumnOr(columns, "Weight", "400")}, {ColumnOr(columns, "Italic", "0")} FROM tblFonts");
+        while (reader.Read())
+        {
+            if (HmiFont.Create(Bytes(reader, "FaceName"), Int(reader, "Height"), Int(reader, "Weight", 400), Int(reader, "Italic") != 0) is { } font)
+            {
+                fonts.TryAdd(Int(reader, "FontCRC"), font);
+            }
+        }
+
+        return fonts;
     }
 
     private static HashSet<string> ColumnNames(OleDbConnection connection, string table) =>

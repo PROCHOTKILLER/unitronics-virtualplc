@@ -61,6 +61,37 @@ public sealed class HmiStyleTests
         Assert.Null(HmiPropertyBag.TryParse(Bag(Number("colorfore", 7)))!.Format);
     }
 
+    [Fact]
+    public void PropertyBag_ReadsFontNumber()
+    {
+        Assert.Equal(-7, HmiPropertyBag.TryParse(Bag(Number("drawingtext_fontnumber", 5), Number("fontnumber", -7)))!.FontNumber);
+        Assert.Equal(5, HmiPropertyBag.TryParse(Bag(Number("drawingtext_fontnumber", 5)))!.FontNumber);
+        Assert.Null(HmiPropertyBag.TryParse(Bag(Number("colorfore", 7)))!.FontNumber);
+    }
+
+    [Fact]
+    public void Font_ReadsFaceNameUpToZeroAndSizeInPixels()
+    {
+        var name = Encoding.Latin1.GetBytes("MS Sans Serif\0MS\0Bold\0");
+
+        Assert.Equal(new HmiFont("MS Sans Serif", 19, IsBold: true, IsItalic: false), HmiFont.Create(name, -19, 700, isItalic: false));
+        Assert.Equal(new HmiFont("Arial", 11, IsBold: false, IsItalic: true), HmiFont.Create("Arial"u8, 11, 400, isItalic: true));
+    }
+
+    [Theory]
+    [InlineData(@"\\serwer\udzial\#Krój")]
+    [InlineData("C:/x#Font")]
+    [InlineData("Arial, Inny")]
+    [InlineData("")]
+    public void Font_RejectsNameThatIsNotPlainFamily(string name) =>
+        Assert.Equal(string.Empty, HmiFont.Create(Encoding.Latin1.GetBytes(name), -11, 400, isItalic: false)!.Family);
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(int.MinValue)]
+    public void Font_WithUselessSizeIsSkipped(int height) =>
+        Assert.Null(HmiFont.Create("Arial"u8, height, 400, isItalic: false));
+
     [Theory]
     [InlineData(null, 0)]
     [InlineData("", 0)]

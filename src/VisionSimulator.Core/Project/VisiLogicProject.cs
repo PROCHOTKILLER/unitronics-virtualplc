@@ -17,6 +17,9 @@ public sealed record VisiLogicProject(
     /// <summary>Surowa paleta kolorów HMI (tabela HMI_Palettes); pusta dla paneli monochromatycznych.</summary>
     public ReadOnlyMemory<byte> HmiPalette { get; init; }
 
+    /// <summary>Czcionki ekranów HMI według numeru (tblFonts.FontCRC); puste, gdy projekt ich nie zapisał.</summary>
+    public IReadOnlyDictionary<int, HmiFont> HmiFonts { get; init; } = new Dictionary<int, HmiFont>();
+
     /// <summary>Punkty I/O z konfiguracji sprzętu; puste, gdy projekt jej nie zawiera.</summary>
     public IReadOnlyList<IoPoint> IoPoints { get; init; } = [];
 
@@ -33,7 +36,7 @@ public sealed record DatabaseTable(string Name, int RowCount, bool IsReadBySimul
 /// <summary>Kolumna tabeli bazy projektu z typem OLE DB.</summary>
 public sealed record DatabaseColumn(string Name, string DataType);
 
-/// <summary>Moduł sprzętowy (tabela HW_Elements); pozycja -1 oznacza jednostkę centralną.</summary>
+/// <summary>Moduł I/O (tabela HW_Elements); pozycja -1 oznacza moduł snap-in montowany na sterowniku.</summary>
 public sealed record HardwareModule(int Position, int RailIndex, string Model);
 
 /// <summary>Podprogram LAD (tabela LdrFunctions).</summary>
@@ -116,7 +119,8 @@ public sealed record HmiJump(int DisplayId, int Order, int OperandTypeCode, int 
 
 /// <summary>
 /// Element ekranu HMI (tabela HMI_Elements) w postaci surowej; typy operandów dotyku i ukrywania z HMI_Operands
-/// (role 2 i 5). Bit ukrywania w stanie 1 chowa element.
+/// (role 2 i 5). Bit ukrywania w stanie 1 chowa element. <c>Alignment</c> 0..8 to położenie tekstu, -1 oznacza brak
+/// danych; <c>FontNumber</c> wskazuje wpis <see cref="VisiLogicProject.HmiFonts"/>.
 /// </summary>
 public sealed record HmiElement(
     int Id,
@@ -137,7 +141,9 @@ public sealed record HmiElement(
     bool KeypadEntry,
     int HatchStyle = 0,
     HmiElementStyle? Style = null,
-    int VisibleOperandType = HmiElement.DefaultVisibleOperandType)
+    int VisibleOperandType = HmiElement.DefaultVisibleOperandType,
+    int Alignment = -1,
+    int FontNumber = 0)
 {
     /// <summary>Kod typu operandu MB w VisiLogic — domyślny typ dotyku, gdy HMI_Operands go nie podaje.</summary>
     public const int DefaultTouchOperandType = 1;

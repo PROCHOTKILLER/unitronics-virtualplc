@@ -40,6 +40,8 @@ public sealed partial class HmiPanelViewModel : ObservableObject
     private readonly Dictionary<OperandAddress, (long Stamp, int Generation)> _touches = [];
     private Dictionary<int, HmiDisplay> _displaysById = [];
     private HmiPalette _palette = HmiPalette.Direct;
+    private HmiScreenSize _screenSize = HmiScreenSize.Default;
+    private IReadOnlyDictionary<int, HmiFont>? _fonts;
     private bool _isSyncingSelection;
 
     [ObservableProperty]
@@ -94,6 +96,8 @@ public sealed partial class HmiPanelViewModel : ObservableObject
 
         _displaysById = byId;
         _palette = HmiPalette.Parse(project.HmiPalette.Span);
+        _screenSize = HmiScreenSize.Resolve(project.ControllerModel, project.Displays);
+        _fonts = project.HmiFonts;
         _hmi.LoadDisplays(project.Displays);
         _jumps.Load(project.Displays);
         JumpSummary = _jumps.JumpCount == 0
@@ -127,7 +131,7 @@ public sealed partial class HmiPanelViewModel : ObservableObject
     /// <summary>Buduje migawkę bieżącego ekranu; wywołujący trzyma <c>lock (memory.SyncRoot)</c>.</summary>
     public HmiScreen? CaptureScreen() =>
         _displaysById.TryGetValue(_hmi.CurrentDisplayId, out var display)
-            ? HmiScreenBuilder.Build(display, _memory, _palette)
+            ? HmiScreenBuilder.Build(display, _memory, _palette, _screenSize, _fonts)
             : null;
 
     /// <summary>Publikuje migawkę do interfejsu; pomija zapis, gdy zawartość się nie zmieniła.</summary>
@@ -135,6 +139,7 @@ public sealed partial class HmiPanelViewModel : ObservableObject
     {
         if (Screen is { } current && screen is not null
             && current.DisplayId == screen.DisplayId
+            && current.Size == screen.Size
             && current.Name == screen.Name
             && current.BackgroundArgb == screen.BackgroundArgb
             && current.Items.SequenceEqual(screen.Items))

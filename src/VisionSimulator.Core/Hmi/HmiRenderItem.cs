@@ -1,8 +1,23 @@
 using VisionSimulator.Core.Memory;
+using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Core.Hmi;
 
-/// <summary>Gotowy do narysowania element ekranu HMI (współrzędne w logicznym ekranie 320x240).</summary>
+/// <summary>Położenie tekstu w elemencie; wartości jak w kolumnie HMI_Elements.Alignment (kolumna = n % 3, wiersz = n / 3).</summary>
+public enum HmiTextAlignment
+{
+    TopLeft = 0,
+    TopCenter = 1,
+    TopRight = 2,
+    MiddleLeft = 3,
+    MiddleCenter = 4,
+    MiddleRight = 5,
+    BottomLeft = 6,
+    BottomCenter = 7,
+    BottomRight = 8,
+}
+
+/// <summary>Gotowy do narysowania element ekranu HMI (współrzędne w pikselach ekranu sterownika).</summary>
 /// <param name="ElementId">Identyfikator elementu w projekcie.</param>
 /// <param name="Kind">Rodzaj elementu.</param>
 /// <param name="X">Lewa krawędź po przycięciu do ekranu.</param>
@@ -20,6 +35,8 @@ namespace VisionSimulator.Core.Hmi;
 /// <param name="IsKeypadEntry">Zmienna z włączonym wprowadzaniem z klawiatury w projekcie (pojedyncze kliknięcie).</param>
 /// <param name="HasStateStyle">Tekst i kolory pochodzą ze stanu zapisanego w projekcie; widok nie dodaje własnych oznaczeń stanu.</param>
 /// <param name="EditDecimals">Miejsca po kropce w formacie zmiennej; wpis wartości używa tej samej skali co ekran.</param>
+/// <param name="Font">Czcionka z projektu albo null, gdy projekt jej nie podaje.</param>
+/// <param name="Alignment">Położenie tekstu w elemencie.</param>
 public sealed record HmiRenderItem(
     int ElementId,
     HmiElementKind Kind,
@@ -37,7 +54,14 @@ public sealed record HmiRenderItem(
     OperandAddress? EditAddress = null,
     bool IsKeypadEntry = false,
     bool HasStateStyle = false,
-    int EditDecimals = 0);
+    int EditDecimals = 0,
+    HmiFont? Font = null,
+    HmiTextAlignment Alignment = HmiTextAlignment.MiddleCenter);
 
 /// <summary>Migawka ekranu HMI do wyświetlenia.</summary>
-public sealed record HmiScreen(int DisplayId, string Name, uint BackgroundArgb, IReadOnlyList<HmiRenderItem> Items);
+public sealed record HmiScreen(
+    int DisplayId,
+    string Name,
+    uint BackgroundArgb,
+    IReadOnlyList<HmiRenderItem> Items,
+    HmiScreenSize Size);

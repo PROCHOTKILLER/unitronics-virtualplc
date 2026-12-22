@@ -12,8 +12,6 @@ namespace VisionSimulator.Core.Hmi;
 /// </remarks>
 public static class HmiScreenBuilder
 {
-    public const int ScreenWidth = 320;
-    public const int ScreenHeight = 240;
     public const string UnknownValueText = "?";
 
     /// <summary>Wartość HatchStyle ramki bez wypełnienia (sam obrys).</summary>
@@ -29,18 +27,26 @@ public static class HmiScreenBuilder
     /// <param name="display">Definicja ekranu.</param>
     /// <param name="memory">Pamięć sterownika.</param>
     /// <param name="palette">Paleta projektu; brak oznacza kolory zapisane wprost.</param>
-    public static HmiScreen Build(HmiDisplay display, PlcMemory memory, HmiPalette? palette = null)
+    /// <param name="screenSize">Rozdzielczość panelu; brak oznacza <see cref="HmiScreenSize.Default"/>.</param>
+    /// <param name="fonts">Czcionki projektu według numeru (FontCRC); brak oznacza czcionkę domyślną widoku.</param>
+    public static HmiScreen Build(
+        HmiDisplay display,
+        PlcMemory memory,
+        HmiPalette? palette = null,
+        HmiScreenSize? screenSize = null,
+        IReadOnlyDictionary<int, HmiFont>? fonts = null)
     {
         ArgumentNullException.ThrowIfNull(display);
         ArgumentNullException.ThrowIfNull(memory);
 
+        var size = screenSize ?? HmiScreenSize.Default;
         var colors = palette ?? HmiPalette.Direct;
         var items = new List<HmiRenderItem>(display.Elements.Count);
         foreach (var element in display.Elements)
         {
             if (!IsHidden(element, memory))
             {
-                items.Add(BuildItem(element, memory, colors));
+                items.Add(BuildItem(element, memory, colors, size, fonts));
             }
         }
 
@@ -48,7 +54,8 @@ public static class HmiScreenBuilder
             display.Id,
             display.Name ?? string.Empty,
             colors.Decode(display.ColorBack, HmiColor.DefaultBackground),
-            items);
+            items,
+            size);
     }
 
     // [INTENCJA I POWÓD DZIAŁANIA]
@@ -59,10 +66,11 @@ public static class HmiScreenBuilder
         && VisiLogicOperandCodes.TryGetOperandType(element.VisibleOperandType, out var type)
         && ReadBit(memory, new OperandAddress(type, element.VisibleOperandAddress));
 
-    private static HmiRenderItem BuildItem(HmiElement element, PlcMemory memory, HmiPalette palette)
+    private static HmiRenderItem BuildItem(
+        HmiElement element, PlcMemory memory, HmiPalette palette, HmiScreenSize size, IReadOnlyDictionary<int, HmiFont>? fonts)
     {
         var kind = HmiElementKindResolver.Resolve(element);
-        var (x, y, width, height) = Clip(element);
+        var (x, y, width, height) = Clip(element, size);
 
         OperandAddress? operand = null;
         if (element.VarOperandAddress >= 0
@@ -178,18 +186,49 @@ public static class HmiScreenBuilder
             edit,
             edit is not null && element.KeypadEntry,
             state is not null,
-            edit is not null ? decimals : 0);
+            edit is not null ? decimals : 0,
+            FindFont(element, fonts),
+            ResolveAlignment(element, kind));
+    }
+
+    // [INTENCJA I POWÓD DZIAŁANIA]
+    // Zmienne trzymają numer czcionki we właściwościach stylu, a kolumna FontNumber bywa u nich zerem; teksty i przyciski
+    // mają go tylko w kolumnie. Numer spoza tabeli czcionek oznacza czcionkę domyślną widoku.
+    private static HmiFont? FindFont(HmiElement element, IReadOnlyDictionary<int, HmiFont>? fonts)
+    {
+        if (fonts is null)
+        {
+            return null;
+        }
+
+        return element.Style?.FontNumber is { } number && fonts.TryGetValue(number, out var styled)
+            ? styled
+            : fonts.GetValueOrDefault(element.FontNumber);
+    }
+
+    // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+    // Projekt bez kolumny Alignment: teksty statyczne od lewej, pozostałe elementy pośrodku.
+    private static HmiTextAlignment ResolveAlignment(HmiElement element, HmiElementKind kind)
+    {
+        if (element.Alignment is >= (int)HmiTextAlignment.TopLeft and <= (int)HmiTextAlignment.BottomRight)
+        {
+            return (HmiTextAlignment)element.Alignment;
+        }
+
+        return kind is HmiElementKind.StaticText or HmiElementKind.Unknown or HmiElementKind.Frame
+            ? HmiTextAlignment.MiddleLeft
+            : HmiTextAlignment.MiddleCenter;
     }
 
     private static HmiElementState? StateAt(HmiElement element, long value) =>
         element.Style is { } style && value >= 0 && value < style.States.Count ? style.States[(int)value] : null;
 
-    private static (int X, int Y, int Width, int Height) Clip(HmiElement element)
+    private static (int X, int Y, int Width, int Height) Clip(HmiElement element, HmiScreenSize size)
     {
-        var x = Math.Clamp(element.Xs, 0, ScreenWidth - 1);
-        var y = Math.Clamp(element.Ys, 0, ScreenHeight - 1);
-        var width = Math.Clamp(element.Dx, 1, ScreenWidth - x);
-        var height = Math.Clamp(element.Dy, 1, ScreenHeight - y);
+        var x = Math.Clamp(element.Xs, 0, size.Width - 1);
+        var y = Math.Clamp(element.Ys, 0, size.Height - 1);
+        var width = Math.Clamp(element.Dx, 1, size.Width - x);
+        var height = Math.Clamp(element.Dy, 1, size.Height - y);
         return (x, y, width, height);
     }
 

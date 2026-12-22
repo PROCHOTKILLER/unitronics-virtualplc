@@ -3,13 +3,14 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using VisionSimulator.Core.Hmi;
+using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.App.Controls;
 
-/// <summary>Rysuje migawkę ekranu HMI (logiczny rozmiar 320x240) i przekazuje dotyk jako polecenia.</summary>
+/// <summary>Rysuje migawkę ekranu HMI i przekazuje dotyk jako polecenia.</summary>
 /// <remarks>
 /// [ARCHITEKTURA I ADR]
-/// Kontrolka ma stały rozmiar logiczny; skalowanie (także przy DPI 125/150%) zapewnia otaczający <c>Viewbox</c>.
+/// Kontrolka ma rozmiar logiczny równy rozdzielczości panelu z migawki; skalowanie (także przy DPI 125/150%) zapewnia otaczający <c>Viewbox</c>.
 /// Dotyk trafia do <see cref="PressCommand"/> / <see cref="ReleaseCommand"/>, wpis wartości do <see cref="EditCommand"/>
 /// (zmienna z klawiaturą: kliknięcie, pozostałe zmienne liczbowe: dwuklik), a kliknięcie elementu bez funkcji do
 /// <see cref="ProbeCommand"/> (diagnostyka). Parametrem jest <see cref="HmiRenderItem"/>; kontrolka nie zna pamięci sterownika.
@@ -26,7 +27,7 @@ public sealed class HmiScreenView : FrameworkElement
         nameof(Screen),
         typeof(HmiScreen),
         typeof(HmiScreenView),
-        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender, OnScreenChanged));
 
     public static readonly DependencyProperty PressCommandProperty = DependencyProperty.Register(
         nameof(PressCommand), typeof(ICommand), typeof(HmiScreenView), new PropertyMetadata(null));
@@ -39,8 +40,16 @@ public sealed class HmiScreenView : FrameworkElement
     private const uint IdleBorderArgb = 0xFF7A8696;
     private const uint KeypadBorderArgb = 0xFF2563EB;
     private const uint BargraphSurfaceArgb = 0xFFB8C2CE;
+    private const double TextMargin = 2;
+    private const double MinimumTextScale = 0.75;
+    private const double TextScaleReserve = 0.99;
+    private const string FallbackFamily = "Segoe UI";
+
+    private static readonly Typeface DefaultTypeface = CreateTypeface(FallbackFamily, FontWeights.Normal, FontStyles.Normal);
+    private static readonly Typeface DefaultButtonTypeface = CreateTypeface(FallbackFamily, FontWeights.SemiBold, FontStyles.Normal);
 
     private readonly Dictionary<uint, SolidColorBrush> _brushes = [];
+    private readonly Dictionary<HmiFont, Typeface> _typefaces = [];
     private HmiRenderItem? _pressed;
 
     public HmiScreenView()
@@ -80,15 +89,32 @@ public sealed class HmiScreenView : FrameworkElement
         set => SetValue(ProbeCommandProperty, value);
     }
 
-    protected override Size MeasureOverride(Size availableSize) =>
-        new(HmiScreenBuilder.ScreenWidth, HmiScreenBuilder.ScreenHeight);
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var size = SizeOf(Screen);
+        return new Size(size.Width, size.Height);
+    }
+
+    private static HmiScreenSize SizeOf(HmiScreen? screen) => screen?.Size ?? HmiScreenSize.Default;
+
+    // [OPTYMALIZACJA WYDAJNOŚCI (PERFORMANCE)]
+    // Migawka zmienia się przy każdej zmianie wartości na ekranie, a rozmiar tylko przy zmianie projektu; układ okna
+    // liczony jest ponownie wyłącznie w tym drugim przypadku.
+    private static void OnScreenChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (SizeOf((HmiScreen?)e.OldValue) != SizeOf((HmiScreen?)e.NewValue))
+        {
+            ((HmiScreenView)d).InvalidateMeasure();
+        }
+    }
 
     protected override void OnRender(DrawingContext drawingContext)
     {
         ArgumentNullException.ThrowIfNull(drawingContext);
 
         var screen = Screen;
-        var surface = new Rect(0, 0, HmiScreenBuilder.ScreenWidth, HmiScreenBuilder.ScreenHeight);
+        var size = SizeOf(screen);
+        var surface = new Rect(0, 0, size.Width, size.Height);
         drawingContext.DrawRectangle(BrushFor(screen?.BackgroundArgb ?? HmiColor.DefaultBackground), null, surface);
         if (screen is null)
         {
@@ -289,14 +315,15 @@ public sealed class HmiScreenView : FrameworkElement
             ? ReadableOn(OpaqueOr(fill, BargraphSurfaceArgb), item.ForegroundArgb)
             : item.ForegroundArgb;
 
-        var alignment = item.Kind is HmiElementKind.StaticText or HmiElementKind.Unknown or HmiElementKind.Frame
-            ? TextAlignment.Left
-            : TextAlignment.Center;
-        var fontSize = Math.Clamp(rect.Height * 0.55, 9, 11);
-        var weight = item.Kind == HmiElementKind.TouchButton ? FontWeights.SemiBold : FontWeights.Normal;
-        var typeface = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, weight, FontStretches.Normal);
+        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+        // Projekt bez tabeli czcionek: rozmiar dobierany do wysokości elementu.
+        var typeface = item.Font is { } font
+            ? TypefaceFor(font)
+            : item.Kind == HmiElementKind.TouchButton ? DefaultButtonTypeface : DefaultTypeface;
+        var fontSize = item.Font?.Size ?? Math.Clamp(rect.Height * 0.55, 9, 11);
 
-        var textWidth = Math.Max(1, rect.Width - 4);
+        var textWidth = Math.Max(1, rect.Width - (2 * TextMargin));
+        var textHeight = Math.Max(1, rect.Height);
         var formatted = new FormattedText(
             item.Text,
             CultureInfo.CurrentUICulture,
@@ -304,19 +331,55 @@ public sealed class HmiScreenView : FrameworkElement
             typeface,
             fontSize,
             BrushFor(foreground),
-            pixelsPerDip)
+            pixelsPerDip);
+
+        // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
+        // Krój Windows ma nieco inne szerokości znaków i interlinię niż czcionka sterownika, więc tekst, który na panelu
+        // mieści się w elemencie, tu może wystawać o kilka pikseli. Pomniejszamy go proporcjonalnie, najwyżej do 75%;
+        // dłuższy tekst jest łamany i skracany.
+        var scale = Math.Min(textWidth / Math.Max(1, formatted.Width), textHeight / Math.Max(1, formatted.Height));
+        if (item.Font is not null && scale < 1)
         {
-            MaxTextWidth = textWidth,
-            MaxTextHeight = Math.Max(1, rect.Height),
-            Trimming = TextTrimming.CharacterEllipsis,
-            TextAlignment = alignment,
+            formatted.SetFontSize(fontSize * Math.Max(MinimumTextScale, scale * TextScaleReserve));
+        }
+
+        var (column, row) = ((int)item.Alignment % 3, (int)item.Alignment / 3);
+        formatted.MaxTextWidth = textWidth;
+        formatted.MaxTextHeight = textHeight;
+        formatted.Trimming = TextTrimming.CharacterEllipsis;
+        formatted.TextAlignment = column switch
+        {
+            0 => TextAlignment.Left,
+            1 => TextAlignment.Center,
+            _ => TextAlignment.Right,
         };
 
-        var top = rect.Y + Math.Max(0, (rect.Height - formatted.Height) / 2);
+        var top = rect.Y + (Math.Max(0, rect.Height - formatted.Height) * row / 2);
         dc.PushClip(new RectangleGeometry(rect));
-        dc.DrawText(formatted, new Point(rect.X + 2, top));
+        dc.DrawText(formatted, new Point(rect.X + TextMargin, top));
         dc.Pop();
     }
+
+    private Typeface TypefaceFor(HmiFont font)
+    {
+        if (!_typefaces.TryGetValue(font, out var typeface))
+        {
+            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
+            // „MS Sans Serif” to czcionka bitmapowa, której WPF nie obsługuje; jej odpowiednikiem konturowym jest
+            // „Microsoft Sans Serif”. Gdy kroju nie ma w systemie, używany jest kolejny z listy.
+            var family = font.Family.Equals("MS Sans Serif", StringComparison.OrdinalIgnoreCase) ? "Microsoft Sans Serif" : font.Family;
+            typeface = CreateTypeface(
+                family.Length == 0 ? FallbackFamily : $"{family}, {FallbackFamily}",
+                font.IsBold ? FontWeights.Bold : FontWeights.Normal,
+                font.IsItalic ? FontStyles.Italic : FontStyles.Normal);
+            _typefaces[font] = typeface;
+        }
+
+        return typeface;
+    }
+
+    private static Typeface CreateTypeface(string families, FontWeight weight, FontStyle style) =>
+        new(new FontFamily(families), style, weight, FontStretches.Normal);
 
     private SolidColorBrush BrushFor(uint argb)
     {

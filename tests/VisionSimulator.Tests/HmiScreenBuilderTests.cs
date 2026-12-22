@@ -32,8 +32,10 @@ public sealed class HmiScreenBuilderTests
         int hatchStyle = 0,
         HmiElementStyle? style = null,
         int visible = -1,
-        int visibleType = HmiElement.DefaultVisibleOperandType) =>
-        new(1, type, varType, text, xs, ys, dx, dy, colorBack, colorFore, varOperandType, varOperandAddress, touchType, touch, visible, keypad, hatchStyle, style, visibleType);
+        int visibleType = HmiElement.DefaultVisibleOperandType,
+        int alignment = -1,
+        int font = 0) =>
+        new(1, type, varType, text, xs, ys, dx, dy, colorBack, colorFore, varOperandType, varOperandAddress, touchType, touch, visible, keypad, hatchStyle, style, visibleType, alignment, font);
 
     private static HmiScreen Build(PlcMemory memory, params HmiElement[] elements) =>
         HmiScreenBuilder.Build(new HmiDisplay(7, "Ekran", 0, elements, []), memory);
@@ -75,9 +77,60 @@ public sealed class HmiScreenBuilderTests
         Assert.Equal((0, 0, 1, 1), (negative.X, negative.Y, negative.Width, negative.Height));
 
         var outside = screen.Items[2];
-        Assert.InRange(outside.X + outside.Width, 1, HmiScreenBuilder.ScreenWidth);
-        Assert.InRange(outside.Y + outside.Height, 1, HmiScreenBuilder.ScreenHeight);
+        Assert.InRange(outside.X + outside.Width, 1, HmiScreenSize.Default.Width);
+        Assert.InRange(outside.Y + outside.Height, 1, HmiScreenSize.Default.Height);
+        Assert.Equal(HmiScreenSize.Default, screen.Size);
     }
+
+    [Fact]
+    public void Build_KeepsCoordinatesOfLargerPanel()
+    {
+        var display = new HmiDisplay(
+            7, "Ekran", 0, [Element(11, xs: 601, ys: 540, dx: 195, dy: 56), Element(1, xs: 700, ys: 590, dx: 200, dy: 50)], []);
+
+        var screen = HmiScreenBuilder.Build(display, NewMemory(), screenSize: new HmiScreenSize(800, 600));
+
+        Assert.Equal(new HmiScreenSize(800, 600), screen.Size);
+        Assert.Equal((601, 540, 195, 56), (screen.Items[0].X, screen.Items[0].Y, screen.Items[0].Width, screen.Items[0].Height));
+        Assert.Equal((700, 590, 100, 10), (screen.Items[1].X, screen.Items[1].Y, screen.Items[1].Width, screen.Items[1].Height));
+    }
+
+    [Fact]
+    public void Build_UsesFontOfStyleBeforeFontOfElement()
+    {
+        var small = new HmiFont("MS Sans Serif", 11, IsBold: false, IsItalic: false);
+        var large = new HmiFont("Arial", 19, IsBold: true, IsItalic: false);
+        var fonts = new Dictionary<int, HmiFont> { [5] = small, [-7] = large };
+        var display = new HmiDisplay(
+            7,
+            "Ekran",
+            0,
+            [
+                Element(4, font: -7),
+                Element(5, style: new HmiElementStyle(null, [], FontNumber: 5)),
+                Element(5, font: -7, style: new HmiElementStyle(null, [], FontNumber: 99)),
+                Element(4),
+            ],
+            []);
+
+        var items = HmiScreenBuilder.Build(display, NewMemory(), fonts: fonts).Items;
+
+        Assert.Equal(large, items[0].Font);
+        Assert.Equal(small, items[1].Font);
+        Assert.Equal(large, items[2].Font);
+        Assert.Null(items[3].Font);
+        Assert.Null(Build(NewMemory(), Element(4, font: -7)).Items[0].Font);
+    }
+
+    [Theory]
+    [InlineData(4, 0, HmiTextAlignment.TopLeft)]
+    [InlineData(4, 4, HmiTextAlignment.MiddleCenter)]
+    [InlineData(5, 8, HmiTextAlignment.BottomRight)]
+    [InlineData(4, -1, HmiTextAlignment.MiddleLeft)]
+    [InlineData(11, -1, HmiTextAlignment.MiddleCenter)]
+    [InlineData(11, 9, HmiTextAlignment.MiddleCenter)]
+    public void Build_TakesTextAlignmentFromProject(int type, int alignment, HmiTextAlignment expected) =>
+        Assert.Equal(expected, Build(NewMemory(), Element(type, alignment: alignment)).Items[0].Alignment);
 
     [Fact]
     public void Build_NumericVariableShowsMemoryValue()

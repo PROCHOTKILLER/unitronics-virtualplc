@@ -80,7 +80,7 @@
         </StatusBar>
 
         <TabControl>
-            <!-- Zakładka 1: panel HMI 320x240 skalowany przez Viewbox -->
+            <!-- Zakładka 1: panel HMI w rozdzielczości sterownika, skalowany przez Viewbox -->
             <TabItem Header="Panel HMI">
                 <Grid Margin="8">
                     <Grid.RowDefinitions>
