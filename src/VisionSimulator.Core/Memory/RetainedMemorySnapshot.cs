@@ -38,6 +38,12 @@ public sealed record RetainedMemorySnapshot
 
     public IReadOnlyDictionary<int, RetainedCounter> C { get; init; } = new Dictionary<int, RetainedCounter>();
 
+    /// <summary>
+    /// Numery wejść I oznaczonych przez użytkownika jako styki NC. To ustawienie symulatora, a nie pamięć sterownika,
+    /// więc <see cref="Capture"/> i <see cref="Restore"/> go nie dotyczą.
+    /// </summary>
+    public IReadOnlyList<int> NcInputs { get; init; } = [];
+
     /// <summary>Odczytuje pamięć podtrzymywaną pod <see cref="PlcMemory.SyncRoot"/>.</summary>
     public static RetainedMemorySnapshot Capture(PlcMemory memory, string project)
     {

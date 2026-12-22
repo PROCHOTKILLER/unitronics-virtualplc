@@ -153,6 +153,20 @@ public sealed class RetainedMemoryTests : IDisposable
     }
 
     [Fact]
+    public void File_KeepsNormallyClosedInputs()
+    {
+        var path = Path.Combine(_workDir, "memory.json");
+        var snapshot = RetainedMemorySnapshot.Capture(FilledMemory(), "Linia") with { NcInputs = [3, 32] };
+        RetainedMemoryStore.Save(path, RetainedMemoryStore.Serialize(snapshot));
+
+        Assert.Equal([3, 32], RetainedMemoryStore.Load(path)!.NcInputs);
+    }
+
+    [Fact]
+    public void File_WithoutNormallyClosedInputs_GivesEmptyList() =>
+        Assert.Empty(RetainedMemoryStore.Deserialize("""{ "format": 1, "mi": { "1": 10 } }""").NcInputs);
+
+    [Fact]
     public void Save_ReplacesPreviousFile()
     {
         var path = Path.Combine(_workDir, "memory.json");

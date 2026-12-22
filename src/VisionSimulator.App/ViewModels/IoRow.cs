@@ -45,6 +45,10 @@ public sealed partial class IoRow : ObservableObject
     [ObservableProperty]
     private double _sliderValue;
 
+    /// <summary>Czy użytkownik oznaczył wejście cyfrowe jako styk NC (w spoczynku 1).</summary>
+    [ObservableProperty]
+    private bool _isNormallyClosed;
+
     /// <summary>Adres punktu dla klienta Modbus w nazwach Factory I/O (np. „Coil 3”).</summary>
     [ObservableProperty]
     private string _modbusText = string.Empty;

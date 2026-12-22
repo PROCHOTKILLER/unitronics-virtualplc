@@ -29,6 +29,10 @@ public sealed partial class LadderRungViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(StatusText))]
     private LadderRungState? _state;
 
+    /// <summary>Czy szczebel jest wyróżniony, bo użytkownik przeszedł do niego z listy braków.</summary>
+    [ObservableProperty]
+    private bool _isHighlighted;
+
     public string StatusText => State switch
     {
         null => string.Empty,
@@ -72,6 +76,10 @@ public sealed partial class LadderViewModel : ObservableObject
     [ObservableProperty]
     private string _summary = "Brak wczytanego programu LAD.";
 
+    /// <summary>Szczebel wskazany przez <see cref="ShowRung"/>; okno przewija do niego widok.</summary>
+    [ObservableProperty]
+    private LadderRungViewModel? _highlightedRung;
+
     /// <summary>Przeładowuje listę podprogramów po wczytaniu (lub wyładowaniu) programu LAD.</summary>
     public void Reload()
     {
@@ -89,6 +97,30 @@ public sealed partial class LadderViewModel : ObservableObject
             Rungs.Clear();
             Summary = "Brak wczytanego programu LAD.";
         }
+    }
+
+    /// <summary>Otwiera zakładkę „Drabinka” na podanym szczeblu i wyróżnia go.</summary>
+    /// <param name="subroutineIndex">Pozycja podprogramu w projekcie.</param>
+    /// <param name="rungNumber">Numer szczebla liczony od 1.</param>
+    /// <returns>False, gdy wczytany program nie ma takiego szczebla.</returns>
+    public bool ShowRung(int subroutineIndex, int rungNumber)
+    {
+        if (Subroutines.FirstOrDefault(s => s.Index == subroutineIndex) is not { } subroutine)
+        {
+            return false;
+        }
+
+        SelectedSubroutine = subroutine;
+        if (Rungs.FirstOrDefault(r => r.Layout.Number == rungNumber) is not { } rung)
+        {
+            return false;
+        }
+
+        ClearHighlight();
+        rung.IsHighlighted = true;
+        IsActive = true;
+        HighlightedRung = rung;
+        return true;
     }
 
     /// <summary>Migawka stanu wybranego podprogramu; wywołujący trzyma <c>lock (memory.SyncRoot)</c>.</summary>
@@ -115,8 +147,20 @@ public sealed partial class LadderViewModel : ObservableObject
         }
     }
 
+    // [INTENCJA I POWÓD DZIAŁANIA]
+    // Wyzerowanie wskazania sprawia, że ponowne wybranie tego samego szczebla też przewinie widok.
+    private void ClearHighlight()
+    {
+        if (HighlightedRung is { } previous)
+        {
+            previous.IsHighlighted = false;
+            HighlightedRung = null;
+        }
+    }
+
     partial void OnSelectedSubroutineChanged(LadderSubroutineLayout? value)
     {
+        ClearHighlight();
         Rungs.Clear();
         if (value is null)
         {

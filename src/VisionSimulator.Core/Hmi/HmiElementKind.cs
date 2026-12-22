@@ -36,8 +36,29 @@ public static class HmiElementKindResolver
     private const int VarTypeBargraph = 24;
     private const int VarTypeBit = 2;
     private const int VarTypeTextList = 3;
+    private const int VarTypeNumber = 8;
     private const int VarTypeAscii = 15;
     private const int VarTypeTrend = 23;
+
+    /// <summary>Czy symulator odtwarza ten rodzaj elementu w całości; pozostałe rysuje w uproszczeniu.</summary>
+    public static bool IsFullySupported(HmiElement element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        return element.Type switch
+        {
+            TypeFrame or TypeStaticText or TypeBitIndicator or TypeTouchButton => true,
+            TypeVariable => element.VarType
+                is VarTypeBit or VarTypeTextList or VarTypeNumber or VarTypeAscii or VarTypeTrend or VarTypeBargraph,
+            _ => false,
+        };
+    }
+
+    /// <summary>Czy element pokazuje operand zmiennej (pozostałe rodzaje mają w tym polu wartość domyślną).</summary>
+    public static bool HasVariable(HmiElement element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        return element.Type is TypeVariable or TypeBitIndicator;
+    }
 
     /// <summary>Klasyfikuje element wyłącznie wg pól <c>Type</c>, <c>VarType</c> i typu operandu zmiennej.</summary>
     /// <remarks>

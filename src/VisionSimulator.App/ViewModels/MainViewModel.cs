@@ -11,6 +11,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Options;
 using VisionSimulator.App.Services;
+using VisionSimulator.Core.Compatibility;
 using VisionSimulator.Core.Engine;
 using VisionSimulator.Core.Hmi;
 using VisionSimulator.Core.Ladder;
@@ -107,6 +108,12 @@ public sealed partial class MainViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(UnloadProfileCommand))]
     private bool _isProfileLoaded;
 
+    [ObservableProperty]
+    private string _projectTabTitle = "Projekt";
+
+    [ObservableProperty]
+    private string _issuesSummary = "Wczytaj projekt, aby sprawdzić, czego symulator w nim nie obsługuje.";
+
     public MainViewModel(
         PlcEngine engine,
         ScanLoop scanLoop,
@@ -202,6 +209,18 @@ public sealed partial class MainViewModel : ObservableObject
     public ObservableCollection<SubroutineRow> Subroutines { get; } = [];
 
     public ObservableCollection<string> Warnings { get; } = [];
+
+    /// <summary>Miejsca projektu, które w symulatorze zadziałają inaczej niż w sterowniku.</summary>
+    public ObservableCollection<ProjectIssue> Issues { get; } = [];
+
+    [RelayCommand]
+    private void ShowIssue(ProjectIssue? issue)
+    {
+        if (issue is { SubroutineIndex: { } subroutine, RungNumber: { } rung } && !LadderView.ShowRung(subroutine, rung))
+        {
+            _log.Add($"Lista braków: program LAD nie jest wczytany, nie można pokazać miejsca „{issue.Location}”.");
+        }
+    }
 
     [RelayCommand(CanExecute = nameof(CanLoadProject))]
     private async Task LoadProjectAsync()
@@ -668,6 +687,27 @@ public sealed partial class MainViewModel : ObservableObject
         Io.SetProject(project, _ladder.GetLayout());
         Operands.SetProject(project, _ladder.GetLayout());
         Forces.SetProject(project);
+        ShowIssues(project);
+    }
+
+    private void ShowIssues(VisiLogicProject project)
+    {
+        Issues.Clear();
+        foreach (var issue in ProjectIssueScanner.Scan(project, _engine.Memory))
+        {
+            Issues.Add(issue);
+        }
+
+        if (Issues.Count == 0)
+        {
+            ProjectTabTitle = "Projekt";
+            IssuesSummary = "Symulator obsługuje wszystkie elementy drabinki i ekranów tego projektu.";
+            return;
+        }
+
+        ProjectTabTitle = string.Create(CultureInfo.CurrentCulture, $"Projekt (braki: {Issues.Count:N0})");
+        IssuesSummary = "Te miejsca zadziałają w symulatorze inaczej niż w sterowniku.";
+        _log.Add($"Projekt: miejsca, które symulator obsługuje inaczej niż sterownik: {Issues.Count} (zakładka „Projekt”).");
     }
 
     private void LoadLadder(VisiLogicProject project)
@@ -691,11 +731,6 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var diagnostic in _ladder.LoadDiagnostics)
         {
             Warnings.Add($"LAD: {diagnostic}");
-        }
-
-        if (_ladder.UnsupportedElementTypes.Count > 0)
-        {
-            Warnings.Add($"LAD: nieobsługiwane typy elementów: {string.Join(", ", _ladder.UnsupportedElementTypes)}.");
         }
     }
 

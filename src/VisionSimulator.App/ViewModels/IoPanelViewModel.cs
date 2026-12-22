@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using VisionSimulator.App.Services;
 using VisionSimulator.Core.Engine;
 using VisionSimulator.Core.Hmi;
 using VisionSimulator.Core.Ladder;
@@ -36,6 +37,7 @@ public sealed partial class IoPanelViewModel : ObservableObject
     private readonly VirtualInputs _inputs;
     private readonly ForceTable _force;
     private readonly ModbusInputs _modbus;
+    private readonly RetainedMemoryService _retainedMemory;
     private IoRow[] _all = [];
     private HashSet<OperandAddress> _addresses = [];
 
@@ -61,12 +63,19 @@ public sealed partial class IoPanelViewModel : ObservableObject
     [ObservableProperty]
     private bool _isActive;
 
-    public IoPanelViewModel(PlcEngine engine, VirtualInputs inputs, ForceTable force, ModbusInputs modbus)
+    public IoPanelViewModel(
+        PlcEngine engine,
+        VirtualInputs inputs,
+        ForceTable force,
+        ModbusInputs modbus,
+        RetainedMemoryService retainedMemory)
     {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(force);
         ArgumentNullException.ThrowIfNull(modbus);
+        ArgumentNullException.ThrowIfNull(retainedMemory);
+        _retainedMemory = retainedMemory;
         _engine = engine;
         _memory = engine.Memory;
         _inputs = inputs;
@@ -110,6 +119,11 @@ public sealed partial class IoPanelViewModel : ObservableObject
         _all = rows.ToArray();
         _addresses = _all.Select(r => r.Address).ToHashSet();
         UpdateModbusMap();
+
+        // [INTENCJA I POWÓD DZIAŁANIA]
+        // Znaczniki wracają przed subskrypcją zmian, żeby odtworzenie nie zapisywało listy od nowa dla każdego wiersza.
+        RestoreNormallyClosed();
+        var normallyClosed = CloseNormallyClosedInputs();
         foreach (var row in _all)
         {
             row.PropertyChanged += OnRowPropertyChanged;
@@ -127,9 +141,19 @@ public sealed partial class IoPanelViewModel : ObservableObject
 
         GroupFilter = selected is not null && Groups.Contains(selected) ? selected : AllGroups;
 
-        Message = skipped.Count == 0
-            ? string.Empty
-            : string.Create(CultureInfo.CurrentCulture, $"Pominięte adresy spoza układu pamięci sterownika: {skipped.Count:N0}.");
+        var messages = new List<string>();
+        if (normallyClosed > 0)
+        {
+            messages.Add(string.Create(CultureInfo.CurrentCulture, $"Wejścia NC ustawione na 1: {normallyClosed:N0}."));
+        }
+
+        if (skipped.Count > 0)
+        {
+            messages.Add(string.Create(
+                CultureInfo.CurrentCulture, $"Pominięte adresy spoza układu pamięci sterownika: {skipped.Count:N0}."));
+        }
+
+        Message = string.Join(" ", messages);
         ApplyFilter();
     }
 
@@ -301,6 +325,17 @@ public sealed partial class IoPanelViewModel : ObservableObject
         Refresh();
     }
 
+    /// <summary>Ustawia 1 na wszystkich wejściach oznaczonych jako NC, np. po „Zwolnij wszystkie wejścia”.</summary>
+    [RelayCommand]
+    private void SetNormallyClosed()
+    {
+        var count = CloseNormallyClosedInputs();
+        Message = count == 0
+            ? "Żadne wejście nie jest oznaczone jako NC. Zaznacz „NC” przy wejściach ze stykiem rozwiernym (np. STOP, termik)."
+            : string.Create(CultureInfo.CurrentCulture, $"Wejścia NC ustawione na 1: {count:N0}.");
+        Refresh();
+    }
+
     [RelayCommand]
     private void ForceOn(IoRow? row) => ForceOutput(row, true);
 
@@ -336,6 +371,63 @@ public sealed partial class IoPanelViewModel : ObservableObject
         {
             UpdateModbusMap();
         }
+        else if (e.PropertyName == nameof(IoRow.IsNormallyClosed) && sender is IoRow row)
+        {
+            ChangeNormallyClosed(row);
+        }
+    }
+
+    private void ChangeNormallyClosed(IoRow row)
+    {
+        _retainedMemory.NcInputs = NormallyClosedRows().Select(r => r.Address.Index).Order().ToArray();
+        if (row.IsNormallyClosed)
+        {
+            _inputs.Set(row.Address, 1);
+            Message = $"{row.Address}: styk NC, w spoczynku 1";
+        }
+        else
+        {
+            // [INTENCJA I POWÓD DZIAŁANIA]
+            // Samo zwolnienie zostawia ostatnią wartość, więc bez zera wejście nadal wyglądałoby na zwarty styk NC.
+            lock (_memory.SyncRoot)
+            {
+                _inputs.Set(row.Address, 0);
+                _inputs.Release(row.Address);
+            }
+
+            _modbus.Reapply();
+            Message = $"{row.Address}: zwykłe wejście, zwolnione";
+        }
+
+        Refresh();
+    }
+
+    // [ARCHITEKTURA I ADR]
+    // Listę styków NC podaje użytkownik: ani konfiguracja sprzętu, ani drabinka nie mówią, jaki styk podłączono do zacisku.
+    private void RestoreNormallyClosed()
+    {
+        var saved = _retainedMemory.NcInputs.ToHashSet();
+        foreach (var row in _all)
+        {
+            row.IsNormallyClosed = row.IsDigitalInput && saved.Contains(row.Address.Index);
+        }
+    }
+
+    private IEnumerable<IoRow> NormallyClosedRows() => _all.Where(r => r.IsNormallyClosed);
+
+    private int CloseNormallyClosedInputs()
+    {
+        var count = 0;
+        lock (_memory.SyncRoot)
+        {
+            foreach (var row in NormallyClosedRows())
+            {
+                _inputs.Set(row.Address, 1);
+                count++;
+            }
+        }
+
+        return count;
     }
 
     // [INTENCJA I POWÓD DZIAŁANIA]

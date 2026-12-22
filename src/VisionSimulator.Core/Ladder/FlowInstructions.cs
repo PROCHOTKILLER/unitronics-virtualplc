@@ -24,6 +24,45 @@ internal static class FlowInstructions
         (opcode == CallOpcode && (operandCount == 1 || moreParamsLng > 0))
         || (opcode == StoreOpcode && operandCount < 2 && moreParamsLng > 0);
 
+    /// <summary>Numer wywoływanego podprogramu; null, gdy element nie jest wywołaniem.</summary>
+    public static int? FindSubroutineTarget(LadderElement element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        if (!IsSubroutineCall(element.Type, element.Operands.Count, element.MoreParamsLng))
+        {
+            return null;
+        }
+
+        if (element.Type == CallOpcode && element.Operands.Count == 1)
+        {
+            var operand = element.Operands[0];
+            return operand.Kind == ElementOperandKind.Constant ? (int)(operand.ConstantValue ?? 0) : operand.Address;
+        }
+
+        return element.Type == CallOpcode && element.Operands.Count >= 2 ? null : element.MoreParamsLng;
+    }
+
+    /// <summary>
+    /// Identyfikator ekranu wskazany przez skok; null, gdy element nie jest skokiem albo numer pochodzi z rejestru.
+    /// Wartość niedodatnia oznacza skok bez wskazanego ekranu.
+    /// </summary>
+    public static int? FindDisplayTarget(LadderElement element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        if (element.Type != LoadDisplayOpcode)
+        {
+            return null;
+        }
+
+        if (element.Operands.Count == 0)
+        {
+            return element.MoreParamsLng;
+        }
+
+        var operand = element.Operands[0];
+        return operand.Kind == ElementOperandKind.HmiPage ? operand.Address : null;
+    }
+
     // [ARCHITEKTURA I ADR]
     // VisiLogic zapisuje wywołanie podprogramu raz z operandem typu „podprogram” (jeden operand), raz z numerem
     // w parametrze elementu (MoreParamsLng, zero operandów). Dwa operandy to przypisanie wartości.

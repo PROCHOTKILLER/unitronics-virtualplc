@@ -27,6 +27,7 @@ public sealed class RetainedMemoryService : IDisposable
     private string _projectName = string.Empty;
     private string? _savedJson;
     private bool _saveFailed;
+    private IReadOnlyList<int> _ncInputs = [];
 
     public RetainedMemoryService(PlcMemory memory, IOptions<SimulationOptions> options, SimulatorLog log)
     {
@@ -39,6 +40,27 @@ public sealed class RetainedMemoryService : IDisposable
         _timer = new Timer(_ => Save(), state: null, SaveInterval, SaveInterval);
     }
 
+    /// <summary>Numery wejść I bieżącego projektu oznaczonych jako styki NC; zapisywane razem z pamięcią.</summary>
+    public IReadOnlyList<int> NcInputs
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _ncInputs;
+            }
+        }
+
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            lock (_gate)
+            {
+                _ncInputs = value;
+            }
+        }
+    }
+
     /// <summary>
     /// Wiąże pamięć z projektem i wpisuje zachowane wartości. Pamięć musi być wcześniej wyzerowana.
     /// Zwraca true, gdy wartości odtworzono z pliku.
@@ -47,6 +69,10 @@ public sealed class RetainedMemoryService : IDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(projectPath);
         ArgumentNullException.ThrowIfNull(projectName);
+
+        // [INTENCJA I POWÓD DZIAŁANIA]
+        // Znaczniki NC należą do projektu, więc znikają przy jego zmianie także przy wyłączonym zapisie do pliku.
+        NcInputs = [];
         if (_directory is null)
         {
             return false;
@@ -66,6 +92,7 @@ public sealed class RetainedMemoryService : IDisposable
                     return false;
                 }
 
+                _ncInputs = snapshot.NcInputs;
                 var skipped = snapshot.Restore(_memory);
                 var savedAt = File.GetLastWriteTime(_path).ToString("g", CultureInfo.CurrentCulture);
                 _log.Add($"Pamięć: odtworzono wartości zapisane {savedAt} (RESET zeruje pamięć).");
@@ -117,7 +144,8 @@ public sealed class RetainedMemoryService : IDisposable
 
             try
             {
-                var json = RetainedMemoryStore.Serialize(RetainedMemorySnapshot.Capture(_memory, _projectName));
+                var snapshot = RetainedMemorySnapshot.Capture(_memory, _projectName) with { NcInputs = _ncInputs };
+                var json = RetainedMemoryStore.Serialize(snapshot);
                 if (json == _savedJson)
                 {
                     return;
