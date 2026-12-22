@@ -45,6 +45,10 @@ public sealed partial class IoRow : ObservableObject
     [ObservableProperty]
     private double _sliderValue;
 
+    /// <summary>Adres punktu dla klienta Modbus w nazwach Factory I/O (np. „Coil 3”).</summary>
+    [ObservableProperty]
+    private string _modbusText = string.Empty;
+
     /// <param name="point">Punkt I/O.</param>
     /// <param name="groupTitle">Tytuł modułu.</param>
     /// <param name="description">Opis operandu z projektu.</param>

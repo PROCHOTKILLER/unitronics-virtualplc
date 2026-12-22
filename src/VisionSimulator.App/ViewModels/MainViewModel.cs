@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Data.OleDb;
 using System.Globalization;
 using System.IO;
+using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Threading;
@@ -13,6 +14,7 @@ using VisionSimulator.App.Services;
 using VisionSimulator.Core.Engine;
 using VisionSimulator.Core.Hmi;
 using VisionSimulator.Core.Ladder;
+using VisionSimulator.Core.Modbus;
 using VisionSimulator.Core.Pcom;
 using VisionSimulator.Core.Profile;
 using VisionSimulator.Core.Project;
@@ -41,6 +43,8 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly PlantSimulationStep _plant;
     private readonly StartupProfile _startupProfile;
     private readonly VirtualInputs _virtualInputs;
+    private readonly ModbusInputs _modbusInputs;
+    private readonly ModbusTcpServer _modbus;
     private string? _profilePath;
 
     [ObservableProperty]
@@ -70,6 +74,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string _pcomStatus = "PCOM: …";
+
+    [ObservableProperty]
+    private string _modbusStatus = "Modbus: …";
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(LoadProjectCommand))]
@@ -106,8 +113,12 @@ public sealed partial class MainViewModel : ObservableObject
         IOptions<VisiLogicDatabaseOptions> database,
         PlantSimulationStep plant,
         StartupProfile startupProfile,
-        VirtualInputs virtualInputs)
+        VirtualInputs virtualInputs,
+        ModbusInputs modbusInputs,
+        ModbusTcpServer modbus)
     {
+        ArgumentNullException.ThrowIfNull(modbusInputs);
+        ArgumentNullException.ThrowIfNull(modbus);
         ArgumentNullException.ThrowIfNull(plant);
         ArgumentNullException.ThrowIfNull(startupProfile);
         ArgumentNullException.ThrowIfNull(virtualInputs);
@@ -115,6 +126,8 @@ public sealed partial class MainViewModel : ObservableObject
         _plant = plant;
         _startupProfile = startupProfile;
         _virtualInputs = virtualInputs;
+        _modbusInputs = modbusInputs;
+        _modbus = modbus;
 
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(scanLoop);
@@ -436,7 +449,8 @@ public sealed partial class MainViewModel : ObservableObject
             _engine.Reset();
 
             // [INTENCJA I POWÓD DZIAŁANIA]
-            // Ręcznie ustawione wejścia działają jak przełączniki fizyczne, więc przeżywają RESET.
+            // Wejścia ustawione ręcznie i przez klienta Modbus działają jak sygnały fizyczne, więc przeżywają RESET.
+            _modbusInputs.Reapply();
             _virtualInputs.Reapply();
         }
 
@@ -487,6 +501,10 @@ public sealed partial class MainViewModel : ObservableObject
         await _scanLoop.StopAsync();
         lock (_engine.Memory.SyncRoot)
         {
+            // [OSTRZEŻENIA I KONSEKWENCJE]
+            // Klient Modbus może pisać w trakcie wczytywania, a rejestry poprzedniego projektu są w nowym zwykłą
+            // pamięcią. Pusta mapa zatrzymuje te zapisy do czasu, aż panel I/O zbuduje nową.
+            _modbusInputs.SetMap(ModbusIoMap.Empty);
             _engine.Reset();
         }
 
@@ -631,15 +649,16 @@ public sealed partial class MainViewModel : ObservableObject
         Io.Apply(io);
         AnomalyCount = _ladder.AnomalyCount;
         LastAnomaly = _ladder.LastAnomaly;
-        PcomStatus = DescribePcom();
+        PcomStatus = DescribeServer("PCOM", _simulatorHost.PcomState, _pcom.LocalEndPoint, _pcom.ConnectedClients);
+        ModbusStatus = DescribeServer("Modbus", _simulatorHost.ModbusState, _modbus.LocalEndPoint, _modbus.ConnectedClients);
     }
 
-    private string DescribePcom() => _simulatorHost.State switch
+    private static string DescribeServer(string name, ServerState state, IPEndPoint? endPoint, int clients) => state switch
     {
-        PcomState.Disabled => "PCOM: wyłączony",
-        PcomState.Failed => "PCOM: błąd",
-        PcomState.Running when _pcom.LocalEndPoint is { } endpoint =>
-            string.Create(CultureInfo.InvariantCulture, $"PCOM: {endpoint} | klienci: {_pcom.ConnectedClients}"),
-        _ => "PCOM: zatrzymany",
+        ServerState.Disabled => $"{name}: wyłączony",
+        ServerState.Failed => $"{name}: błąd",
+        ServerState.Running when endPoint is not null =>
+            string.Create(CultureInfo.InvariantCulture, $"{name}: {endPoint} | klienci: {clients}"),
+        _ => $"{name}: zatrzymany",
     };
 }

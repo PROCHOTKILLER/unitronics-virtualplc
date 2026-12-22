@@ -9,6 +9,7 @@ using VisionSimulator.Core.Engine;
 using VisionSimulator.Core.Hmi;
 using VisionSimulator.Core.Ladder;
 using VisionSimulator.Core.Memory;
+using VisionSimulator.Core.Modbus;
 using VisionSimulator.Core.Pcom;
 using VisionSimulator.Core.Profile;
 using VisionSimulator.Core.Project;
@@ -35,6 +36,7 @@ public partial class App : Application
         builder.Configuration.AddEnvironmentVariables();
 
         builder.Services.Configure<PcomServerOptions>(builder.Configuration.GetSection(PcomServerOptions.SectionName));
+        builder.Services.Configure<ModbusServerOptions>(builder.Configuration.GetSection(ModbusServerOptions.SectionName));
         builder.Services.Configure<VisiLogicDatabaseOptions>(builder.Configuration.GetSection(VisiLogicDatabaseOptions.SectionName));
         builder.Services.Configure<SimulationOptions>(builder.Configuration.GetSection(SimulationOptions.SectionName));
 
@@ -49,12 +51,16 @@ public partial class App : Application
 
         // [ARCHITEKTURA I ADR]
         // Kolejność rejestracji IScanStep = kolejność wykonania w skanie (PlcEngine pobiera GetServices<IScanStep>()):
-        // symulacja obiektu (wejścia z wyjść poprzedniego skanu) -> wirtualne wejścia użytkownika -> wymuszenia wejść ->
-        // bity systemowe -> numer ekranu HMI (SI 252/251) -> drabinka -> wymuszenia wyjść -> skoki ekranów HMI.
-        // Ręczne ustawienie wejścia ma pierwszeństwo przed symulacją, a wymuszenie przed ustawieniem ręcznym; skoki
-        // ekranów na końcu widzą bity po drabince i wymuszeniach.
+        // symulacja obiektu (wejścia z wyjść poprzedniego skanu) -> wejścia od klientów Modbus -> wirtualne wejścia
+        // użytkownika -> wymuszenia wejść -> bity systemowe -> numer ekranu HMI (SI 252/251) -> drabinka ->
+        // wymuszenia wyjść -> skoki ekranów HMI. Każdy kolejny etap wejść ma pierwszeństwo przed poprzednim: profil,
+        // Modbus, ustawienie ręczne, wymuszenie; skoki ekranów na końcu widzą bity po drabince i wymuszeniach.
         builder.Services.AddSingleton<PlantSimulationStep>();
         builder.Services.AddSingleton<VirtualInputs>();
+        builder.Services.AddSingleton(sp => new ModbusInputs(
+            sp.GetRequiredService<PlcMemory>(),
+            sp.GetRequiredService<VirtualInputs>(),
+            sp.GetRequiredService<IOptions<ModbusServerOptions>>().Value.AnalogFullScale));
         builder.Services.AddSingleton<ForceTable>();
         builder.Services.AddSingleton<HmiState>();
         builder.Services.AddSingleton<HmiDisplayStatusStep>();
@@ -62,6 +68,7 @@ public partial class App : Application
         builder.Services.AddSingleton<LadderInterpreter>();
         builder.Services.AddSingleton<SystemBitsStep>();
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<PlantSimulationStep>());
+        builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<ModbusInputs>());
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<VirtualInputs>());
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<ForceTable>().BeforeLogic);
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<SystemBitsStep>());
@@ -79,6 +86,10 @@ public partial class App : Application
         builder.Services.AddSingleton(sp => new PcomServer(
             sp.GetRequiredService<PlcMemory>(),
             sp.GetRequiredService<IOptions<PcomServerOptions>>().Value));
+        builder.Services.AddSingleton(sp => new ModbusTcpServer(
+            sp.GetRequiredService<PlcEngine>(),
+            sp.GetRequiredService<ModbusInputs>(),
+            sp.GetRequiredService<IOptions<ModbusServerOptions>>().Value));
         builder.Services.AddSingleton<SimulatorLog>();
         builder.Services.AddSingleton<SimulatorHostedService>();
         builder.Services.AddHostedService(sp => sp.GetRequiredService<SimulatorHostedService>());

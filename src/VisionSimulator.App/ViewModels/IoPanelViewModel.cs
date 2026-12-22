@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -6,6 +7,7 @@ using VisionSimulator.Core.Engine;
 using VisionSimulator.Core.Hmi;
 using VisionSimulator.Core.Ladder;
 using VisionSimulator.Core.Memory;
+using VisionSimulator.Core.Modbus;
 using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.App.ViewModels;
@@ -21,6 +23,7 @@ public sealed record IoPanelSnapshot(
 /// [ARCHITEKTURA I ADR]
 /// Wejścia trzyma <see cref="VirtualInputs"/>, a wyjścia wymusza <see cref="ForceTable"/>; wiersze pokazują tylko
 /// stan odczytany przez <see cref="CaptureValues"/> (pod blokadą pamięci) i <see cref="Apply"/> (poza nią).
+/// Kolejność wierszy i rozdzielczość wejść wyznaczają też mapę rejestrów Modbus (<see cref="ModbusIoMap"/>).
 /// </remarks>
 public sealed partial class IoPanelViewModel : ObservableObject
 {
@@ -32,6 +35,7 @@ public sealed partial class IoPanelViewModel : ObservableObject
     private readonly PlcMemory _memory;
     private readonly VirtualInputs _inputs;
     private readonly ForceTable _force;
+    private readonly ModbusInputs _modbus;
     private IoRow[] _all = [];
     private HashSet<OperandAddress> _addresses = [];
 
@@ -57,15 +61,17 @@ public sealed partial class IoPanelViewModel : ObservableObject
     [ObservableProperty]
     private bool _isActive;
 
-    public IoPanelViewModel(PlcEngine engine, VirtualInputs inputs, ForceTable force)
+    public IoPanelViewModel(PlcEngine engine, VirtualInputs inputs, ForceTable force, ModbusInputs modbus)
     {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(force);
+        ArgumentNullException.ThrowIfNull(modbus);
         _engine = engine;
         _memory = engine.Memory;
         _inputs = inputs;
         _force = force;
+        _modbus = modbus;
     }
 
     public ObservableCollection<string> Groups { get; } = [AllGroups];
@@ -103,6 +109,11 @@ public sealed partial class IoPanelViewModel : ObservableObject
 
         _all = rows.ToArray();
         _addresses = _all.Select(r => r.Address).ToHashSet();
+        UpdateModbusMap();
+        foreach (var row in _all)
+        {
+            row.PropertyChanged += OnRowPropertyChanged;
+        }
 
         // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
         // Czyszczenie listy sprawia, że ComboBox zapisuje do filtra null — wybór zapamiętujemy przed przebudową.
@@ -273,6 +284,9 @@ public sealed partial class IoPanelViewModel : ObservableObject
             return;
         }
 
+        // [INTENCJA I POWÓD DZIAŁANIA]
+        // Zwolnione wejście przejmuje klient Modbus od razu, także w STOP, gdy nie ma skanu, który by je odświeżył.
+        _modbus.Reapply();
         row.Message = string.Empty;
         Message = $"Zwolniono {row.Address}.";
         Refresh();
@@ -282,6 +296,7 @@ public sealed partial class IoPanelViewModel : ObservableObject
     private void ReleaseAll()
     {
         _inputs.ReleaseAll();
+        _modbus.Reapply();
         Message = "Zwolniono wszystkie wejścia.";
         Refresh();
     }
@@ -314,6 +329,44 @@ public sealed partial class IoPanelViewModel : ObservableObject
                 ProjectOperandCatalog.FormatUsage(operand),
                 ProjectOperandCatalog.FormatUsageDetails(operand),
                 SetHeldValue);
+
+    private void OnRowPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(IoRow.Resolution))
+        {
+            UpdateModbusMap();
+        }
+    }
+
+    // [INTENCJA I POWÓD DZIAŁANIA]
+    // Numer rejestru wynika z kolejności punktów, a nie z adresu MI, więc panel pokazuje go użytkownikowi —
+    // z tej kolumny przepisuje się adresy do konfiguracji klienta.
+    private void UpdateModbusMap()
+    {
+        var map = ModbusIoMap.Build(_all.Select(r => (r.Point, r.Scale)));
+        _modbus.SetMap(map);
+
+        var registers = new Dictionary<OperandAddress, string>();
+        AddRegisters(map.Inputs, "Holding Reg");
+        AddRegisters(map.Outputs, "Input Reg");
+        foreach (var row in _all)
+        {
+            row.ModbusText = row.Address.Type switch
+            {
+                OperandType.I => string.Create(CultureInfo.InvariantCulture, $"Coil {row.Address.Index}"),
+                OperandType.O => string.Create(CultureInfo.InvariantCulture, $"Input {row.Address.Index}"),
+                _ => registers.GetValueOrDefault(row.Address, Unused),
+            };
+        }
+
+        void AddRegisters(IReadOnlyList<ModbusRegister> source, string name)
+        {
+            for (var i = 0; i < Math.Min(source.Count, ModbusInputs.RegisterCount); i++)
+            {
+                registers[source[i].Address] = string.Create(CultureInfo.InvariantCulture, $"{name} {i}");
+            }
+        }
+    }
 
     private void SetHeldValue(IoRow row, long value)
     {

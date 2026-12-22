@@ -70,6 +70,11 @@
             </StatusBarItem>
             <Separator />
             <StatusBarItem>
+                <TextBlock Text="{Binding ModbusStatus}"
+                           ToolTip="Serwer Modbus TCP dla zewnętrznej symulacji obiektu (np. Factory I/O). Adresy punktów: zakładka „Wejścia / wyjścia”, kolumna „Modbus”." />
+            </StatusBarItem>
+            <Separator />
+            <StatusBarItem>
                 <TextBlock Text="{Binding RuntimeInfo}" />
             </StatusBarItem>
         </StatusBar>
@@ -170,6 +175,7 @@
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Moduł" Binding="{Binding GroupTitle}" MaxWidth="200" />
                             <DataGridTextColumn Header="Adres" Binding="{Binding AddressText}" />
+                            <DataGridTextColumn Header="Modbus" Binding="{Binding ModbusText}" />
                             <DataGridTemplateColumn Header="Opis" Width="*" MinWidth="140" SortMemberPath="Description">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>

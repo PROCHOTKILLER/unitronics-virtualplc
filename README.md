@@ -1,10 +1,10 @@
 # Unitronics Vision PLC-HMI Simulator v2
 
-A desktop Soft-PLC and HMI simulator for **Unitronics Vision** controllers (default memory layout: **V350**). It loads VisiLogic projects, runs their ladder logic in a real scan loop, renders the HMI screens with touch and value entry, and exposes the controller memory over **PCOM TCP**.
+A desktop Soft-PLC and HMI simulator for **Unitronics Vision** controllers (default memory layout: **V350**). It loads VisiLogic projects, runs their ladder logic in a real scan loop, renders the HMI screens with touch and value entry, exposes the controller memory over **PCOM TCP**, and connects its I/O to a simulated plant such as **Factory I/O** over **Modbus TCP**.
 
 Version 2 is a complete rewrite in **.NET 10 / WPF (MVVM)**. The previous .NET Framework 4.0 line (tags `v0.0.3`–`v0.0.17`) is preserved on the [`legacy/net40`](../../tree/legacy/net40) branch.
 
-![Version](https://img.shields.io/badge/version-v0.2.6-green.svg)
+![Version](https://img.shields.io/badge/version-v0.2.7-green.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20x86-lightgrey.svg)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4.svg)
 
@@ -13,13 +13,14 @@ Version 2 is a complete rewrite in **.NET 10 / WPF (MVVM)**. The previous .NET F
 ## Features
 - **Project import:** `.vlp` (ZIP container) and `.udb` (Jet database) — hardware, subroutines, rungs and LAD elements, operand descriptions, HMI displays, display jumps, touch and visibility operands. A schema export (Markdown, structure only, no data values) helps with unsupported tables.
 - **Ladder interpreter:** contacts, coils, SET/RESET, timers, counters, comparisons, MOV, indirect addressing (vector load and store with an offset), arithmetic, linearization, CALL/RET and Load HMI Display. Rungs follow the order of the code compiled by VisiLogic: contacts use the bit states from before the rung, while blocks and comparisons see the results of the blocks above them. The program is compiled once on load, which is a cold start of the controller memory, and unsupported elements and runtime anomalies are reported without stopping the scan.
-- **Scan cycle** on a dedicated thread (default 25 ms): plant simulation → virtual inputs → input forces → system bits → HMI display status (SI 252 current, SI 251 previous, using the controller display numbers) → ladder → output forces → HMI display jumps.
+- **Scan cycle** on a dedicated thread (default 25 ms): plant simulation → Modbus inputs → virtual inputs → input forces → system bits → HMI display status (SI 252 current, SI 251 previous, using the controller display numbers) → ladder → output forces → HMI display jumps.
 - **Live ladder view:** energised wires, contacts, coils and blocks with the current operand values, one subroutine at a time.
 - **HMI panel** at 320×240, drawn with the project colour palette, including the texts and colours of bit states and register text lists. Elements disappear while their visibility bit is set. It supports touch (minimum 150 ms hold, so a short click is not lost between scans), numeric values with the decimal point defined in the project (`1200` in the `999.9` format is `120.0`), value entry in the same scale with range validation, and display navigation. It shows a banner in STOP, where navigation driven by the ladder cannot work.
 - **Virtual I/O panel:** the inputs and outputs of the CPU and its expansion modules, read from the project hardware configuration. Digital inputs can be switched or held down like a push button (also for NC contacts), analog and temperature inputs have a slider and a raw value field with the value in V, mA or degrees, and outputs show their live state and can be forced. A value set by hand takes precedence over the plant model until it is released.
 - **Operand table:** built automatically from the project (described operands, ladder operands and HMI operands). It has filters, LAD/HMI usage counts, bit toggling, forcing and register writes.
 - **Force table** for bit operands, which take precedence over the ladder and the plant model.
 - **PCOM ASCII server** on TCP, `127.0.0.1:20256` by default. It reads and writes MB/MI/ML and handles RUN/STOP/RESET.
+- **Modbus TCP server** on `127.0.0.1:502` by default, which exposes the controller terminals to an external plant simulation. See [Connecting Factory I/O](#connecting-factory-io).
 - **Project profile (JSON):** the memory layout, initial values, digital feedback with ON/OFF delays and first-order analog followers. Project-specific behaviour lives in the profile, never in the engine. See [`examples/profile-example.json`](examples/profile-example.json).
 
 ## Requirements
@@ -48,15 +49,42 @@ In Visual Studio, set `VisionSimulator.App` as the startup project (F5 runs the 
 | Key | Default | Meaning |
 | :--- | :--- | :--- |
 | `Pcom:Enabled` / `Pcom:BindAddress` / `Pcom:Port` | `true` / `127.0.0.1` / `20256` | PCOM server. It has no authentication, so bind to a LAN address only on purpose. |
+| `Modbus:Enabled` / `Modbus:BindAddress` / `Modbus:Port` | `true` / `127.0.0.1` / `502` | Modbus TCP server. It has no authentication either, so the same rule applies. |
+| `Modbus:AnalogFullScale` | `1000` | Register value at the end of the analog range (10 V or 20 mA). `0` passes the raw operand value. |
+| `Modbus:MaxClients` / `Modbus:IdleTimeoutSeconds` | `4` / `0` | Client limit, and the idle time after which a connection is closed (`0` = never). |
 | `VisiLogicDatabase:Provider` | auto | Empty selects ACE 16.0 on x64 and Jet 4.0 on x86. |
 | `VisiLogicDatabase:Password` | VisiLogic default | Override the project database password only if needed. |
 | `Simulation:ScanIntervalMs` | `25` | Scan interval in milliseconds. |
 | `Simulation:ProfilePath` | — | Project profile JSON. A relative path is resolved from the executable directory, and the memory layout is applied at startup. |
 
+## Connecting Factory I/O
+The simulator is the Modbus TCP server and Factory I/O is the client. You need a Factory I/O edition that includes the *Modbus TCP/IP Client* driver.
+
+1. Start `virtualplc.exe`, load the project and check that the status bar shows `Modbus: 127.0.0.1:502`.
+2. In Factory I/O open the scene, then the **Drivers** window, and select **Modbus TCP/IP Client**.
+3. In **Configuration** keep the defaults: host `127.0.0.1`, port `502`, slave ID `1`, *Read Digital* = `Inputs`, *Read Register* = `Input Registers`, scale `100`, all offsets `0`. Raise the I/O point counts if the project uses more points.
+4. Assign the sensors and actuators to the addresses shown in the **Modbus** column of the "Wejścia / wyjścia" (I/O) tab.
+5. Connect, switch the controller to RUN and start the scene.
+
+| Factory I/O | Modbus table (functions) | Controller |
+| :--- | :--- | :--- |
+| Digital sensor → `Coil n` | Coils (1, 5, 15) | Digital input `I n` |
+| Digital actuator ← `Input n` | Discrete inputs (2) | Digital output `O n` |
+| Analog sensor → `Holding Reg n` | Holding registers (3, 6, 16) | n-th analog, temperature, counter or load cell input |
+| Analog actuator ← `Input Reg n` | Input registers (4) | n-th analog output |
+
+- **Analog scale:** `0..1000` covers the whole signal range, so 0–10 V in Factory I/O with scale 100 matches it directly. For a 4–20 mA input, `0` means 4 mA. A ±10 V signal uses `-1000..1000`. Temperatures are passed in 0.1° and counters in pulses. The analog mapping uses the input resolution selected in the I/O tab.
+- **Priority:** plant profile, then Modbus, then a value set by hand in the I/O tab, then a force. Release the input in the I/O tab to give it back to Factory I/O.
+- **STOP:** all outputs read as `0`, as on a real controller.
+- **Disconnecting** sets the inputs written by that client to `0`, like a broken wire. Normally closed contacts (E-STOP, limit switches) then open.
+- There are 64 registers in each table. Registers without an I/O point are accepted and ignored.
+
+This address map covers the I/O terminals only. It is not the operand map of the MODBUS slave function block in Vision controllers.
+
 ## Repository layout
 | Path | Content |
 | :--- | :--- |
-| `src/VisionSimulator.Core` | Memory, scan engine and forces, ladder interpreter, HMI model, PCOM server, profiles, VisiLogic project reader (AnyCPU) |
+| `src/VisionSimulator.Core` | Memory, scan engine and forces, ladder interpreter, HMI model, PCOM and Modbus TCP servers, profiles, VisiLogic project reader (AnyCPU) |
 | `src/VisionSimulator.App` | WPF UI (CommunityToolkit.Mvvm, Generic Host + DI), win-x64 / win-x86 |
 | `tests/VisionSimulator.Tests` | xUnit tests of the logic that does not need Jet |
 | `examples/` | Sample project profile |
