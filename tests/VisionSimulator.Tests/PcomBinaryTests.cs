@@ -194,7 +194,7 @@ public sealed class PcomBinaryTests
         var response = Handle(TableRequest(PcomBinaryCommandHandler.WriteTablesCommand, 4, 1, 3, 3, 0xA0, 0xA1, 0xA2));
 
         Assert.Equal(0xC4, PcomBinaryCodec.Command(response));
-        Assert.Equal(0, Details(response).Length);
+        Assert.Empty(Details(response));
         Assert.Equal("00010203" + "A00E0F" + "A11112" + "A21415", Convert.ToHexString(_memory.DataTables.Capture().Span));
     }
 
@@ -235,7 +235,7 @@ public sealed class PcomBinaryTests
 
         Assert.True(PcomBinaryCodec.IsIntact(response));
         Assert.Equal(PcomBinaryCodec.ErrorCommand, PcomBinaryCodec.Command(response));
-        Assert.Equal(0, Details(response).Length);
+        Assert.Empty(Details(response));
     }
 
     private static byte[] Details(byte[] message) => PcomBinaryCodec.Details(message).ToArray();

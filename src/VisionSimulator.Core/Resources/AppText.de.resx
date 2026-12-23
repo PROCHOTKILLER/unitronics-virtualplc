@@ -25,6 +25,7 @@
   <data name="Status_Scan" xml:space="preserve"><value>Zyklus: {0:N0}</value></data>
   <data name="Status_Anomalies" xml:space="preserve"><value>LAD-Anomalien: {0:N0}</value></data>
   <data name="Status_ModbusTip" xml:space="preserve"><value>Modbus-TCP-Server für eine externe Anlagensimulation (z. B. Factory I/O). Punktadressen: Registerkarte „Ein-/Ausgänge“, Spalte „Modbus“.</value></data>
+  <data name="Status_ProgramModbusTip" xml:space="preserve"><value>Modbus-TCP-Port der MODBUS-Bausteine des Programms. Ein Master erhält nur dann eine Antwort, wenn das Programm einen Scan-Baustein ausführt.</value></data>
 
   <data name="Tab_Hmi" xml:space="preserve"><value>HMI-Panel</value></data>
   <data name="Tab_Io" xml:space="preserve"><value>Ein-/Ausgänge</value></data>

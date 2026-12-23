@@ -25,6 +25,7 @@
   <data name="Status_Scan" xml:space="preserve"><value>Skan: {0:N0}</value></data>
   <data name="Status_Anomalies" xml:space="preserve"><value>Anomalie LAD: {0:N0}</value></data>
   <data name="Status_ModbusTip" xml:space="preserve"><value>Serwer Modbus TCP dla zewnętrznej symulacji obiektu (np. Factory I/O). Adresy punktów: zakładka „Wejścia / wyjścia”, kolumna „Modbus”.</value></data>
+  <data name="Status_ProgramModbusTip" xml:space="preserve"><value>Port Modbus TCP bloków MODBUS programu. Master dostaje odpowiedź tylko wtedy, gdy program wykonuje blok Scan.</value></data>
 
   <data name="Tab_Hmi" xml:space="preserve"><value>Panel HMI</value></data>
   <data name="Tab_Io" xml:space="preserve"><value>Wejścia / wyjścia</value></data>

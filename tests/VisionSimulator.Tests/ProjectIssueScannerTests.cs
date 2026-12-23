@@ -71,8 +71,7 @@ public sealed class ProjectIssueScannerTests
     }
 
     [Theory]
-    [InlineData(1400, "COM Init (1400)")]
-    [InlineData(160101, "MODBUS block (160101)")]
+    [InlineData(1405, "Ethernet (1405)")]
     [InlineData(160108, "MODBUS block (160108)")]
     public void Scan_KnownUnsupportedElement_IsNamed(int opcode, string expected) =>
         Assert.Equal(expected, Assert.Single(Scan(MainProject(Rung(Linear(1, opcode))))).Description);

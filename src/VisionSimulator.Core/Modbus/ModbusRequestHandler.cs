@@ -22,12 +22,6 @@ public enum ModbusExceptionCode
 /// </remarks>
 public sealed class ModbusRequestHandler
 {
-    private const int MaxReadBits = 2000;
-    private const int MaxReadRegisters = 125;
-    private const int MaxWriteBits = 1968;
-    private const int MaxWriteRegisters = 123;
-    private const ushort CoilOn = 0xFF00;
-
     private readonly PlcEngine _engine;
     private readonly PlcMemory _memory;
     private readonly ModbusInputs _inputs;
@@ -77,9 +71,7 @@ public sealed class ModbusRequestHandler
             };
         }
 
-        return error == ModbusExceptionCode.None
-            ? response!
-            : [(byte)(function | 0x80), (byte)error];
+        return error == ModbusExceptionCode.None ? response! : ModbusPdu.CreateException(function, error);
     }
 
     private static ModbusExceptionCode Unsupported(out byte[]? response)
@@ -96,26 +88,14 @@ public sealed class ModbusRequestHandler
             return ModbusExceptionCode.IllegalDataValue;
         }
 
-        var (start, count) = ReadRange(data);
-        var error = CheckRange(start, count, MaxReadBits, available);
-        if (error != ModbusExceptionCode.None)
+        var (start, count) = ModbusPdu.ReadPair(data);
+        var error = ModbusPdu.CheckRange(start, count, ModbusPdu.MaxReadBits, available);
+        if (error == ModbusExceptionCode.None)
         {
-            return error;
+            response = ModbusPdu.CreateBitResponse(function, start, count, read);
         }
 
-        var byteCount = (count + 7) / 8;
-        response = new byte[2 + byteCount];
-        response[0] = function;
-        response[1] = (byte)byteCount;
-        for (var i = 0; i < count; i++)
-        {
-            if (read(start + i))
-            {
-                response[2 + (i / 8)] |= (byte)(1 << (i % 8));
-            }
-        }
-
-        return ModbusExceptionCode.None;
+        return error;
     }
 
     private static ModbusExceptionCode ReadRegisters(byte function, ReadOnlySpan<byte> data, Func<int, short> read, out byte[]? response)
@@ -126,8 +106,8 @@ public sealed class ModbusRequestHandler
             return ModbusExceptionCode.IllegalDataValue;
         }
 
-        var (start, count) = ReadRange(data);
-        var error = CheckRange(start, count, MaxReadRegisters, ModbusInputs.RegisterCount);
+        var (start, count) = ModbusPdu.ReadPair(data);
+        var error = ModbusPdu.CheckRange(start, count, ModbusPdu.MaxReadRegisters, ModbusInputs.RegisterCount);
         if (error != ModbusExceptionCode.None)
         {
             return error;
@@ -152,8 +132,8 @@ public sealed class ModbusRequestHandler
             return ModbusExceptionCode.IllegalDataValue;
         }
 
-        var (index, value) = ReadRange(request[1..]);
-        if (value is not (0 or CoilOn))
+        var (index, value) = ModbusPdu.ReadPair(request[1..]);
+        if (value is not (0 or ModbusPdu.CoilOn))
         {
             return ModbusExceptionCode.IllegalDataValue;
         }
@@ -163,7 +143,7 @@ public sealed class ModbusRequestHandler
             return ModbusExceptionCode.IllegalDataAddress;
         }
 
-        _inputs.SetBit(index, value == CoilOn, owner);
+        _inputs.SetBit(index, value == ModbusPdu.CoilOn, owner);
         response = request.ToArray();
         return ModbusExceptionCode.None;
     }
@@ -190,19 +170,12 @@ public sealed class ModbusRequestHandler
     private ModbusExceptionCode WriteBits(ReadOnlySpan<byte> request, int owner, out byte[]? response)
     {
         response = null;
-        if (request.Length < 6)
+        if (!ModbusPdu.TryReadWriteMany(request, bitsPerItem: 1, out var start, out var count, out var values))
         {
             return ModbusExceptionCode.IllegalDataValue;
         }
 
-        var (start, count) = ReadRange(request[1..]);
-        var values = request[6..];
-        if (request[5] != (count + 7) / 8 || values.Length != request[5])
-        {
-            return ModbusExceptionCode.IllegalDataValue;
-        }
-
-        var error = CheckRange(start, count, MaxWriteBits, _inputs.BitCount);
+        var error = ModbusPdu.CheckRange(start, count, ModbusPdu.MaxWriteBits, _inputs.BitCount);
         if (error != ModbusExceptionCode.None)
         {
             return error;
@@ -210,7 +183,7 @@ public sealed class ModbusRequestHandler
 
         for (var i = 0; i < count; i++)
         {
-            _inputs.SetBit(start + i, (values[i / 8] & (1 << (i % 8))) != 0, owner);
+            _inputs.SetBit(start + i, ModbusPdu.GetBit(values, i), owner);
         }
 
         response = request[..5].ToArray();
@@ -220,19 +193,12 @@ public sealed class ModbusRequestHandler
     private ModbusExceptionCode WriteRegisters(ReadOnlySpan<byte> request, int owner, out byte[]? response)
     {
         response = null;
-        if (request.Length < 6)
+        if (!ModbusPdu.TryReadWriteMany(request, bitsPerItem: 16, out var start, out var count, out var values))
         {
             return ModbusExceptionCode.IllegalDataValue;
         }
 
-        var (start, count) = ReadRange(request[1..]);
-        var values = request[6..];
-        if (request[5] != count * 2 || values.Length != request[5])
-        {
-            return ModbusExceptionCode.IllegalDataValue;
-        }
-
-        var error = CheckRange(start, count, MaxWriteRegisters, ModbusInputs.RegisterCount);
+        var error = ModbusPdu.CheckRange(start, count, ModbusPdu.MaxWriteRegisters, ModbusInputs.RegisterCount);
         if (error != ModbusExceptionCode.None)
         {
             return error;
@@ -262,18 +228,5 @@ public sealed class ModbusRequestHandler
 
         var register = outputs[index];
         return register.FromOperand(_memory.GetNumber(register.Address), _fullScale);
-    }
-
-    private static (int First, int Second) ReadRange(ReadOnlySpan<byte> data) =>
-        (BinaryPrimitives.ReadUInt16BigEndian(data), BinaryPrimitives.ReadUInt16BigEndian(data[2..]));
-
-    private static ModbusExceptionCode CheckRange(int start, int count, int maxCount, int available)
-    {
-        if (count < 1 || count > maxCount)
-        {
-            return ModbusExceptionCode.IllegalDataValue;
-        }
-
-        return start + count <= available ? ModbusExceptionCode.None : ModbusExceptionCode.IllegalDataAddress;
     }
 }

@@ -80,6 +80,11 @@
                 <TextBlock Text="{Binding ModbusStatus}"
                            ToolTip="{x:Static text:AppText.Status_ModbusTip}" />
             </StatusBarItem>
+            <Separator Visibility="{Binding IsProgramModbusUsed, Converter={StaticResource BooleanToVisibility}}" />
+            <StatusBarItem Visibility="{Binding IsProgramModbusUsed, Converter={StaticResource BooleanToVisibility}}">
+                <TextBlock Text="{Binding ProgramModbusStatus}"
+                           ToolTip="{x:Static text:AppText.Status_ProgramModbusTip}" />
+            </StatusBarItem>
             <Separator />
             <StatusBarItem>
                 <TextBlock Text="{Binding RuntimeInfo}" />

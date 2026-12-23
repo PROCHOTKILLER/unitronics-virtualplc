@@ -48,6 +48,8 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly VirtualInputs _virtualInputs;
     private readonly ModbusInputs _modbusInputs;
     private readonly ModbusTcpServer _modbus;
+    private readonly ProgramModbusServer _programModbus;
+    private readonly ModbusProgramBus _programModbusBus;
     private readonly RetainedMemoryService _retainedMemory;
     private string? _profilePath;
     private bool _runAfterPowerOn;
@@ -83,6 +85,13 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string _modbusStatus = "Modbus: …";
+
+    [ObservableProperty]
+    private string _programModbusStatus = string.Empty;
+
+    /// <summary>The running program uses the slave side of the MODBUS blocks.</summary>
+    [ObservableProperty]
+    private bool _isProgramModbusUsed;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(LoadProjectCommand))]
@@ -137,9 +146,13 @@ public sealed partial class MainViewModel : ObservableObject
         VirtualInputs virtualInputs,
         ModbusInputs modbusInputs,
         ModbusTcpServer modbus,
+        ProgramModbusServer programModbus,
+        ModbusProgramBus programModbusBus,
         RetainedMemoryService retainedMemory)
     {
         ArgumentNullException.ThrowIfNull(retainedMemory);
+        ArgumentNullException.ThrowIfNull(programModbus);
+        ArgumentNullException.ThrowIfNull(programModbusBus);
         ArgumentNullException.ThrowIfNull(modbusInputs);
         ArgumentNullException.ThrowIfNull(modbus);
         ArgumentNullException.ThrowIfNull(plant);
@@ -151,6 +164,8 @@ public sealed partial class MainViewModel : ObservableObject
         _virtualInputs = virtualInputs;
         _modbusInputs = modbusInputs;
         _modbus = modbus;
+        _programModbus = programModbus;
+        _programModbusBus = programModbusBus;
         _retainedMemory = retainedMemory;
 
         ArgumentNullException.ThrowIfNull(engine);
@@ -517,9 +532,10 @@ public sealed partial class MainViewModel : ObservableObject
         await _scanLoop.StopAsync();
 
         // [ARCHITECTURE AND ADR]
-        // Without power the controller does not answer PCOM. Modbus TCP stays, because it is the link to the plant
-        // simulation (for example Factory I/O), which has its own supply in reality; it then reads the outputs as 0.
-        await _simulatorHost.StopPcomAsync();
+        // Without power the controller answers neither PCOM nor the masters of the MODBUS blocks. The Modbus TCP server
+        // with the terminals stays, because it is the link to the plant simulation (for example Factory I/O), which has
+        // its own supply in reality; it then reads the outputs as 0.
+        await _simulatorHost.StopControllerServersAsync();
         Hmi.PowerOff();
         lock (_engine.Memory.SyncRoot)
         {
@@ -533,7 +549,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private async Task PowerOnAsync()
     {
-        await _simulatorHost.StartPcomAsync();
+        await _simulatorHost.StartControllerServersAsync();
         lock (_engine.Memory.SyncRoot)
         {
             _modbusInputs.Reapply();
@@ -854,6 +870,12 @@ public sealed partial class MainViewModel : ObservableObject
         LastAnomaly = _ladder.LastAnomaly;
         PcomStatus = DescribeServer("PCOM", _simulatorHost.PcomState, _pcom.LocalEndPoint, _pcom.ConnectedClients);
         ModbusStatus = DescribeServer("Modbus", _simulatorHost.ModbusState, _modbus.LocalEndPoint, _modbus.ConnectedClients);
+        IsProgramModbusUsed = _programModbusBus.IsConfigured;
+        ProgramModbusStatus = DescribeServer(
+            "MODBUS slave",
+            _simulatorHost.ProgramModbusState,
+            _programModbus.LocalEndPoint,
+            _programModbus.ConnectedClients);
     }
 
     private static string DescribeServer(string name, ServerState state, IPEndPoint? endPoint, int clients) => state switch

@@ -2,7 +2,7 @@
 
   <!-- Settings shared by all projects of the solution. The version is raised only here. -->
   <PropertyGroup>
-    <Version>0.3.4</Version>
+    <Version>0.3.5</Version>
     <Product>Unitronics Vision PLC-HMI Simulator</Product>
     <Company>wiking.tech</Company>
     <LangVersion>latest</LangVersion>

@@ -96,6 +96,9 @@
   <data name="Modbus_ReasonData" xml:space="preserve"><value>niepoprawne dane</value></data>
   <data name="Modbus_RequestRejected" xml:space="preserve"><value>Modbus: odrzucono żądanie (funkcja {0}{1}) — {2}.</value></data>
   <data name="Modbus_RequestRange" xml:space="preserve"><value>, adres {0}</value></data>
+  <data name="ModbusProgram_NotConfigured" xml:space="preserve"><value>MODBUS slave: brak odpowiedzi, bo program nie uaktywnił bloku MODBUS Configuration (czy sterownik jest w RUN?).</value></data>
+  <data name="ModbusProgram_OtherUnit" xml:space="preserve"><value>MODBUS slave: brak odpowiedzi na żądanie do ID {0}; program używa Network ID {1}.</value></data>
+  <data name="ModbusProgram_NotScanned" xml:space="preserve"><value>MODBUS slave: brak odpowiedzi, bo program nie wykonał w porę bloku MODBUS Scan.</value></data>
   <data name="Pcom_FrameInterrupted" xml:space="preserve"><value>Połączenie zamknięte w trakcie ramki PCOM.</value></data>
   <data name="Pcom_BinaryInvalid" xml:space="preserve"><value>Odebrane dane nie są komunikatem PCOM Binary.</value></data>
   <data name="Pcom_FrameTooLong" xml:space="preserve"><value>Ramka PCOM przekracza limit {0} bajtów.</value></data>
@@ -153,6 +156,7 @@
   <data name="Ladder_DataTableReadOnly" xml:space="preserve"><value>zapis do kolumny „Part of Project” tabeli Data Tables</value></data>
   <data name="Ladder_DataTableRowSize" xml:space="preserve"><value>kopiowanie wierszy między tabelami Data Tables o różnej długości wiersza</value></data>
   <data name="Ladder_DataTableRow" xml:space="preserve"><value>numer wiersza Data Tables poza zakresem</value></data>
+  <data name="Ladder_ModbusNetworkId" xml:space="preserve"><value>Network ID {0} poza zakresem 0..255</value></data>
   <data name="Ladder_IncompleteOperands" xml:space="preserve"><value>blok bez kompletu operandów</value></data>
 
   <data name="Formula_DivisionByZero" xml:space="preserve"><value>dzielenie przez zero w formule</value></data>

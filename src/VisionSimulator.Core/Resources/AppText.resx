@@ -25,6 +25,7 @@
   <data name="Status_Scan" xml:space="preserve"><value>Scan: {0:N0}</value></data>
   <data name="Status_Anomalies" xml:space="preserve"><value>LAD anomalies: {0:N0}</value></data>
   <data name="Status_ModbusTip" xml:space="preserve"><value>Modbus TCP server for an external plant simulation (e.g. Factory I/O). Point addresses: "Inputs / outputs" tab, "Modbus" column.</value></data>
+  <data name="Status_ProgramModbusTip" xml:space="preserve"><value>Modbus TCP port of the MODBUS blocks of the program. A master gets an answer only when the program executes a Scan block.</value></data>
 
   <data name="Tab_Hmi" xml:space="preserve"><value>HMI panel</value></data>
   <data name="Tab_Io" xml:space="preserve"><value>Inputs / outputs</value></data>
