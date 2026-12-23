@@ -17,14 +17,15 @@
   <data name="Toolbar_InstallAceTip" xml:space="preserve"><value>Instaluje Microsoft Access Database Engine 2016 (x64) z katalogu redist obok programu (wymaga zgody administratora)</value></data>
   <data name="Toolbar_ResetTip" xml:space="preserve"><value>Zeruje całą pamięć razem z podtrzymywaną i zatrzymuje sterownik (jak „Initialize &amp; Reset”)</value></data>
   <data name="Toolbar_PowerTip" xml:space="preserve"><value>Wyłącza i włącza zasilanie sterownika: MB, MI, ML, DW, MF, timery i liczniki zostają, pozostałe operandy są zerowane, a pierwszy skan ma SB 2</value></data>
-  <data name="Toolbar_PowerOn" xml:space="preserve"><value>Włącz zasilanie</value></data>
-  <data name="Toolbar_PowerOff" xml:space="preserve"><value>Zanik zasilania</value></data>
+  <data name="Toolbar_PowerOn" xml:space="preserve"><value>Wł. zasilanie</value></data>
+  <data name="Toolbar_PowerOff" xml:space="preserve"><value>Wył. zasilanie</value></data>
 
   <data name="Status_State" xml:space="preserve"><value>Stan: {0}</value></data>
   <data name="Status_PowerOff" xml:space="preserve"><value>Zasilanie wyłączone</value></data>
   <data name="Status_Scan" xml:space="preserve"><value>Skan: {0:N0}</value></data>
   <data name="Status_Anomalies" xml:space="preserve"><value>Anomalie LAD: {0:N0}</value></data>
   <data name="Status_ModbusTip" xml:space="preserve"><value>Serwer Modbus TCP dla zewnętrznej symulacji obiektu (np. Factory I/O). Adresy punktów: zakładka „Wejścia / wyjścia”, kolumna „Modbus”.</value></data>
+  <data name="Status_ProgramModbusTip" xml:space="preserve"><value>Port Modbus TCP bloków MODBUS programu. Master dostaje odpowiedź tylko wtedy, gdy program wykonuje blok Scan.</value></data>
 
   <data name="Tab_Hmi" xml:space="preserve"><value>Panel HMI</value></data>
   <data name="Tab_Io" xml:space="preserve"><value>Wejścia / wyjścia</value></data>
@@ -212,7 +213,7 @@
 
   <data name="Power_Off" xml:space="preserve"><value>Zasilanie: wyłączone. MB, MI, ML, DW, MF, T i C podtrzymane, pozostałe operandy wyzerowane.</value></data>
   <data name="Power_OnRun" xml:space="preserve"><value>Zasilanie: włączone, pierwszy skan z SB 2 i zachowaną pamięcią.</value></data>
-  <data name="Power_OnStop" xml:space="preserve"><value>Zasilanie: włączone, sterownik w STOP jak przed zanikiem.</value></data>
+  <data name="Power_OnStop" xml:space="preserve"><value>Zasilanie: włączone, sterownik w STOP jak przed wyłączeniem.</value></data>
   <data name="Pcom_CommandSkipped" xml:space="preserve"><value>PCOM: pominięto polecenie {0} — zasilanie sterownika wyłączone.</value></data>
   <data name="Pcom_CommandExecuted" xml:space="preserve"><value>PCOM: wykonano polecenie {0}.</value></data>
   <data name="Server_Disabled" xml:space="preserve"><value>{0}: wyłączony</value></data>

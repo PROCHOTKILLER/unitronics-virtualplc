@@ -18,13 +18,14 @@
   <data name="Toolbar_ResetTip" xml:space="preserve"><value>Clears all memory, including retained values, and stops the controller (like "Initialize &amp; Reset")</value></data>
   <data name="Toolbar_PowerTip" xml:space="preserve"><value>Switches the controller power off and on: MB, MI, ML, DW, MF, timers and counters are kept, other operands are cleared, and the first scan has SB 2</value></data>
   <data name="Toolbar_PowerOn" xml:space="preserve"><value>Power on</value></data>
-  <data name="Toolbar_PowerOff" xml:space="preserve"><value>Power failure</value></data>
+  <data name="Toolbar_PowerOff" xml:space="preserve"><value>Power off</value></data>
 
   <data name="Status_State" xml:space="preserve"><value>State: {0}</value></data>
   <data name="Status_PowerOff" xml:space="preserve"><value>Power off</value></data>
   <data name="Status_Scan" xml:space="preserve"><value>Scan: {0:N0}</value></data>
   <data name="Status_Anomalies" xml:space="preserve"><value>LAD anomalies: {0:N0}</value></data>
   <data name="Status_ModbusTip" xml:space="preserve"><value>Modbus TCP server for an external plant simulation (e.g. Factory I/O). Point addresses: "Inputs / outputs" tab, "Modbus" column.</value></data>
+  <data name="Status_ProgramModbusTip" xml:space="preserve"><value>Modbus TCP port of the MODBUS blocks of the program. A master gets an answer only when the program executes a Scan block.</value></data>
 
   <data name="Tab_Hmi" xml:space="preserve"><value>HMI panel</value></data>
   <data name="Tab_Io" xml:space="preserve"><value>Inputs / outputs</value></data>
@@ -212,7 +213,7 @@
 
   <data name="Power_Off" xml:space="preserve"><value>Power: off. MB, MI, ML, DW, MF, T and C retained, other operands cleared.</value></data>
   <data name="Power_OnRun" xml:space="preserve"><value>Power: on, first scan with SB 2 and retained memory.</value></data>
-  <data name="Power_OnStop" xml:space="preserve"><value>Power: on, controller in STOP as before the failure.</value></data>
+  <data name="Power_OnStop" xml:space="preserve"><value>Power: on, controller in STOP as before the power-off.</value></data>
   <data name="Pcom_CommandSkipped" xml:space="preserve"><value>PCOM: command {0} skipped — the controller power is off.</value></data>
   <data name="Pcom_CommandExecuted" xml:space="preserve"><value>PCOM: command {0} executed.</value></data>
   <data name="Server_Disabled" xml:space="preserve"><value>{0}: disabled</value></data>

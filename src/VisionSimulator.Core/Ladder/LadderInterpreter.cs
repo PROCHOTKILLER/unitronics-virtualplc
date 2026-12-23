@@ -1,6 +1,7 @@
 using VisionSimulator.Core.Engine;
 using VisionSimulator.Core.Hmi;
 using VisionSimulator.Core.Memory;
+using VisionSimulator.Core.Modbus;
 using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Core.Ladder;
@@ -20,16 +21,23 @@ namespace VisionSimulator.Core.Ladder;
 public sealed class LadderInterpreter : IScanStep
 {
     private readonly HmiState _hmi;
+    private readonly ModbusProgramBus? _modbus;
+    private readonly ModbusSlaveLink? _slaves;
     private readonly AnomalyCounter _anomalies = new();
 
     private LoadedProgram? _loaded;
     private IReadOnlyCollection<int> _unsupportedElementTypes = [];
     private IReadOnlyList<string> _loadDiagnostics = [];
 
-    public LadderInterpreter(HmiState hmi)
+    /// <param name="hmi">State of the display.</param>
+    /// <param name="modbus">Link between Modbus masters and the MODBUS blocks; without it the blocks answer nobody.</param>
+    /// <param name="slaves">Connections to the slaves read and written by the MODBUS blocks; without it no slave answers.</param>
+    public LadderInterpreter(HmiState hmi, ModbusProgramBus? modbus = null, ModbusSlaveLink? slaves = null)
     {
         ArgumentNullException.ThrowIfNull(hmi);
         _hmi = hmi;
+        _modbus = modbus;
+        _slaves = slaves;
     }
 
     /// <summary>Whether a program is loaded.</summary>
@@ -57,7 +65,15 @@ public sealed class LadderInterpreter : IScanStep
         _anomalies.Clear();
         Volatile.Write(ref _unsupportedElementTypes, program.UnsupportedElementTypes);
         Volatile.Write(ref _loadDiagnostics, program.Diagnostics);
-        Volatile.Write(ref _loaded, new LoadedProgram(program, layout));
+        Volatile.Write(
+            ref _loaded,
+            new LoadedProgram(
+                program,
+                layout,
+                ModbusProgramMap.ForController(project.ControllerModel),
+                new ModbusMasterSessions(_slaves),
+                new EthernetState(project.ControllerModel, _slaves, _modbus)));
+        ResetModbus();
     }
 
     /// <summary>Ladder layout of the loaded program (empty without a program); immutable, safe from any thread.</summary>
@@ -139,6 +155,13 @@ public sealed class LadderInterpreter : IScanStep
         Volatile.Write(ref _loaded, null);
         Volatile.Write(ref _unsupportedElementTypes, []);
         Volatile.Write(ref _loadDiagnostics, []);
+        ResetModbus();
+    }
+
+    private void ResetModbus()
+    {
+        _modbus?.Reset();
+        _slaves?.Reset();
     }
 
     public void Execute(PlcMemory memory, ScanContext context)
@@ -159,8 +182,11 @@ public sealed class LadderInterpreter : IScanStep
         // scan after Load (a project loaded while the controller is already running).
         if (!loaded.Initialized || context.IsFirstScan)
         {
+            loaded.Ethernet.Reset(memory);
             PowerUpInitializer.ApplyPresets(program.Presets, memory);
             PowerUpInitializer.ApplyValues(program.PowerUpValues, memory);
+            ResetModbus();
+            loaded.ModbusMasters.Clear();
             loaded.Initialized = true;
         }
 
@@ -172,13 +198,38 @@ public sealed class LadderInterpreter : IScanStep
             Array.Clear(loaded.EdgeState);
         }
 
+        loaded.Ethernet.Refresh(memory);
         loaded.Stamp++;
-        new LadderExecution(memory, _hmi, program, loaded.EdgeState, context.Elapsed, _anomalies, loaded.Traces, loaded.Stamp)
-            .RunProgram();
+        new LadderExecution(
+            memory,
+            _hmi,
+            program,
+            loaded.EdgeState,
+            context.Elapsed,
+            _anomalies,
+            loaded.Traces,
+            loaded.Stamp,
+            _modbus,
+            loaded.ModbusMap,
+            loaded.ModbusMasters,
+            loaded.Ethernet).RunProgram();
     }
 
-    private sealed class LoadedProgram(CompiledProgram program, LadderLayout layout)
+    private sealed class LoadedProgram(
+        CompiledProgram program,
+        LadderLayout layout,
+        ModbusProgramMap modbusMap,
+        ModbusMasterSessions modbusMasters,
+        EthernetState ethernet)
     {
+        public ModbusProgramMap ModbusMap { get; } = modbusMap;
+
+        /// <summary>Accessible only from the scan thread.</summary>
+        public ModbusMasterSessions ModbusMasters { get; } = modbusMasters;
+
+        /// <summary>Accessible only from the scan thread.</summary>
+        public EthernetState Ethernet { get; } = ethernet;
+
         public CompiledProgram Program { get; } = program;
 
         public LadderLayout Layout { get; } = layout;

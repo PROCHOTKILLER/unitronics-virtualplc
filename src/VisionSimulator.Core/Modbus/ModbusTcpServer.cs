@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
 using VisionSimulator.Core.Engine;
@@ -16,9 +15,6 @@ namespace VisionSimulator.Core.Modbus;
 /// </remarks>
 public sealed class ModbusTcpServer : IAsyncDisposable
 {
-    private const int HeaderLength = 7;
-    private const int MaxPduLength = 253;
-
     private readonly ModbusServerOptions _options;
     private readonly ModbusInputs _inputs;
     private readonly ModbusRequestHandler _handler;
@@ -62,22 +58,16 @@ public sealed class ModbusTcpServer : IAsyncDisposable
         var reported = new HashSet<(byte Function, byte Code)>();
         try
         {
-            EnableKeepAlive(client.Client);
+            ModbusTcpFrame.EnableKeepAlive(client.Client);
             var stream = client.GetStream();
-            var buffer = new byte[HeaderLength + MaxPduLength];
+            var buffer = ModbusTcpFrame.CreateBuffer();
 
-            while (await ReadFrameAsync(stream, buffer, serverToken).ConfigureAwait(false) is var length and > 0)
+            while (await ModbusTcpFrame.ReadAsync(stream, buffer, _options.IdleTimeoutSeconds, serverToken).ConfigureAwait(false)
+                   is var length and > 0)
             {
-                var pdu = _handler.Handle(buffer.AsSpan(HeaderLength, length), owner);
-                ReportException(buffer.AsSpan(HeaderLength, length), pdu, reported);
-
-                // [ALGORITHM AND MATH]
-                // MBAP header: transaction number and protocol from the request, new length (unit + PDU), unit number.
-                var response = new byte[HeaderLength + pdu.Length];
-                buffer.AsSpan(0, HeaderLength).CopyTo(response);
-                BinaryPrimitives.WriteUInt16BigEndian(response.AsSpan(4), (ushort)(pdu.Length + 1));
-                pdu.CopyTo(response.AsSpan(HeaderLength));
-                await stream.WriteAsync(response, serverToken).ConfigureAwait(false);
+                var pdu = _handler.Handle(buffer.AsSpan(ModbusTcpFrame.HeaderLength, length), owner);
+                ReportException(buffer.AsSpan(ModbusTcpFrame.HeaderLength, length), pdu, reported);
+                await stream.WriteAsync(ModbusTcpFrame.CreateResponse(buffer, pdu), serverToken).ConfigureAwait(false);
             }
         }
         finally
@@ -90,76 +80,13 @@ public sealed class ModbusTcpServer : IAsyncDisposable
         }
     }
 
-    /// <summary>Reads a frame into the buffer and returns the PDU length; 0 means the client closed the connection.</summary>
-    private async Task<int> ReadFrameAsync(NetworkStream stream, byte[] buffer, CancellationToken serverToken)
-    {
-        using var idle = CancellationTokenSource.CreateLinkedTokenSource(serverToken);
-        if (_options.IdleTimeoutSeconds > 0)
-        {
-            idle.CancelAfter(TimeSpan.FromSeconds(_options.IdleTimeoutSeconds));
-        }
-
-        try
-        {
-            var read = await stream.ReadAtLeastAsync(
-                buffer.AsMemory(0, HeaderLength),
-                HeaderLength,
-                throwOnEndOfStream: false,
-                idle.Token).ConfigureAwait(false);
-            if (read == 0)
-            {
-                return 0;
-            }
-
-            if (read < HeaderLength)
-            {
-                throw new EndOfStreamException(CoreText.Modbus_HeaderInterrupted);
-            }
-
-            var protocol = BinaryPrimitives.ReadUInt16BigEndian(buffer.AsSpan(2));
-            var pduLength = BinaryPrimitives.ReadUInt16BigEndian(buffer.AsSpan(4)) - 1;
-            if (protocol != 0 || pduLength is < 1 or > MaxPduLength)
-            {
-                // [ERROR HANDLING AND EDGE CASES]
-                // After a bad header the start of the next frame is unknown, so the connection is closed.
-                throw new InvalidDataException(TextFormat.Format(CoreText.Modbus_HeaderInvalid, protocol, pduLength + 1));
-            }
-
-            await stream.ReadExactlyAsync(buffer.AsMemory(HeaderLength, pduLength), idle.Token).ConfigureAwait(false);
-            return pduLength;
-        }
-        catch (OperationCanceledException) when (!serverToken.IsCancellationRequested)
-        {
-            throw new TimeoutException(TextFormat.Format(CoreText.Net_IdleTimeout, _options.IdleTimeoutSeconds));
-        }
-    }
-
     // [INTENT AND RATIONALE]
     // A client polls the server many times per second, so the same configuration error is logged once per connection.
     private void ReportException(ReadOnlySpan<byte> request, byte[] response, HashSet<(byte Function, byte Code)> reported)
     {
-        if ((response[0] & 0x80) == 0 || !reported.Add((request[0], response[1])))
+        if (ModbusPdu.IsException(response) && reported.Add((request[0], response[1])))
         {
-            return;
+            Log?.Invoke(this, ModbusTcpFrame.DescribeRejection(request, response));
         }
-
-        var reason = (ModbusExceptionCode)response[1] switch
-        {
-            ModbusExceptionCode.IllegalFunction => CoreText.Modbus_ReasonFunction,
-            ModbusExceptionCode.IllegalDataAddress => CoreText.Modbus_ReasonAddress,
-            _ => CoreText.Modbus_ReasonData,
-        };
-        var range = request.Length >= 5
-            ? TextFormat.Format(CoreText.Modbus_RequestRange, BinaryPrimitives.ReadUInt16BigEndian(request[1..]))
-            : string.Empty;
-        Log?.Invoke(this, TextFormat.Format(CoreText.Modbus_RequestRejected, request[0], range, reason));
-    }
-
-    private static void EnableKeepAlive(Socket socket)
-    {
-        socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
-        socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime, 10);
-        socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval, 2);
-        socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount, 5);
     }
 }

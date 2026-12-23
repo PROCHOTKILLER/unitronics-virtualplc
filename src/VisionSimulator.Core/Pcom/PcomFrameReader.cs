@@ -5,14 +5,19 @@ using VisionSimulator.Core.Resources;
 namespace VisionSimulator.Core.Pcom;
 
 /// <summary>
-/// Frame received from TCP: ASCII text and an optional 6-byte PCOM/TCP header that the response must repeat.
+/// Frame received from TCP: message bytes and an optional 6-byte PCOM/TCP header that the response must repeat.
 /// </summary>
-internal sealed record PcomFrame(byte[]? Header, string Text)
+internal sealed record PcomFrame(byte[]? Header, byte[] Payload)
 {
+    /// <summary>Whether the header announces a PCOM Binary message; otherwise it is PCOM ASCII.</summary>
+    public bool IsBinary => Header is not null && Header[2] == PcomFrameReader.BinaryProtocol;
+
+    /// <summary>The message as PCOM ASCII text.</summary>
+    public string Text => Encoding.ASCII.GetString(Payload);
+
     /// <summary>Response bytes; with a TCP header, copies the first 4 bytes and sets the new length (little-endian).</summary>
-    public byte[] BuildResponse(string response)
+    public byte[] BuildResponse(byte[] payload)
     {
-        var payload = Encoding.ASCII.GetBytes(response);
         if (Header is null)
         {
             return payload;
@@ -27,21 +32,23 @@ internal sealed record PcomFrame(byte[]? Header, string Text)
     }
 }
 
-/// <summary>Reads PCOM frames from a TCP stream: raw ASCII ending with CR, or ASCII preceded by a TCP header.</summary>
+/// <summary>Reads PCOM frames from a TCP stream: raw ASCII ending with CR, or a message preceded by a TCP header.</summary>
 /// <remarks>
 /// [ARCHITECTURE AND ADR]
-/// The header is recognized by bytes 2 and 3 equal to 0x65 0x00 (protocol identifier); a raw frame starts
+/// The header is recognized by bytes 2 and 3 equal to 0x65 0x00 (ASCII) or 0x66 0x00 (binary); a raw frame starts
 /// with "/" and has command letters or digits at these positions, so the two modes do not mix.
 /// [ERROR HANDLING AND EDGE CASES]
 /// The transaction identifier is a binary number and may have bytes equal to CR, LF or space. Line endings and whitespace
 /// may therefore be interpreted only after four bytes are read and a header is ruled out.
 /// [WARNINGS AND CONSEQUENCES]
-/// Header layout: transaction id[2], protocol 0x65 = ASCII, 0x00, length LE[2].
-/// The PCOM binary protocol (header 0x66) is not supported; such a frame closes the connection with a log entry.
+/// Header layout: transaction id[2], protocol (0x65 = ASCII, 0x66 = binary), 0x00, length LE[2].
+/// A binary message is accepted only with the header, because it has no end marker that could not appear inside it.
 /// </remarks>
 internal static class PcomFrameReader
 {
     public const int HeaderLength = 6;
+    public const byte AsciiProtocol = 0x65;
+    public const byte BinaryProtocol = 0x66;
 
     private const int PrefixLength = 4;
 
@@ -73,14 +80,9 @@ internal static class PcomFrameReader
 
             if (bytes.Count == PrefixLength)
             {
-                if (bytes[2] == 0x65 && bytes[3] == 0x00)
+                if (bytes[2] is AsciiProtocol or BinaryProtocol && bytes[3] == 0x00)
                 {
                     return await ReadTcpFrameAsync(stream, bytes, maxLength, cancellationToken).ConfigureAwait(false);
-                }
-
-                if (bytes[2] == 0x66 && bytes[3] == 0x00)
-                {
-                    throw new InvalidDataException(CoreText.Pcom_BinaryUnsupported);
                 }
 
                 DropLeadingSeparators(bytes);
@@ -89,7 +91,7 @@ internal static class PcomFrameReader
 
             if (value == (byte)PcomAsciiCodec.Terminator)
             {
-                return new PcomFrame(null, Encoding.ASCII.GetString([.. bytes]));
+                return new PcomFrame(null, [.. bytes]);
             }
 
             if (bytes.Count > maxLength)
@@ -124,6 +126,6 @@ internal static class PcomFrameReader
 
         var payload = new byte[length];
         await stream.ReadExactlyAsync(payload, cancellationToken).ConfigureAwait(false);
-        return new PcomFrame(header, Encoding.ASCII.GetString(payload));
+        return new PcomFrame(header, payload);
     }
 }

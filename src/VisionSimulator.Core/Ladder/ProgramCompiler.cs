@@ -209,6 +209,9 @@ internal static class ProgramCompiler
         SpanNodes = span,
         Width = width,
         Formula = CompileFormula(source),
+        DataTable = DataTableInstructions.Parse(source),
+        Ethernet = EthernetInstructions.Parse(source),
+        ModbusMix = ModbusMasterInstructions.ParseMix(source),
     };
 
     // A formula read error is reported by the compatibility scanner (on load) and by the block in the scan (anomaly).
@@ -218,11 +221,11 @@ internal static class ProgramCompiler
             : null;
 
     // [ERROR HANDLING AND EDGE CASES]
-    // The width of an unsupported element is not known, and a wrong one would break the circuit. The element ends where
-    // the next element starts in the same row, or where a vertical wire covering that row stands.
+    // The width of some elements is not known (all unsupported ones among them), and a wrong one would break the circuit.
+    // Such an element ends where the next element starts in the same row, or where a vertical wire covering that row stands.
     private static int DefaultWidthOf(IReadOnlyList<LadderElement> rung, LadderElement element, InstructionDefinition definition)
     {
-        if (!ReferenceEquals(definition, InstructionRegistry.NoOp))
+        if (!definition.WidthFromLayout)
         {
             return definition.DefaultWidth;
         }

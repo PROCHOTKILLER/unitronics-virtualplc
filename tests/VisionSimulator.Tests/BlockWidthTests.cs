@@ -12,6 +12,7 @@ public sealed class BlockWidthTests
     private const int Move = 900;
     private const int Linearize = 1300;
     private const int Unsupported = 9999;
+    private const int ModbusScan = 160102;
 
     private static LadderElementLayout FirstElement(LadderHarness h) =>
         h.Interpreter.GetLayout().Subroutines[0].Rungs[0].Elements[0];
@@ -42,11 +43,13 @@ public sealed class BlockWidthTests
         Assert.Equal(50, h.Number(OperandType.MI, 1));
     }
 
-    [Fact]
-    public void Unsupported_WidthReachesNextElementInRow()
+    [Theory]
+    [InlineData(Unsupported)]
+    [InlineData(ModbusScan)]
+    public void UnknownWidth_ReachesNextElementInRow(int type)
     {
         var h = new LadderHarness(MainProject(Rung(
-            At(1, Unsupported, 0, 0, 0, 0),
+            At(1, type, 0, 0, 0, 0),
             At(2, Coil, 10, 0, 6, 0, Mem(OperandType.MB, 1)))));
 
         h.Scan();

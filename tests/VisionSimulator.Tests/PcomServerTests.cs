@@ -119,6 +119,46 @@ public sealed class PcomServerTests
     }
 
     [Fact]
+    public async Task Server_AnswersBinaryAndAsciiInOneConnection()
+    {
+        await using var fixture = await ServerFixture.StartAsync();
+        using var client = await fixture.ConnectAsync();
+        var stream = client.GetStream();
+        using var cts = new CancellationTokenSource(Timeout);
+        lock (fixture.Memory.SyncRoot)
+        {
+            fixture.Memory.SetNumber(new OperandAddress(OperandType.MI, 13), 0x0D5C);
+        }
+
+        var payload = PcomBinaryCodec.BuildRequest(
+            0, PcomBinaryCommandHandler.ReadOperandsCommand, [0, 0, 0, 0, 1, 0], [1, 0, 3, 0xFF, 13, 0]);
+        await stream.WriteAsync(new byte[] { 0x0D, 0x0A, 0x66, 0x00, (byte)payload.Length, 0x00 }.Concat(payload).ToArray(), cts.Token);
+        var header = new byte[6];
+        await stream.ReadExactlyAsync(header, cts.Token);
+        var body = new byte[header[4] | (header[5] << 8)];
+        await stream.ReadExactlyAsync(body, cts.Token);
+        var ascii = await ExchangeAsync(client, PcomAsciiCodec.BuildRequest("00", "ID", string.Empty));
+
+        Assert.Equal("0D0A6600", Convert.ToHexString(header, 0, 4));
+        Assert.True(PcomBinaryCodec.IsIntact(body));
+        Assert.Equal("5C0D", Convert.ToHexString(PcomBinaryCodec.Details(body)));
+        Assert.Equal(PcomAsciiCodec.BuildResponse("00", "ID", "virtual"), ascii);
+    }
+
+    [Fact]
+    public async Task Server_ClosesConnection_WhenBinaryMessageIsNotPcom()
+    {
+        await using var fixture = await ServerFixture.StartAsync();
+        using var client = await fixture.ConnectAsync();
+        var stream = client.GetStream();
+        using var cts = new CancellationTokenSource(Timeout);
+
+        await stream.WriteAsync(new byte[] { 1, 0, 0x66, 0x00, 4, 0, 1, 2, 3, 4 }, cts.Token);
+
+        Assert.True(await IsClosedAsync(stream, cts.Token));
+    }
+
+    [Fact]
     public async Task Server_AcceptsEveryTransactionIdInOneConnection()
     {
         await using var fixture = await ServerFixture.StartAsync();

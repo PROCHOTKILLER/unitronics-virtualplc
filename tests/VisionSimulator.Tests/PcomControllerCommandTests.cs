@@ -43,6 +43,32 @@ public sealed class PcomControllerCommandTests
     }
 
     [Fact]
+    public void UnitId_IsKeptInSystemInteger8()
+    {
+        var handler = CreateHandler();
+        Assert.Equal(Response("00UG01"), Send(handler, "UG", string.Empty));
+
+        Assert.Equal(Response("00US"), Send(handler, "US", "1F"));
+
+        Assert.Equal(31, _memory.GetNumber(new OperandAddress(OperandType.SI, 8)));
+        Assert.Equal(Response("00UG1F"), Send(handler, "UG", string.Empty));
+    }
+
+    [Theory]
+    [InlineData("UG", "01")]
+    [InlineData("US", "")]
+    [InlineData("US", "1")]
+    [InlineData("US", "00")]
+    [InlineData("US", "80")]
+    [InlineData("US", "0G")]
+    public void UnitId_WrongRequest_IsRejected(string command, string data)
+    {
+        Assert.StartsWith("/E", Send(CreateHandler(), command, data), StringComparison.Ordinal);
+
+        Assert.Equal(1, _memory.GetNumber(new OperandAddress(OperandType.SI, 8)));
+    }
+
+    [Fact]
     public void TimerReads_ReturnBitsCurrentAndPreset()
     {
         var handler = CreateHandler();

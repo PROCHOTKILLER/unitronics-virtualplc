@@ -29,7 +29,8 @@ internal static class InstructionRegistry
         "NOP",
         InstructionRole.Action,
         DefaultBlockWidth,
-        Action: static (_, _, _) => { });
+        Action: static (_, _, _) => { },
+        WidthFromLayout: true);
 
     public static IReadOnlyCollection<int> Opcodes => Definitions.Keys;
 
@@ -53,7 +54,11 @@ internal static class InstructionRegistry
                      .Concat(BlockInstructions.Definitions())
                      .Concat(BitwiseInstructions.Definitions())
                      .Concat(MathInstructions.Definitions())
-                     .Concat(FormulaInstructions.Definitions()))
+                     .Concat(FormulaInstructions.Definitions())
+                     .Concat(DataTableInstructions.Definitions())
+                     .Concat(ModbusInstructions.Definitions())
+                     .Concat(ModbusMasterInstructions.Definitions())
+                     .Concat(EthernetInstructions.Definitions()))
         {
             map.Add(definition.Opcode, definition);
         }

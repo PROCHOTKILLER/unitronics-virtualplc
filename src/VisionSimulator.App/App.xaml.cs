@@ -50,6 +50,7 @@ public partial class App : Application
 
         builder.Services.Configure<PcomServerOptions>(builder.Configuration.GetSection(PcomServerOptions.SectionName));
         builder.Services.Configure<ModbusServerOptions>(builder.Configuration.GetSection(ModbusServerOptions.SectionName));
+        builder.Services.Configure<ProgramModbusOptions>(builder.Configuration.GetSection(ProgramModbusOptions.SectionName));
         builder.Services.Configure<VisiLogicDatabaseOptions>(builder.Configuration.GetSection(VisiLogicDatabaseOptions.SectionName));
         builder.Services.Configure<SimulationOptions>(builder.Configuration.GetSection(SimulationOptions.SectionName));
 
@@ -83,6 +84,8 @@ public partial class App : Application
         builder.Services.AddSingleton<HmiAsciiRefreshStep>();
         builder.Services.AddSingleton<TrendRecorder>();
         builder.Services.AddSingleton<HmiJumpStep>();
+        builder.Services.AddSingleton<ModbusProgramBus>();
+        builder.Services.AddSingleton(sp => new ModbusSlaveLink(sp.GetRequiredService<IOptions<ProgramModbusOptions>>().Value));
         builder.Services.AddSingleton<LadderInterpreter>();
         builder.Services.AddSingleton<SystemBitsStep>();
         builder.Services.AddSingleton(new PlcClock(TimeProvider.System));
@@ -114,6 +117,9 @@ public partial class App : Application
             sp.GetRequiredService<PlcEngine>(),
             sp.GetRequiredService<ModbusInputs>(),
             sp.GetRequiredService<IOptions<ModbusServerOptions>>().Value));
+        builder.Services.AddSingleton(sp => new ProgramModbusServer(
+            sp.GetRequiredService<ModbusProgramBus>(),
+            sp.GetRequiredService<IOptions<ProgramModbusOptions>>().Value));
         builder.Services.AddSingleton<SimulatorLog>();
         builder.Services.AddSingleton<RetainedMemoryService>();
         builder.Services.AddSingleton<SimulatorHostedService>();
@@ -184,6 +190,10 @@ public partial class App : Application
         }
 
         base.OnExit(e);
+
+        // [WARNINGS AND CONSEQUENCES]
+        // This must stay the last line: with ACE loaded the process ends here, and no later code is executed.
+        AceProcessExit.EndIfEngineLoaded(e.ApplicationExitCode);
     }
 
     /// <summary>Selects the interface language and returns log messages about unsupported values.</summary>

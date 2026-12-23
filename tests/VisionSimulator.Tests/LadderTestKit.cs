@@ -2,6 +2,7 @@ using VisionSimulator.Core.Engine;
 using VisionSimulator.Core.Hmi;
 using VisionSimulator.Core.Ladder;
 using VisionSimulator.Core.Memory;
+using VisionSimulator.Core.Modbus;
 using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Tests;
@@ -59,11 +60,12 @@ internal static class LadderTestKit
 /// <summary>Engine, V350 memory and LAD interpreter ready for step-by-step scanning.</summary>
 internal sealed class LadderHarness
 {
-    public LadderHarness(VisiLogicProject project)
+    public LadderHarness(VisiLogicProject project, ModbusProgramBus? modbus = null, ModbusSlaveLink? slaves = null)
     {
         Memory = new PlcMemory(PlcMemoryLayout.V350);
+        Memory.DataTables.Load(project.DataTables);
         Hmi = new HmiState();
-        Interpreter = new LadderInterpreter(Hmi);
+        Interpreter = new LadderInterpreter(Hmi, modbus, slaves);
         Interpreter.Load(project);
         Engine = new PlcEngine(Memory, [Interpreter]);
         Engine.Run();

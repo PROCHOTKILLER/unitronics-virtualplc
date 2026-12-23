@@ -55,9 +55,17 @@ public sealed class PlcMemory
         {
             _counters[i] = new PlcCounter();
         }
+
+        SetSystemDefaults();
     }
 
+    /// <summary>Unit ID of the controller in a network; the vendor help gives 1 as the default.</summary>
+    public static OperandAddress UnitId { get; } = new(OperandType.SI, 8);
+
     public PlcMemoryLayout Layout { get; }
+
+    /// <summary>Data Tables of the loaded project; battery-backed like MI.</summary>
+    public DataTableMemory DataTables { get; } = new();
 
     // [ARCHITECTURE AND ADR]
     // One lock for the scan thread, the UI and the PCOM server. PlcMemory does not take it itself on every read
@@ -145,7 +153,7 @@ public sealed class PlcMemory
 
     /// <summary>
     /// Power failure: clears the operands that are not battery-backed (I, O, SB, SI, SL, SDW and X operands);
-    /// MB, MI, ML, DW, MF, timers and counters keep their values.
+    /// MB, MI, ML, DW, MF, timers, counters and Data Tables keep their values.
     /// </summary>
     public void ClearVolatile()
     {
@@ -164,9 +172,11 @@ public sealed class PlcMemory
                 Array.Clear(array);
             }
         }
+
+        SetSystemDefaults();
     }
 
-    /// <summary>Clears the whole memory including the retained area.</summary>
+    /// <summary>Clears the whole memory including the retained area; Data Tables get back the values stored in the project.</summary>
     public void Clear()
     {
         ClearVolatile();
@@ -196,6 +206,20 @@ public sealed class PlcMemory
         foreach (var counter in _counters)
         {
             counter.Clear();
+        }
+
+        // [TODO]
+        // Confirm on a controller what "Initialize & Reset" leaves in the tables; the VisiLogic help does not say it.
+        DataTables.Reset();
+    }
+
+    // [ERROR HANDLING AND EDGE CASES]
+    // A project profile can set a smaller number of system integers, without the Unit ID.
+    private void SetSystemDefaults()
+    {
+        if (Contains(UnitId))
+        {
+            SetNumber(UnitId, 1);
         }
     }
 

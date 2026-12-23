@@ -6,9 +6,14 @@ public sealed record RetainedTimer(long Preset, long Current, bool Output, bool 
 /// <summary>Battery-backed state of a counter, including the input edge memory.</summary>
 public sealed record RetainedCounter(long Preset, long Current, bool Output, bool Input);
 
+/// <summary>Battery-backed cells of the Data Tables.</summary>
+/// <param name="Structure">Checksum of the table structure (<see cref="DataTableSet.Fingerprint"/>).</param>
+/// <param name="Cells">All cells of the RAM area.</param>
+public sealed record RetainedDataTables(uint Structure, ReadOnlyMemory<byte> Cells);
+
 /// <summary>
-/// Copy of the battery-backed retained memory (MB, MI, ML, DW, MF, T, C). Only non-zero values are stored,
-/// so the file stays small and readable.
+/// Copy of the battery-backed retained memory (MB, MI, ML, DW, MF, T, C and Data Tables). Only non-zero values are
+/// stored, and the tables only when they differ from the project, so the file stays small and readable.
 /// </summary>
 public sealed record RetainedMemorySnapshot
 {
@@ -38,6 +43,9 @@ public sealed record RetainedMemorySnapshot
 
     public IReadOnlyDictionary<int, RetainedCounter> C { get; init; } = new Dictionary<int, RetainedCounter>();
 
+    /// <summary>Data Tables changed by the program; null when they have the values stored in the project.</summary>
+    public RetainedDataTables? DataTables { get; init; }
+
     /// <summary>
     /// Numbers of the I inputs marked by the user as NC contacts. This is a simulator setting, not controller memory,
     /// so <see cref="Capture"/> and <see cref="Restore"/> do not concern it.
@@ -64,13 +72,15 @@ public sealed record RetainedMemorySnapshot
                 Mf = CaptureFloats(memory),
                 T = CaptureTimers(memory),
                 C = CaptureCounters(memory),
+                DataTables = CaptureDataTables(memory.DataTables),
             };
         }
     }
 
     /// <summary>
     /// Writes the copy to memory under <see cref="PlcMemory.SyncRoot"/> and returns the number of skipped addresses outside
-    /// the layout. The copy contains no zero values, so the memory must be cleared first.
+    /// the layout. The copy contains no zero values, so the memory must be cleared first. Data Tables with a structure
+    /// other than in the loaded project count as one skipped entry and keep the project values.
     /// </summary>
     public int Restore(PlcMemory memory)
     {
@@ -117,10 +127,18 @@ public sealed record RetainedMemorySnapshot
                     memory.GetCounter(index).Restore(counter!.Preset, counter.Current, counter.Output, counter.Input);
                 }
             }
+
+            if (DataTables is { } tables && !memory.DataTables.TryRestore(tables.Structure, tables.Cells))
+            {
+                skipped++;
+            }
         }
 
         return skipped;
     }
+
+    private static RetainedDataTables? CaptureDataTables(DataTableMemory tables) =>
+        tables.IsChanged ? new RetainedDataTables(tables.Tables.Fingerprint, tables.Capture()) : null;
 
     private static List<int> CaptureBits(PlcMemory memory)
     {

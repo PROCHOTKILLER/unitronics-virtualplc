@@ -27,10 +27,8 @@ public static class SimulatorProfileLoader
         NumberHandling = JsonNumberHandling.Strict,
     };
 
-    private static readonly Dictionary<string, PlcMemoryLayout> KnownModels = new(StringComparer.OrdinalIgnoreCase)
-    {
-        [PlcMemoryLayout.V350.Model] = PlcMemoryLayout.V350,
-    };
+    private static readonly Dictionary<string, PlcMemoryLayout> KnownModels =
+        PlcMemoryLayout.KnownModels.ToDictionary(layout => layout.Model, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Reads the profile file (size limit <see cref="MaxFileBytes"/>).</summary>
     public static SimulatorProfile Load(string path)

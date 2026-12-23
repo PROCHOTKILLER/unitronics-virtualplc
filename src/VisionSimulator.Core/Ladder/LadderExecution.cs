@@ -1,5 +1,6 @@
 using VisionSimulator.Core.Hmi;
 using VisionSimulator.Core.Memory;
+using VisionSimulator.Core.Modbus;
 using VisionSimulator.Core.Project;
 using VisionSimulator.Core.Resources;
 
@@ -20,7 +21,11 @@ internal sealed class LadderExecution(
     TimeSpan elapsed,
     AnomalyCounter anomalies,
     RungTrace[]? traces = null,
-    long stamp = 0)
+    long stamp = 0,
+    ModbusProgramBus? modbus = null,
+    ModbusProgramMap? modbusMap = null,
+    ModbusMasterSessions? modbusMasters = null,
+    EthernetState? ethernet = null)
 {
     /// <summary>Maximum subroutine call depth (protection against recursion).</summary>
     public const int MaxCallDepth = 16;
@@ -54,6 +59,18 @@ internal sealed class LadderExecution(
 
     /// <summary>Number of the current program execution, written into the rung trace.</summary>
     public long Stamp { get; } = stamp;
+
+    /// <summary>Requests of Modbus masters for the MODBUS blocks, or null when the program has no such link.</summary>
+    public ModbusProgramBus? Modbus { get; } = modbus;
+
+    /// <summary>Slave address map of the MODBUS blocks for the controller of the project.</summary>
+    public ModbusProgramMap ModbusMap { get; } = modbusMap ?? ModbusProgramMap.Enhanced;
+
+    /// <summary>Requests of the program as a Modbus master.</summary>
+    public ModbusMasterSessions ModbusMasters { get; } = modbusMasters ?? new ModbusMasterSessions();
+
+    /// <summary>Ethernet card and sockets of the controller.</summary>
+    public EthernetState Ethernet { get; } = ethernet ?? new EthernetState();
 
     /// <summary>Execution trace of a rung, or null when no trace is collected.</summary>
     public RungTrace? TraceFor(CompiledRung rung) =>

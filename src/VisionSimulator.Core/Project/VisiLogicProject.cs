@@ -26,6 +26,9 @@ public sealed record VisiLogicProject(
     /// <summary>Trends with curves (Trends and Curves tables); empty when the project has none.</summary>
     public IReadOnlyList<HmiTrend> HmiTrends { get; init; } = [];
 
+    /// <summary>Data Tables with the values stored in the project (PLC_DB_Blocks table).</summary>
+    public DataTableSet DataTables { get; init; } = DataTableSet.Empty;
+
     public int RungCount => Subroutines.Sum(s => s.Rungs.Count);
 
     public int ElementCount => Subroutines.Sum(s => s.Rungs.Sum(r => r.Elements.Count));

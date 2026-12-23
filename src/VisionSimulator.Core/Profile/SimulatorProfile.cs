@@ -14,7 +14,7 @@ public sealed record SimulatorProfile
     /// <summary>Profile name shown in the log.</summary>
     public string Name { get; init; } = string.Empty;
 
-    /// <summary>Base model of the memory layout (currently <c>V350</c>).</summary>
+    /// <summary>Base model of the memory layout (a name from <see cref="VisionSimulator.Core.Memory.PlcMemoryLayout.KnownModels"/>).</summary>
     public string Model { get; init; } = "V350";
 
     /// <summary>Optional override of the operand counts of the base model.</summary>

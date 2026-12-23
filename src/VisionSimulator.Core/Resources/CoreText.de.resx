@@ -13,9 +13,14 @@
   <data name="Issue_EffectSkippedElement" xml:space="preserve"><value>Übersprungen: leitet den Strompfad weiter und schreibt nichts.</value></data>
   <data name="Issue_EffectUnknownOperand" xml:space="preserve"><value>Lesen ergibt 0, Schreiben wird übersprungen.</value></data>
   <data name="Issue_EffectOutsideMemory" xml:space="preserve"><value>Das Element mit diesem Operanden arbeitet nicht, eine Bedingung leitet nicht.</value></data>
+  <data name="Issue_EffectOutsideController" xml:space="preserve"><value>Funktioniert in der Simulation, aber die Steuerung des Projekts hat diesen Operanden nicht.</value></data>
   <data name="Issue_EffectHmiOperand" xml:space="preserve"><value>Der Wert ist unsichtbar oder wird als „?“ angezeigt; Eingabe und Berührung funktionieren nicht.</value></data>
   <data name="Issue_FormulaUnreadable" xml:space="preserve"><value>nicht lesbare Formel: {0}</value></data>
   <data name="Issue_EffectFormulaUnreadable" xml:space="preserve"><value>Der Baustein arbeitet nicht und schreibt kein Ergebnis.</value></data>
+  <data name="Issue_DataTableUnreadable" xml:space="preserve"><value>Data-Table-Baustein mit nicht lesbaren Parametern</value></data>
+  <data name="Issue_DataTableTarget" xml:space="preserve"><value>Data Table mit der ID {0}</value></data>
+  <data name="Issue_DataTableColumnTarget" xml:space="preserve"><value>Spalte mit der ID {0} in der Data Table mit der ID {1}</value></data>
+  <data name="Issue_EffectDataTable" xml:space="preserve"><value>Der Baustein arbeitet nicht und kopiert nichts.</value></data>
   <data name="Issue_SubroutineTarget" xml:space="preserve"><value>Unterprogramm Nummer {0}</value></data>
   <data name="Issue_EffectCallSkipped" xml:space="preserve"><value>Der Aufruf wird übersprungen.</value></data>
   <data name="Issue_EffectDisplayStays" xml:space="preserve"><value>Das Panel bleibt auf der aktuellen Seite.</value></data>
@@ -91,8 +96,16 @@
   <data name="Modbus_ReasonData" xml:space="preserve"><value>ungültige Daten</value></data>
   <data name="Modbus_RequestRejected" xml:space="preserve"><value>Modbus: Anfrage abgelehnt (Funktion {0}{1}) — {2}.</value></data>
   <data name="Modbus_RequestRange" xml:space="preserve"><value>, Adresse {0}</value></data>
+  <data name="ModbusProgram_NotConfigured" xml:space="preserve"><value>MODBUS slave: keine Antwort, weil das Programm keinen MODBUS-Konfigurationsbaustein aktiviert hat (Steuerung in RUN?).</value></data>
+  <data name="ModbusProgram_OtherUnit" xml:space="preserve"><value>MODBUS slave: keine Antwort auf eine Anfrage an ID {0}; das Programm verwendet die Network ID {1}.</value></data>
+  <data name="ModbusProgram_NotScanned" xml:space="preserve"><value>MODBUS slave: keine Antwort, weil das Programm keinen MODBUS-Scan-Baustein rechtzeitig ausgeführt hat.</value></data>
+  <data name="ModbusMaster_SlaveInvalid" xml:space="preserve"><value>MODBUS master: Der Eintrag ProgramModbus:Slaves für die Slave-ID {0} wird ignoriert (doppelte ID, leerer Host oder Port bzw. Unit-ID außerhalb des Bereichs).</value></data>
+  <data name="ModbusMaster_SlaveUnknown" xml:space="preserve"><value>MODBUS master: Das Programm ruft die Slave-ID {0} auf, die in ProgramModbus:Slaves keine Adresse hat; der Simulator verbindet sich nicht mit den im Projekt gespeicherten Adressen.</value></data>
+  <data name="ModbusMaster_NoConnection" xml:space="preserve"><value>MODBUS master: keine Verbindung mit der Slave-ID {0} ({1}): {2}</value></data>
+  <data name="ModbusMaster_NoAnswer" xml:space="preserve"><value>MODBUS master: keine rechtzeitige Antwort von der Slave-ID {0} ({1}).</value></data>
+  <data name="Ethernet_NotConnected" xml:space="preserve"><value>Ethernet: TCP Connect verbindet den Socket {0} nicht. Der Simulator verbindet sich nur mit den Slaves aus ProgramModbus:Slaves, für Sockets mit einem MODBUS-Configuration-Baustein, und nicht mit den im Projekt gespeicherten Adressen.</value></data>
   <data name="Pcom_FrameInterrupted" xml:space="preserve"><value>Verbindung mitten in einem PCOM-Telegramm geschlossen.</value></data>
-  <data name="Pcom_BinaryUnsupported" xml:space="preserve"><value>Das binäre PCOM-Protokoll (0x66) wird vom Simulator nicht unterstützt.</value></data>
+  <data name="Pcom_BinaryInvalid" xml:space="preserve"><value>Die empfangenen Daten sind keine PCOM-Binary-Nachricht.</value></data>
   <data name="Pcom_FrameTooLong" xml:space="preserve"><value>Das PCOM-Telegramm überschreitet die Grenze von {0} Bytes.</value></data>
   <data name="Pcom_LengthOutOfRange" xml:space="preserve"><value>PCOM/TCP-Telegrammlänge {0} außerhalb des Bereichs 1..{1}.</value></data>
 
@@ -142,6 +155,20 @@
   <data name="Ladder_BcdOutOfRange" xml:space="preserve"><value>Zahl außerhalb des BCD-Bereichs</value></data>
   <data name="Ladder_ByteNeedsRegister" xml:space="preserve"><value>Byteoperation erfordert ein Register</value></data>
   <data name="Ladder_VectorOffsetOutOfRange" xml:space="preserve"><value>Vektor-Offset außerhalb des Speicherbereichs</value></data>
+  <data name="Ladder_DataTableParameters" xml:space="preserve"><value>Parameter des Data-Table-Bausteins fehlen oder haben ein unbekanntes Format</value></data>
+  <data name="Ladder_ModbusMixParameters" xml:space="preserve"><value>die Anforderungsliste von MODBUS Read/Write Mix fehlt, hat ein unbekanntes Format oder enthält einen unzulässigen Operanden</value></data>
+  <data name="Ladder_DataTableMissing" xml:space="preserve"><value>das Projekt hat keine solche Data Table oder Spalte</value></data>
+  <data name="Ladder_DataTableColumn" xml:space="preserve"><value>der Operandentyp passt nicht zur Spalte der Data Table</value></data>
+  <data name="Ladder_DataTableReadOnly" xml:space="preserve"><value>Schreiben in eine „Part of Project“-Spalte einer Data Table</value></data>
+  <data name="Ladder_DataTableRowSize" xml:space="preserve"><value>Kopieren von Zeilen zwischen Data Tables mit unterschiedlicher Zeilenlänge</value></data>
+  <data name="Ladder_DataTableRow" xml:space="preserve"><value>Zeilennummer der Data Table außerhalb des Bereichs</value></data>
+  <data name="Ladder_ModbusNetworkId" xml:space="preserve"><value>Network ID {0} liegt außerhalb des Bereichs 0..255</value></data>
+  <data name="Ladder_ModbusNotActivated" xml:space="preserve"><value>MODBUS-Operation ohne aktivierten Konfigurationsbaustein</value></data>
+  <data name="Ladder_EthernetParameters" xml:space="preserve"><value>die Parameter des Ethernet-Bausteins fehlen oder haben ein unbekanntes Format</value></data>
+  <data name="Ladder_EthernetAddress" xml:space="preserve"><value>eine IP-Adresse, Subnetzmaske oder ein Gateway beginnt mit 0, daher ignoriert die Steuerung den Ethernet-Baustein</value></data>
+  <data name="Ladder_EthernetSocket" xml:space="preserve"><value>die Steuerung hat keinen Ethernet-Socket {0}</value></data>
+  <data name="Ladder_EthernetNotTcp" xml:space="preserve"><value>TCP Connect auf Socket {0}, der kein TCP-Socket ist</value></data>
+  <data name="Ladder_EthernetQuery" xml:space="preserve"><value>Read Socket Status mit der unbekannten Parameternummer {0}</value></data>
   <data name="Ladder_IncompleteOperands" xml:space="preserve"><value>Baustein mit unvollständigen Operanden</value></data>
 
   <data name="Formula_DivisionByZero" xml:space="preserve"><value>Division durch null in der Formel</value></data>
@@ -216,6 +243,9 @@
   <data name="Project_SkippedIo" xml:space="preserve"><value>E/A-Funktionen ohne Anzeige im Ein-/Ausgabebereich ({0}): {1}.</value></data>
   <data name="Project_UnresolvedConstants" xml:space="preserve"><value>LdrElmsOprs: {0} Konstanten ohne Wert in LdrOperands.</value></data>
   <data name="Project_UnknownOperandCodes" xml:space="preserve"><value>LdrElmsOprs: unbekannte Operandentyp-Codes: {0}.</value></data>
+  <data name="Project_DataTablesDamaged" xml:space="preserve"><value>Data Tables: Die Definitionen konnten nicht gelesen werden, das Projekt arbeitet ohne die Tabellen.</value></data>
+  <data name="Project_DataTablesTooLarge" xml:space="preserve"><value>Data Tables: Die Größe überschreitet {0} Bytes, das Projekt arbeitet ohne die Tabellen.</value></data>
+  <data name="Project_DataTablesCells" xml:space="preserve"><value>Data Tables: Die gespeicherten Werte passen nicht zu den Definitionen, alle Zellen beginnen mit 0.</value></data>
   <data name="Project_Orphans" xml:space="preserve"><value>LAD: {0} Strompfade ohne Unterprogramm, {1} Elemente ohne Strompfad (übersprungen).</value></data>
 
   <data name="Report_Title" xml:space="preserve"><value># VisiLogic-Datenbankschema: {0}</value></data>

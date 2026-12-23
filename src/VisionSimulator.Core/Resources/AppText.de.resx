@@ -18,13 +18,14 @@
   <data name="Toolbar_ResetTip" xml:space="preserve"><value>Löscht den gesamten Speicher einschließlich der remanenten Werte und stoppt die Steuerung (wie „Initialize &amp; Reset“)</value></data>
   <data name="Toolbar_PowerTip" xml:space="preserve"><value>Schaltet die Versorgung der Steuerung aus und ein: MB, MI, ML, DW, MF, Timer und Zähler bleiben erhalten, übrige Operanden werden gelöscht, der erste Zyklus hat SB 2</value></data>
   <data name="Toolbar_PowerOn" xml:space="preserve"><value>Einschalten</value></data>
-  <data name="Toolbar_PowerOff" xml:space="preserve"><value>Spannungsausfall</value></data>
+  <data name="Toolbar_PowerOff" xml:space="preserve"><value>Ausschalten</value></data>
 
   <data name="Status_State" xml:space="preserve"><value>Zustand: {0}</value></data>
   <data name="Status_PowerOff" xml:space="preserve"><value>Versorgung aus</value></data>
   <data name="Status_Scan" xml:space="preserve"><value>Zyklus: {0:N0}</value></data>
   <data name="Status_Anomalies" xml:space="preserve"><value>LAD-Anomalien: {0:N0}</value></data>
   <data name="Status_ModbusTip" xml:space="preserve"><value>Modbus-TCP-Server für eine externe Anlagensimulation (z. B. Factory I/O). Punktadressen: Registerkarte „Ein-/Ausgänge“, Spalte „Modbus“.</value></data>
+  <data name="Status_ProgramModbusTip" xml:space="preserve"><value>Modbus-TCP-Port der MODBUS-Bausteine des Programms. Ein Master erhält nur dann eine Antwort, wenn das Programm einen Scan-Baustein ausführt.</value></data>
 
   <data name="Tab_Hmi" xml:space="preserve"><value>HMI-Panel</value></data>
   <data name="Tab_Io" xml:space="preserve"><value>Ein-/Ausgänge</value></data>
@@ -212,7 +213,7 @@
 
   <data name="Power_Off" xml:space="preserve"><value>Versorgung: aus. MB, MI, ML, DW, MF, T und C bleiben erhalten, übrige Operanden gelöscht.</value></data>
   <data name="Power_OnRun" xml:space="preserve"><value>Versorgung: ein, erster Zyklus mit SB 2 und erhaltenem Speicher.</value></data>
-  <data name="Power_OnStop" xml:space="preserve"><value>Versorgung: ein, Steuerung in STOP wie vor dem Ausfall.</value></data>
+  <data name="Power_OnStop" xml:space="preserve"><value>Versorgung: ein, Steuerung in STOP wie vor dem Ausschalten.</value></data>
   <data name="Pcom_CommandSkipped" xml:space="preserve"><value>PCOM: Befehl {0} übersprungen — Versorgung der Steuerung ist aus.</value></data>
   <data name="Pcom_CommandExecuted" xml:space="preserve"><value>PCOM: Befehl {0} ausgeführt.</value></data>
   <data name="Server_Disabled" xml:space="preserve"><value>{0}: deaktiviert</value></data>

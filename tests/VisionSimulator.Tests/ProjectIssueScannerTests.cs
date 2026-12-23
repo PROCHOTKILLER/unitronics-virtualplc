@@ -71,9 +71,9 @@ public sealed class ProjectIssueScannerTests
     }
 
     [Theory]
-    [InlineData(1400, "COM Init (1400)")]
-    [InlineData(160101, "MODBUS block (160101)")]
-    [InlineData(160108, "MODBUS block (160108)")]
+    [InlineData(1641, "UniCAN (1641)")]
+    [InlineData(120401, "PID block (120401)")]
+    [InlineData(160120, "MODBUS Read/Write Multiple Registers (160120)")]
     public void Scan_KnownUnsupportedElement_IsNamed(int opcode, string expected) =>
         Assert.Equal(expected, Assert.Single(Scan(MainProject(Rung(Linear(1, opcode))))).Description);
 
@@ -110,6 +110,24 @@ public sealed class ProjectIssueScannerTests
             ["operand of unknown type (code 26, address 4)", "MB 8192 outside the memory of the V350 layout"],
             issues.Select(issue => issue.Description));
         Assert.All(issues, issue => Assert.Equal(ProjectIssueKind.LadderOperand, issue.Kind));
+    }
+
+    [Fact]
+    public void Scan_OperandMissingInProjectController_IsReported()
+    {
+        var project = WithDisplays(
+            MainProject(Rung(
+                Linear(1, 200, Mem(OperandType.MB, 511)),
+                Linear(2, 200, Mem(OperandType.MB, 512)))),
+            Display(1, Element(5, varType: 8, varAddress: 300)));
+
+        var issues = Scan(project with { ControllerModel = "SM43-J-T20" });
+
+        Assert.Equal(
+            ["MB 512 outside the memory of the SM43 layout", "MI 300 outside the memory of the SM43 layout"],
+            issues.Select(issue => issue.Description));
+        Assert.All(issues, issue => Assert.StartsWith("Works in the simulation", issue.Effect, StringComparison.Ordinal));
+        Assert.Empty(Scan(project with { ControllerModel = "UNKNOWN" }));
     }
 
     [Fact]

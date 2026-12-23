@@ -47,6 +47,21 @@ public sealed class RetainedMemoryTests : IDisposable
     }
 
     [Fact]
+    public void ClearVolatile_RestoresDefaultUnitId()
+    {
+        var memory = new PlcMemory(PlcMemoryLayout.V350);
+        memory.SetNumber(PlcMemory.UnitId, 9);
+
+        memory.ClearVolatile();
+
+        Assert.Equal(1, memory.GetNumber(PlcMemory.UnitId));
+    }
+
+    [Fact]
+    public void Memory_WithoutUnitIdRegister_IsCreated() =>
+        Assert.Equal(4, new PlcMemory(PlcMemoryLayout.V350 with { SystemIntegers = 4 }).GetCapacity(OperandType.SI));
+
+    [Fact]
     public void Clear_ErasesRetainedOperandsToo()
     {
         var memory = FilledMemory();
