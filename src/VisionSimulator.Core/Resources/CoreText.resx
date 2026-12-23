@@ -14,7 +14,7 @@
   <data name="Issue_EffectUnknownOperand" xml:space="preserve"><value>Reads return 0 and writes are skipped.</value></data>
   <data name="Issue_EffectOutsideMemory" xml:space="preserve"><value>The element with this operand does not work, and a condition does not conduct.</value></data>
   <data name="Issue_EffectOutsideController" xml:space="preserve"><value>Works in the simulation, but the controller of the project does not have this operand.</value></data>
-  <data name="Issue_EffectHmiOperand"xml:space="preserve"><value>The value is hidden or shown as "?", and entry and touch do not work.</value></data>
+  <data name="Issue_EffectHmiOperand" xml:space="preserve"><value>The value is hidden or shown as "?", and entry and touch do not work.</value></data>
   <data name="Issue_FormulaUnreadable" xml:space="preserve"><value>formula that could not be read: {0}</value></data>
   <data name="Issue_EffectFormulaUnreadable" xml:space="preserve"><value>The block does not work and writes no result.</value></data>
   <data name="Issue_SubroutineTarget" xml:space="preserve"><value>subroutine number {0}</value></data>
