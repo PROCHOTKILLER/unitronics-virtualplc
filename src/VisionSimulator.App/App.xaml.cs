@@ -190,6 +190,10 @@ public partial class App : Application
         }
 
         base.OnExit(e);
+
+        // [WARNINGS AND CONSEQUENCES]
+        // This must stay the last line: with ACE loaded the process ends here, and no later code is executed.
+        AceProcessExit.EndIfEngineLoaded(e.ApplicationExitCode);
     }
 
     /// <summary>Selects the interface language and returns log messages about unsupported values.</summary>
