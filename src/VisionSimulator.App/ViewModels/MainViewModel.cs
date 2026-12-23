@@ -89,7 +89,7 @@ public sealed partial class MainViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(TogglePowerCommand))]
     private bool _isLoading;
 
-    /// <summary>Controller power switched off with the power failure button.</summary>
+    /// <summary>Controller power switched off with the power button.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PowerButtonText))]
     [NotifyCanExecuteChangedFor(nameof(LoadProjectCommand))]
