@@ -17,6 +17,10 @@
   <data name="Issue_EffectHmiOperand" xml:space="preserve"><value>Der Wert ist unsichtbar oder wird als „?“ angezeigt; Eingabe und Berührung funktionieren nicht.</value></data>
   <data name="Issue_FormulaUnreadable" xml:space="preserve"><value>nicht lesbare Formel: {0}</value></data>
   <data name="Issue_EffectFormulaUnreadable" xml:space="preserve"><value>Der Baustein arbeitet nicht und schreibt kein Ergebnis.</value></data>
+  <data name="Issue_DataTableUnreadable" xml:space="preserve"><value>Data-Table-Baustein mit nicht lesbaren Parametern</value></data>
+  <data name="Issue_DataTableTarget" xml:space="preserve"><value>Data Table mit der ID {0}</value></data>
+  <data name="Issue_DataTableColumnTarget" xml:space="preserve"><value>Spalte mit der ID {0} in der Data Table mit der ID {1}</value></data>
+  <data name="Issue_EffectDataTable" xml:space="preserve"><value>Der Baustein arbeitet nicht und kopiert nichts.</value></data>
   <data name="Issue_SubroutineTarget" xml:space="preserve"><value>Unterprogramm Nummer {0}</value></data>
   <data name="Issue_EffectCallSkipped" xml:space="preserve"><value>Der Aufruf wird übersprungen.</value></data>
   <data name="Issue_EffectDisplayStays" xml:space="preserve"><value>Das Panel bleibt auf der aktuellen Seite.</value></data>
@@ -143,6 +147,12 @@
   <data name="Ladder_BcdOutOfRange" xml:space="preserve"><value>Zahl außerhalb des BCD-Bereichs</value></data>
   <data name="Ladder_ByteNeedsRegister" xml:space="preserve"><value>Byteoperation erfordert ein Register</value></data>
   <data name="Ladder_VectorOffsetOutOfRange" xml:space="preserve"><value>Vektor-Offset außerhalb des Speicherbereichs</value></data>
+  <data name="Ladder_DataTableParameters" xml:space="preserve"><value>Parameter des Data-Table-Bausteins fehlen oder haben ein unbekanntes Format</value></data>
+  <data name="Ladder_DataTableMissing" xml:space="preserve"><value>das Projekt hat keine solche Data Table oder Spalte</value></data>
+  <data name="Ladder_DataTableColumn" xml:space="preserve"><value>der Operandentyp passt nicht zur Spalte der Data Table</value></data>
+  <data name="Ladder_DataTableReadOnly" xml:space="preserve"><value>Schreiben in eine „Part of Project“-Spalte einer Data Table</value></data>
+  <data name="Ladder_DataTableRowSize" xml:space="preserve"><value>Kopieren von Zeilen zwischen Data Tables mit unterschiedlicher Zeilenlänge</value></data>
+  <data name="Ladder_DataTableRow" xml:space="preserve"><value>Zeilennummer der Data Table außerhalb des Bereichs</value></data>
   <data name="Ladder_IncompleteOperands" xml:space="preserve"><value>Baustein mit unvollständigen Operanden</value></data>
 
   <data name="Formula_DivisionByZero" xml:space="preserve"><value>Division durch null in der Formel</value></data>
@@ -217,6 +227,9 @@
   <data name="Project_SkippedIo" xml:space="preserve"><value>E/A-Funktionen ohne Anzeige im Ein-/Ausgabebereich ({0}): {1}.</value></data>
   <data name="Project_UnresolvedConstants" xml:space="preserve"><value>LdrElmsOprs: {0} Konstanten ohne Wert in LdrOperands.</value></data>
   <data name="Project_UnknownOperandCodes" xml:space="preserve"><value>LdrElmsOprs: unbekannte Operandentyp-Codes: {0}.</value></data>
+  <data name="Project_DataTablesDamaged" xml:space="preserve"><value>Data Tables: Die Definitionen konnten nicht gelesen werden, das Projekt arbeitet ohne die Tabellen.</value></data>
+  <data name="Project_DataTablesTooLarge" xml:space="preserve"><value>Data Tables: Die Größe überschreitet {0} Bytes, das Projekt arbeitet ohne die Tabellen.</value></data>
+  <data name="Project_DataTablesCells" xml:space="preserve"><value>Data Tables: Die gespeicherten Werte passen nicht zu den Definitionen, alle Zellen beginnen mit 0.</value></data>
   <data name="Project_Orphans" xml:space="preserve"><value>LAD: {0} Strompfade ohne Unterprogramm, {1} Elemente ohne Strompfad (übersprungen).</value></data>
 
   <data name="Report_Title" xml:space="preserve"><value># VisiLogic-Datenbankschema: {0}</value></data>

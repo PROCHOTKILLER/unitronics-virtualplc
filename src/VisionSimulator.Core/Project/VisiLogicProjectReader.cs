@@ -12,8 +12,14 @@ public sealed class VisiLogicProjectReader : IProjectReader
 {
     /// <summary>Tables that the simulator reads; the others go to the warnings and the schema export.</summary>
     public static readonly IReadOnlySet<string> ReadTables = new HashSet<string>(
-        ["HW_Elements", "HW_Elements_Operands", "LdrOperands", "LdrFunctions", "LdrStrips", "LdrElements", "LdrElmsOprs", "Pages", "HMI_Elements", "HMI_Operands", "HMIJumps", "HMI_Palettes", "tblFonts", "Trends", "Curves"],
+        ["HW_Elements", "HW_Elements_Operands", "LdrOperands", "LdrFunctions", "LdrStrips", "LdrElements", "LdrElmsOprs", "Pages", "HMI_Elements", "HMI_Operands", "HMIJumps", "HMI_Palettes", "tblFonts", "Trends", "Curves", DataTablesTable],
         StringComparer.OrdinalIgnoreCase);
+
+    private const string DataTablesTable = "PLC_DB_Blocks";
+
+    // Rows of PLC_DB_Blocks: the table definitions and the values of all cells.
+    private const int DefinitionsKey = 1;
+    private const int CellsKey = 2;
 
     private readonly VisiLogicDatabaseOptions _options;
 
@@ -61,10 +67,9 @@ public sealed class VisiLogicProjectReader : IProjectReader
         var trends = TryRead(warnings, "Trends/Curves", () => ReadTrends(connection), []);
         var palette = TryRead(warnings, "HMI_Palettes", () => ReadPalette(connection), []);
         var fonts = TryRead(warnings, "tblFonts", () => ReadFonts(connection), []);
+        var dataTables = TryRead(warnings, DataTablesTable, () => ReadDataTables(connection, warnings), DataTableSet.Empty);
         cancellationToken.ThrowIfCancellationRequested();
 
-        // [TODO]
-        // Data Tables (recipes): tables recognized from the schema export, reading in the next step of stage 1.
         var schema = TryRead(warnings, CoreText.Project_DatabaseSchema, () => ReadSchema(connection), []);
         var unread = schema.Where(t => !t.IsReadBySimulator).Select(t => t.Name).ToList();
         if (unread.Count > 0)
@@ -87,14 +92,66 @@ public sealed class VisiLogicProjectReader : IProjectReader
             HmiFonts = fonts,
             IoPoints = ioPoints,
             HmiTrends = trends,
+            DataTables = dataTables,
         };
+    }
+
+    private static DataTableSet ReadDataTables(OleDbConnection connection, List<string> warnings)
+    {
+        // A missing table (older format, exported subroutine) is a valid project without Data Tables.
+        var columns = ColumnNames(connection, DataTablesTable);
+        if (!columns.Contains("Key") || !columns.Contains("DB_Block"))
+        {
+            return DataTableSet.Empty;
+        }
+
+        byte[] definitions = [];
+        byte[] cells = [];
+        using (var reader = Execute(connection, $"SELECT [Key], [DB_Block] FROM {DataTablesTable}"))
+        {
+            while (reader.Read())
+            {
+                switch (Int(reader, "Key"))
+                {
+                    case DefinitionsKey:
+                        definitions = Bytes(reader, "DB_Block");
+                        break;
+                    case CellsKey:
+                        cells = Bytes(reader, "DB_Block");
+                        break;
+                }
+            }
+        }
+
+        if (definitions.Length == 0)
+        {
+            return DataTableSet.Empty;
+        }
+
+        try
+        {
+            var tables = DataTableBlock.Read(definitions, cells, out var cellsMatch);
+            if (!cellsMatch)
+            {
+                warnings.Add(CoreText.Project_DataTablesCells);
+            }
+
+            return tables;
+        }
+        catch (InvalidDataException ex)
+        {
+            // [ERROR HANDLING AND EDGE CASES]
+            // Unreadable tables do not stop the rest of the project; blocks that use them are reported as anomalies.
+            warnings.Add(ex.Message);
+            return DataTableSet.Empty;
+        }
     }
 
     private static List<DatabaseTable> ReadSchema(OleDbConnection connection)
     {
         // [INTENT AND RATIONALE]
         // The schema (table and column names, types, row counts) lets us recognize undocumented VisiLogic tables
-        // (e.g. Data Tables) without exporting values from the customer project.
+        // without exporting values from the customer project.
         var tables = new List<DatabaseTable>();
         using var tableInfo = connection.GetOleDbSchemaTable(OleDbSchemaGuid.Tables, [null, null, null, "TABLE"]);
         if (tableInfo is null)

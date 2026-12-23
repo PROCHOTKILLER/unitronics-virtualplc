@@ -63,6 +63,7 @@ public static class ProjectIssueScanner
                     }
 
                     CheckFormula(element, place);
+                    CheckDataTable(element, project.DataTables, place);
                     foreach (var operand in element.Operands)
                     {
                         CheckLadderOperand(operand, memory, place);
@@ -89,6 +90,39 @@ public static class ProjectIssueScanner
                 ProjectIssueKind.LadderElement,
                 TextFormat.Format(CoreText.Issue_FormulaUnreadable, error),
                 CoreText.Issue_EffectFormulaUnreadable);
+        }
+    }
+
+    private static void CheckDataTable(LadderElement element, DataTableSet tables, IssueGroup place)
+    {
+        if (!DataTableInstructions.IsDataTableBlock(element.Type))
+        {
+            return;
+        }
+
+        if (DataTableInstructions.Parse(element) is not { } parameters)
+        {
+            place.Add(ProjectIssueKind.LadderElement, CoreText.Issue_DataTableUnreadable, CoreText.Issue_EffectDataTable);
+            return;
+        }
+
+        foreach (var (tableId, columnId) in parameters.References)
+        {
+            var table = tables.Find(tableId);
+            if (columnId is null && table is null)
+            {
+                place.Add(
+                    ProjectIssueKind.MissingTarget,
+                    TextFormat.Format(CoreText.Issue_DataTableTarget, tableId),
+                    CoreText.Issue_EffectDataTable);
+            }
+            else if (columnId is { } column && table is not null && table.FindColumn(column) is null)
+            {
+                place.Add(
+                    ProjectIssueKind.MissingTarget,
+                    TextFormat.Format(CoreText.Issue_DataTableColumnTarget, column, tableId),
+                    CoreText.Issue_EffectDataTable);
+            }
         }
     }
 

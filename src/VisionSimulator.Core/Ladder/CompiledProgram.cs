@@ -65,6 +65,9 @@ internal sealed class CompiledElement
 
     /// <summary>Expression of a formula block; null for other elements and for a formula that could not be read.</summary>
     public FormulaExpression? Formula { get; init; }
+
+    /// <summary>Parameters of a Data Table block; null for other elements and for parameters that could not be read.</summary>
+    public DataTableParameters? DataTable { get; init; }
 }
 
 /// <summary>A rung after compilation: linear mode or a 2D grid with the node numbering ready.</summary>

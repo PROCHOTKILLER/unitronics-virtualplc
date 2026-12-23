@@ -680,6 +680,7 @@ public sealed partial class MainViewModel : ObservableObject
             // A Modbus client can write during loading, and the registers of the previous project are ordinary memory in
             // the new one. An empty map stops these writes until the I/O panel builds a new one.
             _modbusInputs.SetMap(ModbusIoMap.Empty);
+            _engine.Memory.DataTables.Load(project.DataTables);
             _engine.Reset();
         }
 

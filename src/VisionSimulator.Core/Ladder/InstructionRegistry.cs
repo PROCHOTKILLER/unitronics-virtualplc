@@ -53,7 +53,8 @@ internal static class InstructionRegistry
                      .Concat(BlockInstructions.Definitions())
                      .Concat(BitwiseInstructions.Definitions())
                      .Concat(MathInstructions.Definitions())
-                     .Concat(FormulaInstructions.Definitions()))
+                     .Concat(FormulaInstructions.Definitions())
+                     .Concat(DataTableInstructions.Definitions()))
         {
             map.Add(definition.Opcode, definition);
         }

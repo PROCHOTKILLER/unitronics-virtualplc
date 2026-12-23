@@ -209,6 +209,7 @@ internal static class ProgramCompiler
         SpanNodes = span,
         Width = width,
         Formula = CompileFormula(source),
+        DataTable = DataTableInstructions.Parse(source),
     };
 
     // A formula read error is reported by the compatibility scanner (on load) and by the block in the scan (anomaly).

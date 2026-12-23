@@ -62,6 +62,7 @@ internal sealed class LadderHarness
     public LadderHarness(VisiLogicProject project)
     {
         Memory = new PlcMemory(PlcMemoryLayout.V350);
+        Memory.DataTables.Load(project.DataTables);
         Hmi = new HmiState();
         Interpreter = new LadderInterpreter(Hmi);
         Interpreter.Load(project);

@@ -21,8 +21,6 @@ internal static class UnsupportedNames
     private static readonly Dictionary<int, string> LadderElements = new()
     {
         [1400] = "COM Init",
-        [1402] = "Data Tables",
-        [1403] = "Data Tables",
         [1405] = "Ethernet",
         [1406] = "Ethernet",
         [1407] = "Ethernet",
