@@ -290,10 +290,6 @@ public sealed class PcomAsciiCommandHandler(PlcMemory memory, string? plcName, P
         return PcomErrorCode.None;
     }
 
-    // [ALGORITHM AND MATH]
-    // Swaps the 16-bit words of a 32-bit value: 4640E6AE ↔ E6AE4640 (the same operation in both directions).
-    private static uint SwapWords(uint value) => (value << 16) | (value >> 16);
-
     private PcomErrorCode ReadValues(OperandType type, int start, int count, bool swapWords, out string data)
     {
         var builder = new StringBuilder(count * DigitsOf(type));
@@ -308,8 +304,8 @@ public sealed class PcomAsciiCommandHandler(PlcMemory memory, string? plcName, P
                 }
                 else
                 {
-                    var raw = ReadRaw(address);
-                    builder.Append(PcomAsciiCodec.FormatHex(swapWords ? SwapWords(raw) : raw, DigitsOf(type)));
+                    var raw = PcomValue.ReadRaw(_memory, address);
+                    builder.Append(PcomAsciiCodec.FormatHex(swapWords ? PcomValue.SwapWords(raw) : raw, DigitsOf(type)));
                 }
             }
         }
@@ -373,7 +369,7 @@ public sealed class PcomAsciiCommandHandler(PlcMemory memory, string? plcName, P
         {
             for (var i = 0; i < count; i++)
             {
-                WriteRaw(new OperandAddress(type, start + i), swapWords ? SwapWords(raw[i]) : raw[i]);
+                WriteRaw(new OperandAddress(type, start + i), swapWords ? PcomValue.SwapWords(raw[i]) : raw[i]);
             }
         }
 
@@ -419,13 +415,6 @@ public sealed class PcomAsciiCommandHandler(PlcMemory memory, string? plcName, P
         _ when type.IsBit() => 1,
         OperandType.MI or OperandType.SI or OperandType.XI => 4,
         _ => 8,
-    };
-
-    private uint ReadRaw(OperandAddress address) => address.Type switch
-    {
-        OperandType.MF => BitConverter.SingleToUInt32Bits(_memory.GetFloat(address.Index)),
-        OperandType.MI or OperandType.SI or OperandType.XI => (ushort)_memory.GetNumber(address),
-        _ => unchecked((uint)_memory.GetNumber(address)),
     };
 
     private void WriteRaw(OperandAddress address, uint raw)

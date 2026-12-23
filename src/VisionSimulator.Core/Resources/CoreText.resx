@@ -97,7 +97,7 @@
   <data name="Modbus_RequestRejected" xml:space="preserve"><value>Modbus: request rejected (function {0}{1}) — {2}.</value></data>
   <data name="Modbus_RequestRange" xml:space="preserve"><value>, address {0}</value></data>
   <data name="Pcom_FrameInterrupted" xml:space="preserve"><value>Connection closed in the middle of a PCOM frame.</value></data>
-  <data name="Pcom_BinaryUnsupported" xml:space="preserve"><value>The simulator does not support the binary PCOM protocol (0x66).</value></data>
+  <data name="Pcom_BinaryInvalid" xml:space="preserve"><value>The received data is not a PCOM Binary message.</value></data>
   <data name="Pcom_FrameTooLong" xml:space="preserve"><value>The PCOM frame exceeds the limit of {0} bytes.</value></data>
   <data name="Pcom_LengthOutOfRange" xml:space="preserve"><value>PCOM/TCP frame length {0} is outside the range 1..{1}.</value></data>
 

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 using VisionSimulator.Core.Engine;
 using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Memory;
@@ -9,7 +10,7 @@ using VisionSimulator.Core.Resources;
 namespace VisionSimulator.Core.Pcom;
 
 /// <summary>
-/// TCP server of the PCOM (ASCII) protocol that exposes the simulator memory to external tools.
+/// TCP server of the PCOM protocol (ASCII and binary) that exposes the simulator memory to external tools.
 /// </summary>
 /// <remarks>
 /// [WARNINGS AND CONSEQUENCES]
@@ -21,6 +22,7 @@ public sealed class PcomServer : IAsyncDisposable
 {
     private readonly PcomServerOptions _options;
     private readonly PcomAsciiCommandHandler _handler;
+    private readonly PcomBinaryCommandHandler _binaryHandler;
     private readonly TcpClientHost _host;
 
     public PcomServer(PlcMemory memory, PcomServerOptions options, PlcClock? clock = null)
@@ -30,6 +32,7 @@ public sealed class PcomServer : IAsyncDisposable
 
         _options = options;
         _handler = new PcomAsciiCommandHandler(memory, options.PlcName, clock);
+        _binaryHandler = new PcomBinaryCommandHandler(memory);
         _handler.ControlRequested += (_, command) => ControlRequested?.Invoke(this, command);
         _host = new TcpClientHost("PCOM", options.ToEndPoint, options.MaxClients, HandleClientAsync);
         _host.Log += (_, message) => Log?.Invoke(this, message);
@@ -66,7 +69,9 @@ public sealed class PcomServer : IAsyncDisposable
 
         while (await ReadFrameAsync(buffered, serverToken).ConfigureAwait(false) is { } frame)
         {
-            var response = _handler.Handle(frame.Text);
+            var response = frame.IsBinary
+                ? _binaryHandler.Handle(frame.Payload)
+                : Encoding.ASCII.GetBytes(_handler.Handle(frame.Text));
             await stream.WriteAsync(frame.BuildResponse(response), serverToken).ConfigureAwait(false);
         }
     }
