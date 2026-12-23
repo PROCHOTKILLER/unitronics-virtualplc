@@ -23,7 +23,8 @@ internal sealed class LadderExecution(
     RungTrace[]? traces = null,
     long stamp = 0,
     ModbusProgramBus? modbus = null,
-    ModbusProgramMap? modbusMap = null)
+    ModbusProgramMap? modbusMap = null,
+    ModbusMasterSessions? modbusMasters = null)
 {
     /// <summary>Maximum subroutine call depth (protection against recursion).</summary>
     public const int MaxCallDepth = 16;
@@ -63,6 +64,9 @@ internal sealed class LadderExecution(
 
     /// <summary>Slave address map of the MODBUS blocks for the controller of the project.</summary>
     public ModbusProgramMap ModbusMap { get; } = modbusMap ?? ModbusProgramMap.Enhanced;
+
+    /// <summary>Requests of the program as a Modbus master.</summary>
+    public ModbusMasterSessions ModbusMasters { get; } = modbusMasters ?? new ModbusMasterSessions();
 
     /// <summary>Execution trace of a rung, or null when no trace is collected.</summary>
     public RungTrace? TraceFor(CompiledRung rung) =>

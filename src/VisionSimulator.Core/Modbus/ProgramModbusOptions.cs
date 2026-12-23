@@ -35,6 +35,12 @@ public sealed class ProgramModbusOptions
     /// <summary>How long a request waits for the program to execute a Scan block; afterwards it is dropped.</summary>
     public int AnswerTimeoutMs { get; set; } = 1000;
 
+    // [ARCHITECTURE AND ADR]
+    // Empty by default: the simulator does not connect to the addresses stored in a project, which usually belong to
+    // real devices.
+    /// <summary>Slaves that the master blocks of the program may reach.</summary>
+    public IList<ProgramModbusSlave> Slaves { get; } = [];
+
     public IPEndPoint ToEndPoint()
     {
         if (!IPAddress.TryParse(BindAddress, out var address))

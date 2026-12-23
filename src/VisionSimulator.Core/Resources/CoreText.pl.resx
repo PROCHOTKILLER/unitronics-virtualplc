@@ -99,6 +99,10 @@
   <data name="ModbusProgram_NotConfigured" xml:space="preserve"><value>MODBUS slave: brak odpowiedzi, bo program nie uaktywnił bloku MODBUS Configuration (czy sterownik jest w RUN?).</value></data>
   <data name="ModbusProgram_OtherUnit" xml:space="preserve"><value>MODBUS slave: brak odpowiedzi na żądanie do ID {0}; program używa Network ID {1}.</value></data>
   <data name="ModbusProgram_NotScanned" xml:space="preserve"><value>MODBUS slave: brak odpowiedzi, bo program nie wykonał w porę bloku MODBUS Scan.</value></data>
+  <data name="ModbusMaster_SlaveInvalid" xml:space="preserve"><value>MODBUS master: pominięto wpis ProgramModbus:Slaves dla slave ID {0} (powtórzone ID, pusty host albo port lub unit ID poza zakresem).</value></data>
+  <data name="ModbusMaster_SlaveUnknown" xml:space="preserve"><value>MODBUS master: program wywołuje slave ID {0}, który nie ma adresu w ProgramModbus:Slaves; symulator nie łączy się z adresami zapisanymi w projekcie.</value></data>
+  <data name="ModbusMaster_NoConnection" xml:space="preserve"><value>MODBUS master: brak połączenia ze slave ID {0} ({1}): {2}</value></data>
+  <data name="ModbusMaster_NoAnswer" xml:space="preserve"><value>MODBUS master: brak odpowiedzi w czasie od slave ID {0} ({1}).</value></data>
   <data name="Pcom_FrameInterrupted" xml:space="preserve"><value>Połączenie zamknięte w trakcie ramki PCOM.</value></data>
   <data name="Pcom_BinaryInvalid" xml:space="preserve"><value>Odebrane dane nie są komunikatem PCOM Binary.</value></data>
   <data name="Pcom_FrameTooLong" xml:space="preserve"><value>Ramka PCOM przekracza limit {0} bajtów.</value></data>
@@ -157,6 +161,7 @@
   <data name="Ladder_DataTableRowSize" xml:space="preserve"><value>kopiowanie wierszy między tabelami Data Tables o różnej długości wiersza</value></data>
   <data name="Ladder_DataTableRow" xml:space="preserve"><value>numer wiersza Data Tables poza zakresem</value></data>
   <data name="Ladder_ModbusNetworkId" xml:space="preserve"><value>Network ID {0} poza zakresem 0..255</value></data>
+  <data name="Ladder_ModbusNotActivated" xml:space="preserve"><value>operacja MODBUS bez uaktywnionego bloku Configuration</value></data>
   <data name="Ladder_IncompleteOperands" xml:space="preserve"><value>blok bez kompletu operandów</value></data>
 
   <data name="Formula_DivisionByZero" xml:space="preserve"><value>dzielenie przez zero w formule</value></data>

@@ -85,6 +85,7 @@ public partial class App : Application
         builder.Services.AddSingleton<TrendRecorder>();
         builder.Services.AddSingleton<HmiJumpStep>();
         builder.Services.AddSingleton<ModbusProgramBus>();
+        builder.Services.AddSingleton(sp => new ModbusSlaveLink(sp.GetRequiredService<IOptions<ProgramModbusOptions>>().Value));
         builder.Services.AddSingleton<LadderInterpreter>();
         builder.Services.AddSingleton<SystemBitsStep>();
         builder.Services.AddSingleton(new PlcClock(TimeProvider.System));

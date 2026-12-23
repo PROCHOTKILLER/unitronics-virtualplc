@@ -99,6 +99,10 @@
   <data name="ModbusProgram_NotConfigured" xml:space="preserve"><value>MODBUS slave: keine Antwort, weil das Programm keinen MODBUS-Konfigurationsbaustein aktiviert hat (Steuerung in RUN?).</value></data>
   <data name="ModbusProgram_OtherUnit" xml:space="preserve"><value>MODBUS slave: keine Antwort auf eine Anfrage an ID {0}; das Programm verwendet die Network ID {1}.</value></data>
   <data name="ModbusProgram_NotScanned" xml:space="preserve"><value>MODBUS slave: keine Antwort, weil das Programm keinen MODBUS-Scan-Baustein rechtzeitig ausgeführt hat.</value></data>
+  <data name="ModbusMaster_SlaveInvalid" xml:space="preserve"><value>MODBUS master: Der Eintrag ProgramModbus:Slaves für die Slave-ID {0} wird ignoriert (doppelte ID, leerer Host oder Port bzw. Unit-ID außerhalb des Bereichs).</value></data>
+  <data name="ModbusMaster_SlaveUnknown" xml:space="preserve"><value>MODBUS master: Das Programm ruft die Slave-ID {0} auf, die in ProgramModbus:Slaves keine Adresse hat; der Simulator verbindet sich nicht mit den im Projekt gespeicherten Adressen.</value></data>
+  <data name="ModbusMaster_NoConnection" xml:space="preserve"><value>MODBUS master: keine Verbindung mit der Slave-ID {0} ({1}): {2}</value></data>
+  <data name="ModbusMaster_NoAnswer" xml:space="preserve"><value>MODBUS master: keine rechtzeitige Antwort von der Slave-ID {0} ({1}).</value></data>
   <data name="Pcom_FrameInterrupted" xml:space="preserve"><value>Verbindung mitten in einem PCOM-Telegramm geschlossen.</value></data>
   <data name="Pcom_BinaryInvalid" xml:space="preserve"><value>Die empfangenen Daten sind keine PCOM-Binary-Nachricht.</value></data>
   <data name="Pcom_FrameTooLong" xml:space="preserve"><value>Das PCOM-Telegramm überschreitet die Grenze von {0} Bytes.</value></data>
@@ -157,6 +161,7 @@
   <data name="Ladder_DataTableRowSize" xml:space="preserve"><value>Kopieren von Zeilen zwischen Data Tables mit unterschiedlicher Zeilenlänge</value></data>
   <data name="Ladder_DataTableRow" xml:space="preserve"><value>Zeilennummer der Data Table außerhalb des Bereichs</value></data>
   <data name="Ladder_ModbusNetworkId" xml:space="preserve"><value>Network ID {0} liegt außerhalb des Bereichs 0..255</value></data>
+  <data name="Ladder_ModbusNotActivated" xml:space="preserve"><value>MODBUS-Operation ohne aktivierten Konfigurationsbaustein</value></data>
   <data name="Ladder_IncompleteOperands" xml:space="preserve"><value>Baustein mit unvollständigen Operanden</value></data>
 
   <data name="Formula_DivisionByZero" xml:space="preserve"><value>Division durch null in der Formel</value></data>

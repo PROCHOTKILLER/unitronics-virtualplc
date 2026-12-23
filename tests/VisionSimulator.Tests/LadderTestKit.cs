@@ -60,12 +60,12 @@ internal static class LadderTestKit
 /// <summary>Engine, V350 memory and LAD interpreter ready for step-by-step scanning.</summary>
 internal sealed class LadderHarness
 {
-    public LadderHarness(VisiLogicProject project, ModbusProgramBus? modbus = null)
+    public LadderHarness(VisiLogicProject project, ModbusProgramBus? modbus = null, ModbusSlaveLink? slaves = null)
     {
         Memory = new PlcMemory(PlcMemoryLayout.V350);
         Memory.DataTables.Load(project.DataTables);
         Hmi = new HmiState();
-        Interpreter = new LadderInterpreter(Hmi, modbus);
+        Interpreter = new LadderInterpreter(Hmi, modbus, slaves);
         Interpreter.Load(project);
         Engine = new PlcEngine(Memory, [Interpreter]);
         Engine.Run();

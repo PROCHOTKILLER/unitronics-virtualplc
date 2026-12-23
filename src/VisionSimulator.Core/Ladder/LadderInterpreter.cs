@@ -22,6 +22,7 @@ public sealed class LadderInterpreter : IScanStep
 {
     private readonly HmiState _hmi;
     private readonly ModbusProgramBus? _modbus;
+    private readonly ModbusSlaveLink? _slaves;
     private readonly AnomalyCounter _anomalies = new();
 
     private LoadedProgram? _loaded;
@@ -30,11 +31,13 @@ public sealed class LadderInterpreter : IScanStep
 
     /// <param name="hmi">State of the display.</param>
     /// <param name="modbus">Link between Modbus masters and the MODBUS blocks; without it the blocks answer nobody.</param>
-    public LadderInterpreter(HmiState hmi, ModbusProgramBus? modbus = null)
+    /// <param name="slaves">Connections to the slaves read and written by the MODBUS blocks; without it no slave answers.</param>
+    public LadderInterpreter(HmiState hmi, ModbusProgramBus? modbus = null, ModbusSlaveLink? slaves = null)
     {
         ArgumentNullException.ThrowIfNull(hmi);
         _hmi = hmi;
         _modbus = modbus;
+        _slaves = slaves;
     }
 
     /// <summary>Whether a program is loaded.</summary>
@@ -62,8 +65,14 @@ public sealed class LadderInterpreter : IScanStep
         _anomalies.Clear();
         Volatile.Write(ref _unsupportedElementTypes, program.UnsupportedElementTypes);
         Volatile.Write(ref _loadDiagnostics, program.Diagnostics);
-        Volatile.Write(ref _loaded, new LoadedProgram(program, layout, ModbusProgramMap.ForController(project.ControllerModel)));
-        _modbus?.Reset();
+        Volatile.Write(
+            ref _loaded,
+            new LoadedProgram(
+                program,
+                layout,
+                ModbusProgramMap.ForController(project.ControllerModel),
+                new ModbusMasterSessions(_slaves)));
+        ResetModbus();
     }
 
     /// <summary>Ladder layout of the loaded program (empty without a program); immutable, safe from any thread.</summary>
@@ -145,7 +154,13 @@ public sealed class LadderInterpreter : IScanStep
         Volatile.Write(ref _loaded, null);
         Volatile.Write(ref _unsupportedElementTypes, []);
         Volatile.Write(ref _loadDiagnostics, []);
+        ResetModbus();
+    }
+
+    private void ResetModbus()
+    {
         _modbus?.Reset();
+        _slaves?.Reset();
     }
 
     public void Execute(PlcMemory memory, ScanContext context)
@@ -168,7 +183,8 @@ public sealed class LadderInterpreter : IScanStep
         {
             PowerUpInitializer.ApplyPresets(program.Presets, memory);
             PowerUpInitializer.ApplyValues(program.PowerUpValues, memory);
-            _modbus?.Reset();
+            ResetModbus();
+            loaded.ModbusMasters.Clear();
             loaded.Initialized = true;
         }
 
@@ -191,12 +207,20 @@ public sealed class LadderInterpreter : IScanStep
             loaded.Traces,
             loaded.Stamp,
             _modbus,
-            loaded.ModbusMap).RunProgram();
+            loaded.ModbusMap,
+            loaded.ModbusMasters).RunProgram();
     }
 
-    private sealed class LoadedProgram(CompiledProgram program, LadderLayout layout, ModbusProgramMap modbusMap)
+    private sealed class LoadedProgram(
+        CompiledProgram program,
+        LadderLayout layout,
+        ModbusProgramMap modbusMap,
+        ModbusMasterSessions modbusMasters)
     {
         public ModbusProgramMap ModbusMap { get; } = modbusMap;
+
+        /// <summary>Accessible only from the scan thread.</summary>
+        public ModbusMasterSessions ModbusMasters { get; } = modbusMasters;
 
         public CompiledProgram Program { get; } = program;
 

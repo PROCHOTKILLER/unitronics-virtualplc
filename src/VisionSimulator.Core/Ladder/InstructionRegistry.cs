@@ -56,7 +56,8 @@ internal static class InstructionRegistry
                      .Concat(MathInstructions.Definitions())
                      .Concat(FormulaInstructions.Definitions())
                      .Concat(DataTableInstructions.Definitions())
-                     .Concat(ModbusInstructions.Definitions()))
+                     .Concat(ModbusInstructions.Definitions())
+                     .Concat(ModbusMasterInstructions.Definitions()))
         {
             map.Add(definition.Opcode, definition);
         }

@@ -5,7 +5,7 @@ using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Modbus;
 
-/// <summary>Modbus TCP frames (MBAP header and PDU) on a client connection of a server.</summary>
+/// <summary>Modbus TCP frames (MBAP header and PDU) of a server and of a master.</summary>
 internal static class ModbusTcpFrame
 {
     public const int HeaderLength = 7;
@@ -18,7 +18,10 @@ internal static class ModbusTcpFrame
     /// <summary>Unit number (Slave ID) of the frame in the buffer.</summary>
     public static byte Unit(ReadOnlySpan<byte> buffer) => buffer[UnitOffset];
 
-    /// <summary>Reads a frame into the buffer and returns the PDU length; 0 means the client closed the connection.</summary>
+    /// <summary>Transaction number of the frame in the buffer.</summary>
+    public static ushort Transaction(ReadOnlySpan<byte> buffer) => BinaryPrimitives.ReadUInt16BigEndian(buffer);
+
+    /// <summary>Reads a frame into the buffer and returns the PDU length; 0 means the other side closed the connection.</summary>
     public static async Task<int> ReadAsync(
         NetworkStream stream,
         byte[] buffer,
@@ -64,6 +67,17 @@ internal static class ModbusTcpFrame
         {
             throw new TimeoutException(TextFormat.Format(CoreText.Net_IdleTimeout, idleTimeoutSeconds));
         }
+    }
+
+    /// <summary>Request frame of a master.</summary>
+    public static byte[] CreateRequest(ushort transaction, byte unit, ReadOnlySpan<byte> pdu)
+    {
+        var request = new byte[HeaderLength + pdu.Length];
+        BinaryPrimitives.WriteUInt16BigEndian(request, transaction);
+        BinaryPrimitives.WriteUInt16BigEndian(request.AsSpan(4), (ushort)(pdu.Length + 1));
+        request[UnitOffset] = unit;
+        pdu.CopyTo(request.AsSpan(HeaderLength));
+        return request;
     }
 
     /// <summary>Response frame for the request in the buffer.</summary>

@@ -30,6 +30,7 @@ public sealed class SimulatorHostedService : IHostedService
     private readonly PcomServer _pcom;
     private readonly ModbusTcpServer _modbus;
     private readonly ProgramModbusServer _programModbus;
+    private readonly ModbusSlaveLink _slaves;
     private readonly ScanLoop _scanLoop;
     private readonly PcomServerOptions _pcomOptions;
     private readonly ModbusServerOptions _modbusOptions;
@@ -44,6 +45,7 @@ public sealed class SimulatorHostedService : IHostedService
         PcomServer pcom,
         ModbusTcpServer modbus,
         ProgramModbusServer programModbus,
+        ModbusSlaveLink slaves,
         ScanLoop scanLoop,
         IOptions<PcomServerOptions> pcomOptions,
         IOptions<ModbusServerOptions> modbusOptions,
@@ -59,11 +61,13 @@ public sealed class SimulatorHostedService : IHostedService
         ArgumentNullException.ThrowIfNull(pcomOptions);
         ArgumentNullException.ThrowIfNull(modbusOptions);
         ArgumentNullException.ThrowIfNull(programModbus);
+        ArgumentNullException.ThrowIfNull(slaves);
         ArgumentNullException.ThrowIfNull(programModbusOptions);
         ArgumentNullException.ThrowIfNull(log);
         _pcom = pcom;
         _modbus = modbus;
         _programModbus = programModbus;
+        _slaves = slaves;
         _scanLoop = scanLoop;
         _pcomOptions = pcomOptions.Value;
         _modbusOptions = modbusOptions.Value;
@@ -73,6 +77,7 @@ public sealed class SimulatorHostedService : IHostedService
         _pcom.Log += (_, message) => _log.Add(message);
         _modbus.Log += (_, message) => _log.Add(message);
         _programModbus.Log += (_, message) => _log.Add(message);
+        _slaves.Log += (_, message) => _log.Add(message);
         _scanLoop.Faulted += (_, ex) => _log.Add(TextFormat.Format(AppText.Scan_Faulted, ex.Message));
     }
 
@@ -85,6 +90,11 @@ public sealed class SimulatorHostedService : IHostedService
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
+        foreach (var message in _slaves.RejectedSlaves)
+        {
+            _log.Add(message);
+        }
+
         _pcomState = await StartPcomServerAsync(cancellationToken).ConfigureAwait(false);
         _programModbusState = await StartProgramModbusServerAsync(cancellationToken).ConfigureAwait(false);
         _modbusState = await StartServerAsync("Modbus", ModbusServerOptions.SectionName, _modbusOptions.Enabled, _modbus.StartAsync, cancellationToken)
@@ -101,13 +111,14 @@ public sealed class SimulatorHostedService : IHostedService
     }
 
     /// <summary>
-    /// Controller power failure: PCOM clients and the masters of the MODBUS blocks lose the connection, and both ports
-    /// stop responding.
+    /// Controller power failure: PCOM clients and the masters of the MODBUS blocks lose the connection, both ports
+    /// stop responding, and the connections of the program to its MODBUS slaves are closed.
     /// </summary>
     public async Task StopControllerServersAsync()
     {
         await _pcom.StopAsync().ConfigureAwait(false);
         await _programModbus.StopAsync().ConfigureAwait(false);
+        _slaves.Reset();
         _pcomState = AfterStop(_pcomState);
         _programModbusState = AfterStop(_programModbusState);
     }

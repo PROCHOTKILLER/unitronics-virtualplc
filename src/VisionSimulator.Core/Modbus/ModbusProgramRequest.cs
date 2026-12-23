@@ -14,12 +14,6 @@ internal static class ModbusProgramRequest
 {
     private const int DiagnosticsHeaderLength = 3;
 
-    // [INTENT AND RATIONALE]
-    // SB 102 "MODBUS Read Long" transposes the 16-bit halves of a 32-bit value. By default the first register is the low
-    // half: the vendor help calls the following register the one with the high bytes. The help gives no separate rule for
-    // MF, so MF follows the same order.
-    private static readonly OperandAddress TransposeLong = new(OperandType.SB, 102);
-
     /// <summary>Returns the response PDU (also an exception) for a non-empty request PDU.</summary>
     public static byte[] Execute(ReadOnlySpan<byte> request, PlcMemory memory, ModbusProgramMap map)
     {
@@ -97,7 +91,7 @@ internal static class ModbusProgramRequest
         response = new byte[2 + (count * 2)];
         response[0] = request[0];
         response[1] = (byte)(count * 2);
-        var transpose = memory.GetBit(TransposeLong);
+        var transposed = ModbusRegisters.IsTransposed(memory);
         var data = response.AsSpan(2);
         for (var i = 0; i < count / area.WordsPerItem; i++)
         {
@@ -108,7 +102,7 @@ internal static class ModbusProgramRequest
             }
             else
             {
-                BinaryPrimitives.WriteUInt32BigEndian(data[(i * 4)..], transpose ? raw : SwapHalves(raw));
+                ModbusRegisters.WriteLong(data[(i * 4)..], raw, transposed);
             }
         }
 
@@ -192,7 +186,7 @@ internal static class ModbusProgramRequest
             return error;
         }
 
-        var transpose = memory.GetBit(TransposeLong);
+        var transposed = ModbusRegisters.IsTransposed(memory);
         for (var i = 0; i < count / area.WordsPerItem; i++)
         {
             if (area.WordsPerItem == 1)
@@ -201,8 +195,7 @@ internal static class ModbusProgramRequest
             }
             else
             {
-                var raw = BinaryPrimitives.ReadUInt32BigEndian(values[(i * 4)..]);
-                Write(memory, area, start + i, transpose ? raw : SwapHalves(raw));
+                Write(memory, area, start + i, ModbusRegisters.ReadLong(values[(i * 4)..], transposed));
             }
         }
 
@@ -272,6 +265,4 @@ internal static class ModbusProgramRequest
                 break;
         }
     }
-
-    private static uint SwapHalves(uint value) => (value << 16) | (value >> 16);
 }

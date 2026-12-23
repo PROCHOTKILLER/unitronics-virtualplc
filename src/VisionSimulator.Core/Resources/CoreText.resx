@@ -99,6 +99,10 @@
   <data name="ModbusProgram_NotConfigured" xml:space="preserve"><value>MODBUS slave: no answer, because the program has not activated a MODBUS Configuration block (is the controller in RUN?).</value></data>
   <data name="ModbusProgram_OtherUnit" xml:space="preserve"><value>MODBUS slave: no answer to a request for ID {0}; the program uses the Network ID {1}.</value></data>
   <data name="ModbusProgram_NotScanned" xml:space="preserve"><value>MODBUS slave: no answer, because the program did not execute a MODBUS Scan block in time.</value></data>
+  <data name="ModbusMaster_SlaveInvalid" xml:space="preserve"><value>MODBUS master: the entry ProgramModbus:Slaves for slave ID {0} is ignored (duplicate ID, empty host, or a port or unit ID out of range).</value></data>
+  <data name="ModbusMaster_SlaveUnknown" xml:space="preserve"><value>MODBUS master: the program calls slave ID {0}, which has no address in ProgramModbus:Slaves; the simulator does not connect to the addresses stored in the project.</value></data>
+  <data name="ModbusMaster_NoConnection" xml:space="preserve"><value>MODBUS master: no connection with slave ID {0} ({1}): {2}</value></data>
+  <data name="ModbusMaster_NoAnswer" xml:space="preserve"><value>MODBUS master: no answer in time from slave ID {0} ({1}).</value></data>
   <data name="Pcom_FrameInterrupted" xml:space="preserve"><value>Connection closed in the middle of a PCOM frame.</value></data>
   <data name="Pcom_BinaryInvalid" xml:space="preserve"><value>The received data is not a PCOM Binary message.</value></data>
   <data name="Pcom_FrameTooLong" xml:space="preserve"><value>The PCOM frame exceeds the limit of {0} bytes.</value></data>
@@ -157,6 +161,7 @@
   <data name="Ladder_DataTableRowSize" xml:space="preserve"><value>copying rows between Data Tables with different row sizes</value></data>
   <data name="Ladder_DataTableRow" xml:space="preserve"><value>Data Table row number out of range</value></data>
   <data name="Ladder_ModbusNetworkId" xml:space="preserve"><value>Network ID {0} is outside the range 0..255</value></data>
+  <data name="Ladder_ModbusNotActivated" xml:space="preserve"><value>MODBUS operation without an activated Configuration block</value></data>
   <data name="Ladder_IncompleteOperands" xml:space="preserve"><value>block with an incomplete set of operands</value></data>
 
   <data name="Formula_DivisionByZero" xml:space="preserve"><value>division by zero in the formula</value></data>

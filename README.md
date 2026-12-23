@@ -4,7 +4,7 @@ A desktop Soft-PLC and HMI simulator for **Unitronics Vision** controllers (defa
 
 Version 2 is a complete rewrite in **.NET 10 / WPF (MVVM)**. The previous .NET Framework 4.0 line (tags `v0.0.3`–`v0.0.17`) is preserved on the [`legacy/net40`](../../tree/legacy/net40) branch.
 
-![Version](https://img.shields.io/badge/version-v0.3.5-green.svg)
+![Version](https://img.shields.io/badge/version-v0.3.6-green.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20x86-lightgrey.svg)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4.svg)
 
@@ -13,7 +13,7 @@ Version 2 is a complete rewrite in **.NET 10 / WPF (MVVM)**. The previous .NET F
 ## Features
 - **Project import:** `.vlp` (ZIP container) and `.udb` (Jet database) — hardware, subroutines, rungs and LAD elements, operand descriptions, Data Tables with their stored values, HMI displays, display jumps, touch and visibility operands. A schema export (Markdown, structure only, no data values) helps with unsupported tables.
 - **Compatibility list:** after a project is loaded, the "Project" tab lists the places that behave differently than on the controller: ladder elements that are skipped, operands of an unknown type or outside the memory layout, operands that the controller model of the project does not have, calls and jumps to missing subroutines and displays, blocks that use missing Data Tables or columns, and simplified HMI elements. Each entry gives the subroutine and rung or the display, and the effect; "Show" opens the rung in the ladder view.
-- **Ladder interpreter:** contacts, coils, SET/RESET, timers, counters, comparisons, MOV, indirect addressing, vector operations (fill, copy, find, compare, min/max, with offsets), byte operations, bit and shift operations, bit/number and BCD conversions, integer and floating-point arithmetic and math, formula blocks, linearization, Data Tables (read row, write row, find row, copy rows; not the "Limit Rows" option), the slave side of the MODBUS blocks, jumps to labels, CALL/RET and Load HMI Display. Rungs follow the order of the code compiled by VisiLogic: contacts use the bit states from before the rung, while blocks and comparisons see the results of the blocks above them. The program is compiled once on load, and unsupported elements and runtime anomalies are reported without stopping the scan.
+- **Ladder interpreter:** contacts, coils, SET/RESET, timers, counters, comparisons, MOV, indirect addressing, vector operations (fill, copy, find, compare, min/max, with offsets), byte operations, bit and shift operations, bit/number and BCD conversions, integer and floating-point arithmetic and math, formula blocks, linearization, Data Tables (read row, write row, find row, copy rows; not the "Limit Rows" option), the MODBUS blocks of the slave and master side, jumps to labels, CALL/RET and Load HMI Display. Rungs follow the order of the code compiled by VisiLogic: contacts use the bit states from before the rung, while blocks and comparisons see the results of the blocks above them. The program is compiled once on load, and unsupported elements and runtime anomalies are reported without stopping the scan.
 - **Scan cycle** on a dedicated thread (default 25 ms): plant simulation → Modbus inputs → virtual inputs → input forces → system bits → real-time clock (SI 30–38) → HMI display status (SI 252 current, SI 251 previous, using the controller display numbers) → ladder → output forces → ASCII text refresh → trend samples → HMI display jumps.
 - **Retained memory and power loss:** MB, MI, ML, DW, MF, timers, counters and Data Tables are kept in a file per project, as the controller battery does, and restored when the same project is loaded again. The "Power off" button cuts the controller power, as a power failure does: the remaining operands are cleared, and PCOM clients and the masters of the program's MODBUS blocks are disconnected. The same button, now "Power on", switches it back on: a controller that was in RUN returns to RUN, and its first scan sets SB 2 again. RESET clears the whole memory, like *Initialize & Reset* in VisiLogic, and gives the Data Tables the values stored in the project (this effect on the tables is an assumption, not verified on a controller).
 - **Live ladder view:** energised wires, contacts, coils and blocks with the current operand values, one subroutine at a time.
@@ -25,6 +25,7 @@ Version 2 is a complete rewrite in **.NET 10 / WPF (MVVM)**. The previous .NET F
 - **PCOM Binary** on the same port, for messages with the PCOM/TCP header: reading operands of several types with one request (command 77) and reading and writing Data Tables (commands 4 and 68), up to 500 bytes per message. System floats (SF) are not available. The protocol description does not define the answer to a wrong request or to a write, so an error answer (command `0xFF`) and an empty write answer are assumptions.
 - **Modbus TCP server** on `127.0.0.1:502` by default, which exposes the controller terminals to an external plant simulation. See [Connecting Factory I/O](#connecting-factory-io).
 - **MODBUS slave of the ladder program** on `127.0.0.1:503` by default: the MODBUS Configuration, Scan and ScanEX blocks (serial and IP) answer external Modbus TCP masters with the operand map of the controller. See [MODBUS blocks of the program](#modbus-blocks-of-the-program).
+- **MODBUS master of the ladder program:** the blocks that read and write other slaves send Modbus TCP requests, but only to the slaves that you list in the configuration (none by default), never to the addresses stored in the project.
 - **Project profile (JSON):** the memory layout (operand counts of the V120, V130, V230, V260, V280, V290, V350, V430, V530, V560, V570, V700, V1040, V1210, SM35, SM43 and SM70, each count can be overridden), initial values, digital feedback with ON/OFF delays and first-order analog followers. Project-specific behaviour lives in the profile, never in the engine. See [`examples/profile-example.json`](examples/profile-example.json).
 - **Interface languages:** English, German and Polish. The program follows the Windows display language and uses English for any other one. See [Interface language](#interface-language).
 
@@ -66,6 +67,7 @@ In Visual Studio, set `VisionSimulator.App` as the startup project (F5 runs the 
 | `ProgramModbus:Enabled` / `ProgramModbus:BindAddress` / `ProgramModbus:Port` | `true` / `127.0.0.1` / `503` | Modbus TCP port of the MODBUS blocks of the program. It has no authentication either, so the same rule applies. |
 | `ProgramModbus:AnswerTimeoutMs` | `1000` | How long a request waits for the program to execute a Scan block. |
 | `ProgramModbus:MaxClients` / `ProgramModbus:IdleTimeoutSeconds` | `4` / `0` | As in the `Modbus` section. |
+| `ProgramModbus:Slaves` | empty | Slaves that the MODBUS blocks of the program may read and write. See [Master side](#master-side). |
 | `VisiLogicDatabase:Provider` | auto | Empty selects ACE 16.0 on x64 and Jet 4.0 on x86. |
 | `VisiLogicDatabase:Password` | VisiLogic default | Override the project database password only if needed. |
 | `Simulation:ScanIntervalMs` | `25` | Scan interval in milliseconds. |
@@ -109,6 +111,7 @@ The simulator is the Modbus TCP server and Factory I/O is the client. You need a
 This address map covers the I/O terminals only. The operand map of the controller is available on another port, described below.
 
 ## MODBUS blocks of the program
+### Slave side
 When the loaded program uses the MODBUS Configuration and Scan blocks, the simulated controller is a Modbus slave, and an external master (a SCADA system, a gateway or a test client) can connect to `127.0.0.1:503`. The status bar then shows the port as `MODBUS slave`.
 
 - **Answers come from the program**, as in the controller: the Configuration block must have been activated, and a Scan or ScanEX block must be executed. In STOP, or when the program skips the block, the master runs into its time-out. The reason is written to the "Log" tab.
@@ -118,7 +121,32 @@ When the loaded program uses the MODBUS Configuration and Scan blocks, the simul
 - **Address map:** the map with hexadecimal addresses for models with the X operands (for example MB `0000`, MI `0000`, ML `7000`) and the older decimal map for the V120, V230, V260, V280, V290 (monochrome) and V530 (for example ML `5100`).
 - **32-bit operands:** the address is the area start plus the operand number, and the length counts 16-bit registers (ML 101 = `7065` hexadecimal, length 2). The low register comes first, and SB 102 swaps the two registers.
 
-Not verified on a controller: the register order of MF, the effect of SB 102 on requests of a master, and the difference between Scan and ScanEX, which the simulator treats as the same block. The blocks of the master side (reading and writing other slaves) and Scan 32 are not supported yet and appear in the compatibility list.
+### Master side
+The blocks Read Coils, Read Inputs, Read Holding Registers, Read Input Registers, Force Coil, Force Coils, Preset Holding Register, Preset Holding Registers and Loopback Test (serial and IP) send their requests over Modbus TCP. The simulator connects only to the slaves listed in `ProgramModbus:Slaves`, for example in `appsettings.Local.json`:
+
+```json
+{
+  "ProgramModbus": {
+    "Slaves": [
+      { "SlaveId": 3, "Host": "127.0.0.1", "Port": 1502 },
+      { "SlaveId": 0, "Host": "127.0.0.1", "Port": 1503, "UnitId": 1 }
+    ]
+  }
+}
+```
+
+> **Warning:** the program really writes to these addresses. Enter the address of a real device only if you accept that a program under test may change its outputs and settings.
+
+- **`SlaveId`** is the number used by the program. For the MODBUS IP blocks it is the position in the slave list of the Configuration block, counted from 0. The addresses in that list are not used, because they usually belong to real devices.
+- **`UnitId`** is the unit number in the frame. Without it, it is the slave ID, and 255 for the MODBUS IP blocks.
+- **A slave that is not listed** never answers: the program gets a time-out, and the "Log" tab names the missing ID.
+- **Time-out and retries** come from the Configuration block, which must be scanned in every cycle. There are as many attempts as the number of retries plus one. One configuration handles one request at a time; blocks activated in the meantime are ignored.
+- **Status messages:** `0` success, `1`–`3` exception of the slave, `2` also an address out of range, `4` time-out of an attempt, `5` no answer to any attempt, `6` an answer that does not match the request, `8` wrong length, `9` slave ID 0 in a serial configuration.
+- **Broadcasts** (serial slave ID 0) are not sent.
+
+### Limitations
+- Scan 32, the blocks for mixed data, Data Tables and floats over MODBUS, and Read/Write Multiple Registers are not supported and appear in the compatibility list. So do the Ethernet blocks (card initialization, socket connect), so a program that waits for a connected socket does not start its MODBUS IP requests.
+- Not verified on a controller: the register order of MF, the effect of SB 102 on writing registers and on the slave side, the number of attempts, and the difference between Scan and ScanEX, which the simulator treats as the same block.
 
 ## Repository layout
 | Path | Content |

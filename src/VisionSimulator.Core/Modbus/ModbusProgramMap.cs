@@ -1,4 +1,3 @@
-using VisionSimulator.Core.Ladder;
 using VisionSimulator.Core.Memory;
 
 namespace VisionSimulator.Core.Modbus;
@@ -24,12 +23,7 @@ internal sealed record ModbusArea(
     ModbusAreaContent Content = ModbusAreaContent.Value)
 {
     /// <summary>Number of 16-bit registers of one operand.</summary>
-    public int WordsPerItem => Type switch
-    {
-        OperandType.T => 2,
-        OperandType.C => 1,
-        _ => RegisterBytes.Size(Type) / 2,
-    };
+    public int WordsPerItem => ModbusRegisters.WordsPerItem(Type);
 }
 
 /// <summary>Slave address map of the MODBUS function blocks: which operand a master reads or writes under an address.</summary>
