@@ -31,6 +31,10 @@ internal static class UnsupportedNames
         [1672] = "TCP Raw",
         [1688] = "Ping",
         [1816] = "DNS Resolver",
+        [160118] = "MODBUS Read/Write Mix",
+        [160120] = "MODBUS Read/Write Multiple Registers",
+        [160318] = "MODBUS IP Read/Write Mix",
+        [160320] = "MODBUS IP Read/Write Multiple Registers",
     };
 
     // FB block code = family number (full hundred) + function number within the family.

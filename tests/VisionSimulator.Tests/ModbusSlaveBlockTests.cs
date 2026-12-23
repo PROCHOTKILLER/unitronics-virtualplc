@@ -11,9 +11,11 @@ public sealed class ModbusSlaveBlockTests
     private const int Configuration = 160101;
     private const int Scan = 160102;
     private const int ScanEx = 160115;
+    private const int Scan32 = 160119;
     private const int IpConfiguration = 160301;
     private const int IpScan = 160302;
     private const int IpScanEx = 160315;
+    private const int IpScan32 = 160319;
 
     private const int ConfigureBit = 0;
     private const int ScanBit = 1;
@@ -29,6 +31,8 @@ public sealed class ModbusSlaveBlockTests
     [InlineData(Configuration, ScanEx)]
     [InlineData(IpConfiguration, IpScan)]
     [InlineData(IpConfiguration, IpScanEx)]
+    [InlineData(Configuration, Scan32)]
+    [InlineData(IpConfiguration, IpScan32)]
     public async Task Scan_AnswersRequestOfMaster(int configuration, int scan)
     {
         var h = Start(MainProject(ConfigurationRung(configuration, networkId: 3), ScanRung(scan)));
@@ -42,6 +46,21 @@ public sealed class ModbusSlaveBlockTests
         Assert.Equal(7, h.Number(OperandType.MI, 5));
         Assert.Empty(h.Interpreter.UnsupportedElementTypes);
         Assert.Equal(0, h.Interpreter.AnomalyCount);
+    }
+
+    [Theory]
+    [InlineData(Scan, 2)]
+    [InlineData(ScanEx, 2)]
+    [InlineData(Scan32, 1)]
+    public async Task LongOperand_IsAddressedAsTheBlockRequires(int scan, int expectedIndex)
+    {
+        var h = Start(MainProject(ConfigurationRung(Configuration, networkId: 3), ScanRung(scan)));
+        var request = Request(3, "1070020002" + "04" + "00070000");
+
+        h.Scan();
+
+        AssertAnswer("1070020002", await request);
+        Assert.Equal(7, h.Number(OperandType.ML, expectedIndex));
     }
 
     [Fact]

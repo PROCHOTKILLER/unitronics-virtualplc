@@ -4,7 +4,7 @@ A desktop Soft-PLC and HMI simulator for **Unitronics Vision** controllers (defa
 
 Version 2 is a complete rewrite in **.NET 10 / WPF (MVVM)**. The previous .NET Framework 4.0 line (tags `v0.0.3`–`v0.0.17`) is preserved on the [`legacy/net40`](../../tree/legacy/net40) branch.
 
-![Version](https://img.shields.io/badge/version-v0.3.9-green.svg)
+![Version](https://img.shields.io/badge/version-v0.3.10-green.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20x86-lightgrey.svg)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4.svg)
 
@@ -21,10 +21,10 @@ Version 2 is a complete rewrite in **.NET 10 / WPF (MVVM)**. The previous .NET F
 - **Virtual I/O panel:** the inputs and outputs of the CPU and its expansion modules, read from the project hardware configuration. Digital inputs can be switched or held down like a push button (also for NC contacts). Inputs marked "NC" are remembered with the project and set to 1 when it is loaded or with one button ("NC inputs = 1"). Analog and temperature inputs have a slider and a raw value field with the value in V, mA or degrees, and outputs show their live state and can be forced. A value set by hand takes precedence over the plant model until it is released.
 - **Operand table:** built automatically from the project (described operands, ladder operands and HMI operands). It has filters, LAD/HMI usage counts, bit toggling, forcing and register writes.
 - **Force table** for bit operands, which take precedence over the ladder and the plant model.
-- **PCOM ASCII server** on TCP, `127.0.0.1:20256` by default. It answers in the frame format of the controller (the reply repeats the first two characters of the command), so PCOM clients can be tested without hardware. It reads and writes bits, integers, longs, double words and MF, reads the bits, current and preset values of timers and counters, reads and sets the real-time clock (`RC`/`SC`, kept as an offset, the PC clock is never changed), and handles run, stop, reset (`CCE`, retained memory is kept) and initialize (`CCI`, everything is cleared). `ID` returns the model code of the loaded project for the V350, V570-57-C30 and V290-19-C30, with an assumed OS version; for other models it returns `virtual`.
+- **PCOM ASCII server** on TCP, `127.0.0.1:20256` by default. It answers in the frame format of the controller (the reply repeats the first two characters of the command), so PCOM clients can be tested without hardware. It reads and writes bits, integers, longs, double words and MF, reads the bits, current and preset values of timers and counters, reads and sets the real-time clock (`RC`/`SC`, kept as an offset, the PC clock is never changed) and the Unit ID (`UG`/`US`, SI 8; the data format of these two commands is an assumption), and handles run, stop, reset (`CCE`, retained memory is kept) and initialize (`CCI`, everything is cleared). `ID` returns the model code of the loaded project for the V350, V570-57-C30 and V290-19-C30, with an assumed OS version; for other models it returns `virtual`.
 - **PCOM Binary** on the same port, for messages with the PCOM/TCP header: reading operands of several types with one request (command 77) and reading and writing Data Tables (commands 4 and 68), up to 500 bytes per message. System floats (SF) are not available. The protocol description does not define the answer to a wrong request or to a write, so an error answer (command `0xFF`) and an empty write answer are assumptions.
 - **Modbus TCP server** on `127.0.0.1:502` by default, which exposes the controller terminals to an external plant simulation. See [Connecting Factory I/O](#connecting-factory-io).
-- **MODBUS slave of the ladder program** on `127.0.0.1:503` by default: the MODBUS Configuration, Scan and ScanEX blocks (serial and IP) answer external Modbus TCP masters with the operand map of the controller. See [MODBUS blocks of the program](#modbus-blocks-of-the-program).
+- **MODBUS slave of the ladder program** on `127.0.0.1:503` by default: the MODBUS Configuration, Scan, ScanEX and Scan 32 blocks (serial and IP) answer external Modbus TCP masters with the operand map of the controller. See [MODBUS blocks of the program](#modbus-blocks-of-the-program).
 - **MODBUS master of the ladder program:** the blocks that read and write other slaves send Modbus TCP requests, but only to the slaves that you list in the configuration (none by default), never to the addresses stored in the project.
 - **Project profile (JSON):** the memory layout (operand counts of the V120, V130, V230, V260, V280, V290, V350, V430, V530, V560, V570, V700, V1040, V1210, SM35, SM43 and SM70, each count can be overridden), initial values, digital feedback with ON/OFF delays and first-order analog followers. Project-specific behaviour lives in the profile, never in the engine. See [`examples/profile-example.json`](examples/profile-example.json).
 - **Interface languages:** English, German and Polish. The program follows the Windows display language and uses English for any other one. See [Interface language](#interface-language).
@@ -114,15 +114,16 @@ This address map covers the I/O terminals only. The operand map of the controlle
 ### Slave side
 When the loaded program uses the MODBUS Configuration and Scan blocks, the simulated controller is a Modbus slave, and an external master (a SCADA system, a gateway or a test client) can connect to `127.0.0.1:503`. The status bar then shows the port as `MODBUS slave`.
 
-- **Answers come from the program**, as in the controller: the Configuration block must have been activated, and a Scan or ScanEX block must be executed. In STOP, or when the program skips the block, the master runs into its time-out. The reason is written to the "Log" tab.
+- **Answers come from the program**, as in the controller: the Configuration block must have been activated, and a Scan, ScanEX or Scan 32 block must be executed. In STOP, or when the program skips the block, the master runs into its time-out. The reason is written to the "Log" tab.
 - **The unit ID** of the request must be the Network ID of the Configuration block. Unit `0` is a broadcast: it is executed, but not answered.
 - **Serial configurations** (RS232/RS485) answer on the same TCP port, because the simulator has no serial ports. The port and COM Init settings have no effect.
-- **Functions:** 1–6, 8 (loopback, subfunction 0), 15 and 16.
+- **Functions:** 1–6, 8 (loopback, subfunction 0), 15, 16, 23 (up to 125 registers read and 121 written; the write comes first) and 100 for Data Tables (see [Master side](#master-side)).
 - **Address map:** the map with hexadecimal addresses for models with the X operands (for example MB `0000`, MI `0000`, ML `7000`) and the older decimal map for the V120, V230, V260, V280, V290 (monochrome) and V530 (for example ML `5100`).
 - **32-bit operands:** the address is the area start plus the operand number, and the length counts 16-bit registers (ML 101 = `7065` hexadecimal, length 2). The low register comes first, and SB 102 swaps the two registers.
+- **Scan 32:** a 32-bit operand takes two addresses, as SCADA systems expect: ML 0 = `7000`, ML 1 = `7002` hexadecimal. An odd offset gives exception 2. The other areas are the same as in Scan.
 
 ### Master side
-The blocks Read Coils, Read Inputs, Read Holding Registers, Read Input Registers, Force Coil, Force Coils, Preset Holding Register, Preset Holding Registers and Loopback Test (serial and IP) send their requests over Modbus TCP. The simulator connects only to the slaves listed in `ProgramModbus:Slaves`, for example in `appsettings.Local.json`:
+The blocks Read Coils, Read Inputs, Read Holding Registers, Read Input Registers, Read Floating Point Registers (functions 3 and 4), Force Coil, Force Coils, Preset Holding Register, Preset Holding Registers, Preset Float Registers, Read and Write Data Tables and Loopback Test (serial and IP) send their requests over Modbus TCP. The simulator connects only to the slaves listed in `ProgramModbus:Slaves`, for example in `appsettings.Local.json`:
 
 ```json
 {
@@ -142,6 +143,8 @@ The blocks Read Coils, Read Inputs, Read Holding Registers, Read Input Registers
 - **A slave that is not listed** never answers: the program gets a time-out, and the "Log" tab names the missing ID.
 - **Time-out and retries** come from the Configuration block, which must be scanned in every cycle. There are as many attempts as the number of retries plus one. One configuration handles one request at a time; blocks activated in the meantime are ignored.
 - **Status messages:** `0` success, `1`–`3` exception of the slave, `2` also an address out of range, `4` time-out of an attempt, `5` no answer to any attempt, `6` an answer that does not match the request, `8` wrong length, `9` slave ID 0 in a serial configuration.
+- **Floats:** the length counts 16-bit registers, two for each value, so it must be even. The values read are rounded to whole numbers, unless the target is an MF; the values written are converted from the operands of the master.
+- **Data Tables:** the vendor does not publish the frame of these two blocks, so the simulator uses its own one (function 100). They work only between two simulators; a real slave rejects them with exception 1. The addresses count bytes of the whole Data Table area, up to 242 bytes in one request.
 - **Broadcasts** (serial slave ID 0) are not sent.
 
 ### Ethernet blocks
@@ -152,9 +155,9 @@ Card Init, Socket Init, TCP Connect, TCP Close, Set PLC Name and, for the V700, 
 - **Errors:** an address, subnet mask or gateway that starts with `0` is rejected and counted in SDW 39, as in the controller.
 
 ### Limitations
-- Scan 32, the blocks for mixed data, Data Tables and floats over MODBUS, and Read/Write Multiple Registers are not supported and appear in the compatibility list.
+- The master blocks Read/Write Mix and Read/Write Multiple Registers are not supported and appear in the compatibility list. The slave side answers function 23.
 - Sockets for other protocols (PCOM, UDP Raw, TCP Raw, http, ping) are initialized but never connected, and Read Socket Status knows only the parameters 21, 22, 38, 41 and 42.
-- Not verified on a controller: the register order of MF, the effect of SB 102 on writing registers and on the slave side, the number of attempts, and the difference between Scan and ScanEX, which the simulator treats as the same block.
+- Not verified on a controller: the register order of MF, the effect of SB 102 on writing registers and on the slave side, the addresses of Scan 32 (taken from the vendor help, which counts registers from 1), the number of attempts, and the difference between Scan and ScanEX, which the simulator treats as the same block.
 
 ## Repository layout
 | Path | Content |

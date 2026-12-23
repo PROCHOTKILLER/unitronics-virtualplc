@@ -8,7 +8,7 @@ namespace VisionSimulator.Core.Ladder;
 
 /// <summary>
 /// MODBUS function blocks of the master side in the serial (1601xx) and IP (1603xx) families: reading and writing the
-/// coils and registers of a slave, and the loopback test.
+/// coils, registers, floating-point registers and Data Tables of a slave, and the loopback test.
 /// </summary>
 /// <remarks>
 /// [ARCHITECTURE AND ADR]
@@ -46,6 +46,11 @@ internal static class ModbusMasterInstructions
             yield return Block(family, 11, $"{prefix}-LOOPBACK", 4, Loopback);
             yield return Block(family, 5, $"{prefix}-FORCE-COILS", 7, WriteBits);
             yield return Block(family, 8, $"{prefix}-PRESET-REGS", 7, WriteRegisters);
+            yield return Block(family, 9, $"{prefix}-READ-FLOATS", 7, static (e, x) => ReadFloats(3, e, x));
+            yield return Block(family, 13, $"{prefix}-READ-INPUT-FLOATS", 7, static (e, x) => ReadFloats(4, e, x));
+            yield return Block(family, 10, $"{prefix}-PRESET-FLOATS", 7, WriteFloats);
+            yield return Block(family, 16, $"{prefix}-READ-DT", 9, ReadDataTable);
+            yield return Block(family, 17, $"{prefix}-WRITE-DT", 9, WriteDataTable);
         }
     }
 
@@ -304,6 +309,137 @@ internal static class ModbusMasterInstructions
         }
 
         return new Preparation(status, pdu);
+    }
+
+    // [INTENT AND RATIONALE]
+    // The slave keeps floats, and the master integers: the vendor help rounds the values "to the nearest whole value".
+    // The length counts 16-bit registers, two for every float. An MF as the target is not in the help; it keeps the
+    // fraction.
+    private static Preparation ReadFloats(byte function, CompiledElement element, LadderExecution execution)
+    {
+        var start = execution.ReadLong(element.Operands[1]);
+        var count = execution.ReadLong(element.Operands[2]);
+        var status = CheckFloatRange(start, count, MaxReadRegisters);
+        if (status != ModbusMasterStatus.Success)
+        {
+            return new Preparation(status);
+        }
+
+        var items = (int)count / 2;
+        if (!VectorInstructions.TryRange(element, execution, element.Operands[3], 0, items, out var first))
+        {
+            return new Preparation(ModbusMasterStatus.IllegalAddress);
+        }
+
+        if (RegisterBytes.Size(first.Type) == 0)
+        {
+            return InvalidOperand(element, execution);
+        }
+
+        return new Preparation(
+            ModbusMasterStatus.Success,
+            ModbusMasterPdu.Create(function, (int)start, (int)count),
+            (memory, answer) =>
+            {
+                var transposed = ModbusRegisters.IsTransposed(memory);
+                for (var i = 0; i < items; i++)
+                {
+                    double value = BitConverter.UInt32BitsToSingle(ModbusRegisters.ReadLong(answer.AsSpan(2 + (i * 4)), transposed));
+                    VectorInstructions.WriteReal(
+                        memory,
+                        VectorInstructions.At(first, i),
+                        first.Type == OperandType.MF ? value : Math.Round(value, MidpointRounding.AwayFromZero));
+                }
+            });
+    }
+
+    private static Preparation WriteFloats(CompiledElement element, LadderExecution execution)
+    {
+        var start = execution.ReadLong(element.Operands[1]);
+        var count = execution.ReadLong(element.Operands[3]);
+        var status = CheckFloatRange(start, count, ModbusPdu.MaxWriteRegisters);
+        if (status != ModbusMasterStatus.Success)
+        {
+            return new Preparation(status);
+        }
+
+        var items = (int)count / 2;
+        if (!VectorInstructions.TryRange(element, execution, element.Operands[2], 0, items, out var first))
+        {
+            return new Preparation(ModbusMasterStatus.IllegalAddress);
+        }
+
+        if (first.Type.IsBit())
+        {
+            return InvalidOperand(element, execution);
+        }
+
+        var pdu = ModbusMasterPdu.CreateWriteMany(16, (int)start, (int)count, (int)count * 2);
+        var data = pdu.AsSpan(ModbusMasterPdu.WriteDataOffset);
+        var transposed = ModbusRegisters.IsTransposed(execution.Memory);
+        for (var i = 0; i < items; i++)
+        {
+            var value = (float)VectorInstructions.ReadReal(execution.Memory, VectorInstructions.At(first, i));
+            ModbusRegisters.WriteLong(data[(i * 4)..], BitConverter.SingleToUInt32Bits(value), transposed);
+        }
+
+        return new Preparation(status, pdu);
+    }
+
+    private static ModbusMasterStatus CheckFloatRange(long start, long count, int maxCount) =>
+        count % 2 == 0 ? CheckRange(start, count, maxCount) : ModbusMasterStatus.IllegalMasterQuantity;
+
+    private static Preparation ReadDataTable(CompiledElement element, LadderExecution execution)
+    {
+        var status = ReadDataTableRange(element, execution, out var slaveStart, out var masterStart, out var count);
+        return status == ModbusMasterStatus.Success
+            ? new Preparation(
+                status,
+                ModbusDataTablePdu.CreateRead(slaveStart, count),
+                (memory, answer) => ModbusDataTablePdu.DataOf(answer).CopyTo(memory.DataTables.Cells[masterStart..]))
+            : new Preparation(status);
+    }
+
+    private static Preparation WriteDataTable(CompiledElement element, LadderExecution execution)
+    {
+        var status = ReadDataTableRange(element, execution, out var slaveStart, out var masterStart, out var count);
+        return status == ModbusMasterStatus.Success
+            ? new Preparation(
+                status,
+                ModbusDataTablePdu.CreateWrite(slaveStart, execution.Memory.DataTables.Cells.Slice(masterStart, count)))
+            : new Preparation(status);
+    }
+
+    // [ALGORITHM AND MATH]
+    // Operands: slave start, slave offset, master start, master offset, length. All of them count bytes of the whole
+    // Data Table area, without reference to the structure of the tables.
+    private static ModbusMasterStatus ReadDataTableRange(
+        CompiledElement element,
+        LadderExecution execution,
+        out int slaveStart,
+        out int masterStart,
+        out int count)
+    {
+        slaveStart = 0;
+        masterStart = 0;
+        count = 0;
+        var length = execution.ReadLong(element.Operands[5]);
+        if (length is < 1 or > ModbusDataTablePdu.MaxBytes)
+        {
+            return ModbusMasterStatus.IllegalMasterQuantity;
+        }
+
+        var slave = execution.ReadLong(element.Operands[1]) + execution.ReadLong(element.Operands[2]);
+        var master = execution.ReadLong(element.Operands[3]) + execution.ReadLong(element.Operands[4]);
+        if (slave is < 0 or > int.MaxValue || !ModbusDataTablePdu.Contains(execution.Memory.DataTables, master, (int)length))
+        {
+            return ModbusMasterStatus.IllegalAddress;
+        }
+
+        slaveStart = (int)slave;
+        masterStart = (int)master;
+        count = (int)length;
+        return ModbusMasterStatus.Success;
     }
 
     private static Preparation InvalidOperand(CompiledElement element, LadderExecution execution)

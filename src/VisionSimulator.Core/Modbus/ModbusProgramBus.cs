@@ -102,12 +102,16 @@ public sealed class ModbusProgramBus
     }
 
     /// <summary>Answers the waiting requests addressed to the given configuration.</summary>
+    /// <param name="instance">Configuration of the Scan block.</param>
+    /// <param name="memory">Memory of the controller.</param>
+    /// <param name="map">Address map of the controller.</param>
+    /// <param name="scan32">Whether the block is Scan 32, in which a 32-bit operand takes two addresses.</param>
     /// <returns>Number of executed requests and number of answers; a broadcast has no answer.</returns>
     /// <remarks>
     /// [WARNINGS AND CONSEQUENCES]
     /// Called on the scan thread under <see cref="PlcMemory.SyncRoot"/>.
     /// </remarks>
-    internal (int Received, int Sent) Answer(ModbusInstance instance, PlcMemory memory, ModbusProgramMap map)
+    internal (int Received, int Sent) Answer(ModbusInstance instance, PlcMemory memory, ModbusProgramMap map, bool scan32)
     {
         lock (_gate)
         {
@@ -137,7 +141,7 @@ public sealed class ModbusProgramBus
                 _pending.RemoveAt(index);
                 received++;
                 sent += outcome == ModbusProgramOutcome.Answered ? 1 : 0;
-                var pdu = ModbusProgramRequest.Execute(request.Pdu.Span, memory, map);
+                var pdu = ModbusProgramRequest.Execute(request.Pdu.Span, memory, map, scan32);
                 request.Completion.TrySetResult(outcome == ModbusProgramOutcome.Answered
                     ? new ModbusProgramReply(outcome, pdu)
                     : new ModbusProgramReply(outcome, default));

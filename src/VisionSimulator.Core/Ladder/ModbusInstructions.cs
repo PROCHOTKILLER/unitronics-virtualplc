@@ -5,8 +5,8 @@ using VisionSimulator.Core.Resources;
 namespace VisionSimulator.Core.Ladder;
 
 /// <summary>
-/// MODBUS function blocks shared by both sides or used by the slave side: Configuration, Scan and ScanEX in the serial
-/// (1601xx) and IP (1603xx) families, and COM Init (1400).
+/// MODBUS function blocks shared by both sides or used by the slave side: Configuration, Scan, ScanEX and Scan 32 in the
+/// serial (1601xx) and IP (1603xx) families, and COM Init (1400).
 /// </summary>
 /// <remarks>
 /// [ARCHITECTURE AND ADR]
@@ -25,6 +25,7 @@ internal static class ModbusInstructions
     private const int ConfigurationBlock = 1;
     private const int ScanBlock = 2;
     private const int ScanExBlock = 15;
+    private const int Scan32Block = 19;
 
     private const int PortOperand = 0;
     private const int NetworkIdOperand = 1;
@@ -45,8 +46,9 @@ internal static class ModbusInstructions
         foreach (var (family, prefix) in new[] { (SerialFamily, "MB"), (IpFamily, "MBIP") })
         {
             yield return Block(family, ConfigurationBlock, $"{prefix}-CFG", Configure);
-            yield return Block(family, ScanBlock, $"{prefix}-SCAN", WithPower(Scan));
-            yield return Block(family, ScanExBlock, $"{prefix}-SCANEX", WithPower(Scan));
+            yield return Block(family, ScanBlock, $"{prefix}-SCAN", WithPower(static (e, x) => Scan(e, x)));
+            yield return Block(family, ScanExBlock, $"{prefix}-SCANEX", WithPower(static (e, x) => Scan(e, x)));
+            yield return Block(family, Scan32Block, $"{prefix}-SCAN32", WithPower(static (e, x) => Scan(e, x, scan32: true)));
         }
     }
 
@@ -129,7 +131,7 @@ internal static class ModbusInstructions
     // [INTENT AND RATIONALE]
     // Scan and ScanEX differ in the controller in the handling of odd addresses in the 32-bit areas. The vendor help
     // contradicts the vendor examples there, so both blocks follow the examples (see ModbusProgramMap).
-    private static void Scan(CompiledElement element, LadderExecution execution)
+    private static void Scan(CompiledElement element, LadderExecution execution, bool scan32 = false)
     {
         if (execution.Modbus is not { } bus)
         {
@@ -137,7 +139,7 @@ internal static class ModbusInstructions
         }
 
         var instance = InstanceOf(element);
-        var (received, sent) = bus.Answer(instance, execution.Memory, execution.ModbusMap);
+        var (received, sent) = bus.Answer(instance, execution.Memory, execution.ModbusMap, scan32);
         if (received > 0)
         {
             execution.Ethernet.CountTraffic(execution.Memory, instance, sent, received, isSlave: true);

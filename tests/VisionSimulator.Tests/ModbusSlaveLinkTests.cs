@@ -14,6 +14,7 @@ public sealed class ModbusSlaveLinkTests
     private const byte SlaveId = 3;
     private const int StartBit = 0;
     private const int InProgressBit = 20;
+    private const int MfArea = 0x4000;
 
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
     private static readonly byte[] WriteRequest = [6, 0, 5, 0, 7];
@@ -189,6 +190,67 @@ public sealed class ModbusSlaveLinkTests
         pair.AssertAnswered(status: 0);
     }
 
+    // The vendor help: the master keeps the values as integers, rounded to the nearest whole value.
+    [Theory]
+    [InlineData(160109, false)]
+    [InlineData(160113, false)]
+    [InlineData(160109, true)]
+    public async Task ReadFloats_RoundsValuesOfSlave(int opcode, bool transposed)
+    {
+        await using var pair = await ControllerPair.StartAsync(
+            opcode, Const(SlaveId), Const(MfArea + 10), Const(6), Mem(OperandType.MI, 100));
+        pair.Slave.Memory.SetFloat(10, 12.5f);
+        pair.Slave.Memory.SetFloat(11, -7.4f);
+        pair.Slave.Memory.SetFloat(12, float.NaN);
+        pair.Master.SetNumber(OperandType.MI, 102, 55);
+        pair.Slave.SetBit(OperandType.SB, 102, transposed);
+        pair.Master.SetBit(OperandType.SB, 102, transposed);
+
+        await pair.RunRequestAsync();
+
+        pair.AssertAnswered(status: 0);
+        Assert.Equal(13, pair.Master.Number(OperandType.MI, 100));
+        Assert.Equal(-7, pair.Master.Number(OperandType.MI, 101));
+        Assert.Equal(0, pair.Master.Number(OperandType.MI, 102));
+    }
+
+    [Fact]
+    public async Task PresetFloats_WritesIntegersAsFloats()
+    {
+        await using var pair = await ControllerPair.StartAsync(
+            160110, Const(SlaveId), Const(MfArea + 10), Mem(OperandType.MI, 100), Const(4));
+        pair.Master.SetNumber(OperandType.MI, 100, 12);
+        pair.Master.SetNumber(OperandType.MI, 101, -3);
+
+        await pair.RunRequestAsync();
+
+        pair.AssertAnswered(status: 0);
+        Assert.Equal(12f, pair.Slave.Memory.GetFloat(10));
+        Assert.Equal(-3f, pair.Slave.Memory.GetFloat(11));
+    }
+
+    [Theory]
+    [InlineData(160116)]
+    [InlineData(160117)]
+    public async Task DataTableBlocks_CopyBytesBetweenControllers(int opcode)
+    {
+        await using var pair = await ControllerPair.StartAsync(
+            opcode, Const(SlaveId), Const(4), Const(2), Const(1), Const(2), Const(3));
+        pair.Master.Memory.DataTables.Load(Table([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]));
+        pair.Slave.Memory.DataTables.Load(Table([11, 12, 13, 14, 15, 16, 17, 18, 19, 20]));
+
+        await pair.RunRequestAsync();
+
+        pair.AssertAnswered(status: 0);
+        var isRead = opcode == 160116;
+        Assert.Equal(
+            isRead ? [1, 2, 3, 17, 18, 19, 7, 8, 9, 10] : (byte[])[1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            pair.Master.Memory.DataTables.Capture().ToArray());
+        Assert.Equal(
+            isRead ? [11, 12, 13, 14, 15, 16, 17, 18, 19, 20] : (byte[])[11, 12, 13, 14, 15, 16, 4, 5, 6, 20],
+            pair.Slave.Memory.DataTables.Capture().ToArray());
+    }
+
     [Fact]
     public async Task ExceptionOfSlave_GivesStatusAndLeavesMemory()
     {
@@ -202,6 +264,9 @@ public sealed class ModbusSlaveLinkTests
         pair.AssertAnswered(status: 2);
         Assert.Equal(55, pair.Master.Number(OperandType.MI, 100));
     }
+
+    private static DataTableSet Table(byte[] cells) => DataTableTestKit.Tables(
+        cells, new DataTableTestKit.Table(1, cells.Length / 2, new DataTableTestKit.Column(1, 3, 2)));
 
     private static ModbusSlaveLink CreateLink(int port) =>
         new(new ProgramModbusOptions { Slaves = { new ProgramModbusSlave { SlaveId = SlaveId, Port = port } } });

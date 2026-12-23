@@ -12,6 +12,10 @@ public sealed class ModbusMasterBlockTests
     private const int Configuration = 160101;
     private const int ReadHolding = 160106;
     private const int PresetRegisters = 160108;
+    private const int ReadFloats = 160109;
+    private const int PresetFloats = 160110;
+    private const int ReadDataTable = 160116;
+    private const int WriteDataTable = 160117;
     private const int IpConfiguration = 160301;
     private const int IpReadHolding = 160306;
 
@@ -121,6 +125,66 @@ public sealed class ModbusMasterBlockTests
         AssertResult(h, expectedStatus, sessions: expectedStatus == 0 ? 1 : 0, inProgress: expectedStatus == 0);
     }
 
+    [Theory]
+    [InlineData(ReadFloats, 2, 0)]
+    [InlineData(ReadFloats, 124, 0)]
+    [InlineData(ReadFloats, 126, 8)]
+    [InlineData(ReadFloats, 3, 8)]
+    [InlineData(ReadFloats, 0, 8)]
+    [InlineData(PresetFloats, 122, 0)]
+    [InlineData(PresetFloats, 124, 8)]
+    [InlineData(PresetFloats, 1, 8)]
+    public void Floats_LengthCountsPairsOfRegisters(int opcode, int length, int expectedStatus)
+    {
+        ElementOperand[] vector = opcode == ReadFloats
+            ? [Const(length), Mem(OperandType.MI, 100)]
+            : [Mem(OperandType.MI, 100), Const(length)];
+        var h = Start(MainProject(
+            ConfigurationRung(Configuration),
+            Rung(
+                Linear(3, 200, Mem(OperandType.MB, StartBit)),
+                WithInstance(Linear(4, opcode, [Const(3), Const(0), .. vector, .. Results()])))));
+
+        Pulse(h, StartBit);
+
+        AssertResult(h, expectedStatus, sessions: expectedStatus == 0 ? 1 : 0, inProgress: expectedStatus == 0);
+    }
+
+    // The test table has 300 bytes.
+    [Theory]
+    [InlineData(ReadDataTable, 0, 0, 58, 242, 0)]
+    [InlineData(ReadDataTable, 0, 1, 58, 242, 2)]
+    [InlineData(ReadDataTable, 0, 0, 0, 243, 8)]
+    [InlineData(ReadDataTable, 0, 0, 0, 0, 8)]
+    [InlineData(ReadDataTable, -1, 0, 0, 1, 2)]
+    [InlineData(ReadDataTable, 0, -1, 0, 1, 2)]
+    [InlineData(WriteDataTable, 100000, 0, 299, 1, 0)]
+    [InlineData(WriteDataTable, 0, 0, 299, 2, 2)]
+    public void DataTableBlocks_CheckBytesOfMaster(
+        int opcode,
+        int slaveStart,
+        int masterStart,
+        int masterOffset,
+        int length,
+        int expectedStatus)
+    {
+        ElementOperand[] range = [Const(slaveStart), Const(0), Const(masterStart), Const(masterOffset), Const(length)];
+        var project = MainProject(
+            ConfigurationRung(Configuration),
+            Rung(
+                Linear(3, 200, Mem(OperandType.MB, StartBit)),
+                WithInstance(Linear(4, opcode, [Const(3), .. range, .. Results()]))));
+        var h = Start(project with
+        {
+            DataTables = DataTableTestKit.Tables(null, new DataTableTestKit.Table(1, 150, new DataTableTestKit.Column(1, 3, 2))),
+        });
+
+        Pulse(h, StartBit);
+
+        AssertResult(h, expectedStatus, sessions: expectedStatus == 0 ? 1 : 0, inProgress: expectedStatus == 0);
+        Assert.Empty(h.Interpreter.UnsupportedElementTypes);
+    }
+
     [Fact]
     public void SecondRequest_DuringSession_IsIgnored()
     {
@@ -181,6 +245,11 @@ public sealed class ModbusMasterBlockTests
     [InlineData("0600050007", "0600050008", 6)]
     [InlineData("100005000102000A", "1000050001", 0)]
     [InlineData("100005000102000A", "1000050002", 6)]
+    [InlineData("64000000000202", "64000000000202AABB", 0)]
+    [InlineData("64000000000202", "64000000000202AA", 6)]
+    [InlineData("64000000000202", "64000000000302AABB", 6)]
+    [InlineData("64010000000202AABB", "64010000000202", 0)]
+    [InlineData("64000000000202", "E401", 1)]
     [InlineData("0300000002", "8301", 1)]
     [InlineData("0300000002", "8302", 2)]
     [InlineData("0300000002", "8303", 3)]

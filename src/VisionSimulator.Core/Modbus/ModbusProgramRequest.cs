@@ -13,9 +13,14 @@ namespace VisionSimulator.Core.Modbus;
 internal static class ModbusProgramRequest
 {
     private const int DiagnosticsHeaderLength = 3;
+    private const int ReadHeaderLength = 5;
 
     /// <summary>Returns the response PDU (also an exception) for a non-empty request PDU.</summary>
-    public static byte[] Execute(ReadOnlySpan<byte> request, PlcMemory memory, ModbusProgramMap map)
+    /// <param name="request">Request PDU.</param>
+    /// <param name="memory">Memory of the controller.</param>
+    /// <param name="map">Address map of the controller.</param>
+    /// <param name="scan32">Whether a 32-bit operand takes two addresses (Scan 32).</param>
+    public static byte[] Execute(ReadOnlySpan<byte> request, PlcMemory memory, ModbusProgramMap map, bool scan32 = false)
     {
         if (request.IsEmpty)
         {
@@ -26,12 +31,14 @@ internal static class ModbusProgramRequest
         var error = request[0] switch
         {
             1 or 2 => ReadBits(request, memory, map, out response),
-            3 or 4 => ReadRegisters(request, memory, map, out response),
+            3 or 4 => ReadRegisters(request, memory, map, scan32, out response),
             5 => WriteSingleBit(request, memory, map),
-            6 => WriteSingleRegister(request, memory, map),
+            6 => WriteSingleRegister(request, memory, map, scan32),
             8 => Loopback(request),
             15 => WriteBits(request, memory, map),
-            16 => WriteRegisters(request, memory, map),
+            16 => WriteRegisters(request, ModbusPdu.MaxWriteRegisters, memory, map, scan32),
+            23 => WriteAndReadRegisters(request, memory, map, scan32, out response),
+            ModbusDataTablePdu.Function => ModbusDataTablePdu.Execute(request, memory.DataTables, out response),
             _ => ModbusExceptionCode.IllegalFunction,
         };
 
@@ -72,16 +79,17 @@ internal static class ModbusProgramRequest
         ReadOnlySpan<byte> request,
         PlcMemory memory,
         ModbusProgramMap map,
+        bool scan32,
         out byte[]? response)
     {
         response = null;
-        if (request.Length != 5)
+        if (request.Length != ReadHeaderLength)
         {
             return ModbusExceptionCode.IllegalDataValue;
         }
 
-        var (start, count) = ModbusPdu.ReadPair(request[1..]);
-        var area = map.FindRegisters(memory, start, out var available);
+        var (address, count) = ModbusPdu.ReadPair(request[1..]);
+        var area = map.FindRegisters(memory, address, scan32, out var start, out var available);
         var error = CheckRegisters(area, count, ModbusPdu.MaxReadRegisters, available);
         if (error != ModbusExceptionCode.None)
         {
@@ -132,7 +140,11 @@ internal static class ModbusProgramRequest
         return ModbusExceptionCode.None;
     }
 
-    private static ModbusExceptionCode WriteSingleRegister(ReadOnlySpan<byte> request, PlcMemory memory, ModbusProgramMap map)
+    private static ModbusExceptionCode WriteSingleRegister(
+        ReadOnlySpan<byte> request,
+        PlcMemory memory,
+        ModbusProgramMap map,
+        bool scan32)
     {
         if (request.Length != 5)
         {
@@ -140,11 +152,11 @@ internal static class ModbusProgramRequest
         }
 
         var (address, value) = ModbusPdu.ReadPair(request[1..]);
-        var area = map.FindRegisters(memory, address, out var available);
+        var area = map.FindRegisters(memory, address, scan32, out var first, out var available);
         var error = CheckRegisters(area, 1, 1, available);
         if (error == ModbusExceptionCode.None)
         {
-            Write(memory, area, address, (uint)value);
+            Write(memory, area, first, (uint)value);
         }
 
         return error;
@@ -172,15 +184,20 @@ internal static class ModbusProgramRequest
         return ModbusExceptionCode.None;
     }
 
-    private static ModbusExceptionCode WriteRegisters(ReadOnlySpan<byte> request, PlcMemory memory, ModbusProgramMap map)
+    private static ModbusExceptionCode WriteRegisters(
+        ReadOnlySpan<byte> request,
+        int maxCount,
+        PlcMemory memory,
+        ModbusProgramMap map,
+        bool scan32)
     {
-        if (!ModbusPdu.TryReadWriteMany(request, bitsPerItem: 16, out var start, out var count, out var values))
+        if (!ModbusPdu.TryReadWriteMany(request, bitsPerItem: 16, out var address, out var count, out var values))
         {
             return ModbusExceptionCode.IllegalDataValue;
         }
 
-        var area = map.FindRegisters(memory, start, out var available);
-        var error = CheckRegisters(area, count, ModbusPdu.MaxWriteRegisters, available);
+        var area = map.FindRegisters(memory, address, scan32, out var start, out var available);
+        var error = CheckRegisters(area, count, maxCount, available);
         if (error != ModbusExceptionCode.None)
         {
             return error;
@@ -200,6 +217,33 @@ internal static class ModbusProgramRequest
         }
 
         return ModbusExceptionCode.None;
+    }
+
+    // [ALGORITHM AND MATH]
+    // Function 23: the header of a read (function code, address, length) followed by the fields of function 16 without
+    // its code. The standard requires the write before the read; the read is checked first, so that a request with a wrong
+    // read range changes nothing.
+    private static ModbusExceptionCode WriteAndReadRegisters(
+        ReadOnlySpan<byte> request,
+        PlcMemory memory,
+        ModbusProgramMap map,
+        bool scan32,
+        out byte[]? response)
+    {
+        response = null;
+        if (request.Length < ReadHeaderLength)
+        {
+            return ModbusExceptionCode.IllegalDataValue;
+        }
+
+        var read = request[..ReadHeaderLength];
+        var error = ReadRegisters(read, memory, map, scan32, out _);
+        if (error == ModbusExceptionCode.None)
+        {
+            error = WriteRegisters(request[(ReadHeaderLength - 1)..], ModbusPdu.MaxReadWriteRegisters, memory, map, scan32);
+        }
+
+        return error == ModbusExceptionCode.None ? ReadRegisters(read, memory, map, scan32, out response) : error;
     }
 
     // [INTENT AND RATIONALE]

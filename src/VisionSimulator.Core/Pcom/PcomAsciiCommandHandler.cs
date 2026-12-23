@@ -9,7 +9,7 @@ namespace VisionSimulator.Core.Pcom;
 /// Executes PCOM ASCII commands on the simulator memory and builds the response frame.
 /// Supported: <c>ID</c>, standard reads <c>RE RA RB GS RW GF RNL RNH RND RNJ RNF</c>, writes
 /// <c>SA SB SS SW SF SNL SNH SND SNJ SNF</c>, timer reads <c>RT GT GP</c> and counter reads <c>RM GX GY</c>, the clock
-/// <c>RC</c>/<c>SC</c>, control <c>CCR</c>/<c>CCS</c>/<c>CCE</c>/<c>CCI</c> and the simulator extensions
+/// <c>RC</c>/<c>SC</c>, the Unit ID <c>UG</c>/<c>US</c>, control <c>CCR</c>/<c>CCS</c>/<c>CCE</c>/<c>CCI</c> and the simulator extensions
 /// <c>RO</c>/<c>WO</c> (any operand type) and <c>ST</c>.
 /// The response repeats the first two characters of the command.
 /// Program download and upload (<c>DP</c>, <c>UP</c>) end with the <see cref="PcomErrorCode.Unsupported"/> error.
@@ -33,6 +33,7 @@ public sealed class PcomAsciiCommandHandler(PlcMemory memory, string? plcName, P
     private const int RangeLength = 6;
     private const int MaxCount = 255;
     private const int ClockLength = 14;
+    private const int MaxUnitId = 127;
     private const string DefaultIdentity = "virtual";
 
     // [ARCHITECTURE AND ADR]
@@ -119,6 +120,8 @@ public sealed class PcomAsciiCommandHandler(PlcMemory memory, string? plcName, P
                 "CCE" => StandardControl(PcomControlCommand.Restart, request.Data, out data),
                 "RC" => ReadClock(request.Data, out data),
                 "SC" => SetClock(request.Data, out data),
+                "UG" => ReadUnitId(request.Data, out data),
+                "US" => SetUnitId(request.Data, out data),
                 var state when TimerCounterReads.TryGetValue(state, out var source) => ReadTimerCounter(source.Type, source.Digits, source.Value, request.Data, out data),
                 var read when StandardReads.TryGetValue(read, out var readType) => ReadStandard(readType, request.Data, out data),
                 var write when StandardWrites.TryGetValue(write, out var writeType) => WriteStandard(writeType, request.Data, out data),
@@ -181,6 +184,42 @@ public sealed class PcomAsciiCommandHandler(PlcMemory memory, string? plcName, P
         }
 
         _clock.Set(new DateTime(year, month, day, hour, minute, second));
+        return PcomErrorCode.None;
+    }
+
+    // [WARNINGS AND CONSEQUENCES]
+    // Only the codes UG and US are known; the data format (two hexadecimal digits, as in the frame header) is assumed. The
+    // number is kept in SI 8, as the vendor help says, with the range 1..127 that the help gives for networks. A changed
+    // number does not filter the frames: over TCP the simulator is always the controller connected directly.
+    private PcomErrorCode ReadUnitId(string payload, out string data)
+    {
+        data = string.Empty;
+        if (payload.Length != 0)
+        {
+            return PcomErrorCode.BadParameters;
+        }
+
+        lock (_memory.SyncRoot)
+        {
+            data = PcomAsciiCodec.FormatHex(unchecked((byte)_memory.GetNumber(PlcMemory.UnitId)), 2);
+        }
+
+        return PcomErrorCode.None;
+    }
+
+    private PcomErrorCode SetUnitId(string payload, out string data)
+    {
+        data = string.Empty;
+        if (payload.Length != 2 || !PcomAsciiCodec.TryParseHex(payload, out var unitId) || unitId is < 1 or > MaxUnitId)
+        {
+            return PcomErrorCode.BadParameters;
+        }
+
+        lock (_memory.SyncRoot)
+        {
+            _memory.SetNumber(PlcMemory.UnitId, unitId);
+        }
+
         return PcomErrorCode.None;
     }
 

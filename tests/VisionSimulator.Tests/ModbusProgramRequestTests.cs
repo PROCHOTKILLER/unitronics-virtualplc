@@ -1,3 +1,4 @@
+using System.Globalization;
 using VisionSimulator.Core.Memory;
 using VisionSimulator.Core.Modbus;
 
@@ -7,6 +8,7 @@ namespace VisionSimulator.Tests;
 public sealed class ModbusProgramRequestTests
 {
     private const uint LongValue = 0x12345678;
+    private const int WordField = 3;
 
     private readonly PlcMemory _color = new(PlcMemoryLayout.V350);
     private readonly PlcMemory _monochrome = new(PlcMemoryLayout.V120);
@@ -139,10 +141,92 @@ public sealed class ModbusProgramRequestTests
     [InlineData("1000000002" + "02" + "0001", "9003")] // wrong number of data bytes
     [InlineData("030FFF0002", "8302")] // past the last MI
     [InlineData("0320000001", "8302")] // gap between the areas
-    [InlineData("1700000001", "9701")] // function 23
+    [InlineData("1700000001", "9703")] // function 23 without the write part
+    [InlineData("1700000001" + "00000001" + "01" + "00", "9703")] // wrong number of data bytes
+    [InlineData("1700000000" + "00000001" + "02" + "0001", "9703")] // read length 0
+    [InlineData("1720000001" + "00000001" + "02" + "0001", "9702")] // read from a gap between the areas
+    [InlineData("1700000001" + "0FFF0002" + "04" + "00010002", "9702")] // write past the last MI
+    [InlineData("1800000001", "9801")] // function 24
     [InlineData("0800010000", "8801")] // subfunction 1
     [InlineData("0800", "8803")]
     public void WrongRequest_GivesException(string request, string expected) => Assert.Equal(expected, Color(request));
+
+    // The standard requires the write before the read.
+    [Fact]
+    public void ReadWriteMultipleRegisters_ReadsNewValues()
+    {
+        SetNumber(_color, OperandType.MI, 4, 9);
+
+        Assert.Equal("1706" + "0009" + "0007" + "FFFE", Color("1700040003" + "00050002" + "04" + "0007FFFE"));
+
+        Assert.Equal(7, Number(_color, OperandType.MI, 5));
+        Assert.Equal(-2, Number(_color, OperandType.MI, 6));
+    }
+
+    [Fact]
+    public void ReadWriteMultipleRegisters_WithWrongRead_WritesNothing()
+    {
+        Assert.Equal("9702", Color("1720000001" + "00050001" + "02" + "0007"));
+
+        Assert.Equal(0, Number(_color, OperandType.MI, 5));
+    }
+
+    [Theory]
+    [InlineData(121, 0x17)]
+    [InlineData(122, 0x97)]
+    public void ReadWriteMultipleRegisters_WritesUpTo121Registers(int count, int expectedFunction)
+    {
+        var request = "1700000001" + "0000" + count.ToString("X4", CultureInfo.InvariantCulture)
+            + (count * 2).ToString("X2", CultureInfo.InvariantCulture) + new string('0', count * 4);
+
+        Assert.Equal(expectedFunction, Convert.FromHexString(Color(request))[0]);
+    }
+
+    // 7000h = ML 0, 7002h = ML 1; the vendor help gives them as 28673 and 28675, counted from 1.
+    [Fact]
+    public void Scan32_LongOperandTakesTwoAddresses()
+    {
+        SetNumber(_color, OperandType.ML, 0, 1);
+        SetNumber(_color, OperandType.ML, 1, 2);
+
+        Assert.Equal("03080001000000020000", Color32("0370000004"));
+        Assert.Equal("030400020000", Color32("0370020002"));
+        Assert.Equal("1070060002", Color32("1070060002" + "04" + "56781234"));
+
+        Assert.Equal(LongValue, Number(_color, OperandType.ML, 3));
+    }
+
+    [Theory]
+    [InlineData("0370010002", "8302")] // second half of ML 0
+    [InlineData("0370000001", "8303")] // half of a 32-bit operand
+    [InlineData("0600050007", "0600050007")] // 16-bit operands as in Scan
+    public void Scan32_ChecksAddresses(string request, string expected) => Assert.Equal(expected, Color32(request));
+
+    [Fact]
+    public void DataTables_AreReadAndWrittenByByteAddress()
+    {
+        _color.DataTables.Load(DataTableTestKit.Tables([1, 2, 3, 4, 5, 6, 7, 8], Bytes(rows: 4)));
+
+        Assert.Equal("64000000000203" + "030405", Color("64000000000203"));
+        Assert.Equal("64010000000602", Color("64010000000602" + "AABB"));
+
+        Assert.Equal((byte[])[1, 2, 3, 4, 5, 6, 0xAA, 0xBB], _color.DataTables.Capture().ToArray());
+    }
+
+    [Theory]
+    [InlineData("64000000000702", "E402")] // past the last byte
+    [InlineData("6400FFFFFFFF01", "E402")]
+    [InlineData("64000000000000", "E403")] // length 0
+    [InlineData("640000000000F3", "E403")] // 243 bytes
+    [InlineData("64020000000001", "E403")] // unknown direction
+    [InlineData("64010000000002" + "AA", "E403")] // wrong number of data bytes
+    [InlineData("6400", "E403")]
+    public void DataTables_WrongRequest_GivesException(string request, string expected)
+    {
+        _color.DataTables.Load(DataTableTestKit.Tables(null, Bytes(rows: 4)));
+
+        Assert.Equal(expected, Color(request));
+    }
 
     [Fact]
     public void RejectedWrite_ChangesNothing()
@@ -168,10 +252,15 @@ public sealed class ModbusProgramRequestTests
     private static void SetNumber(PlcMemory memory, OperandType type, int index, long value) =>
         memory.SetNumber(new OperandAddress(type, index), value);
 
+    /// <summary>Table with one column of two bytes.</summary>
+    private static DataTableTestKit.Table Bytes(int rows) => new(1, rows, new DataTableTestKit.Column(1, WordField, 2));
+
     private string Color(string request) => Execute(_color, ModbusProgramMap.Enhanced, request);
+
+    private string Color32(string request) => Execute(_color, ModbusProgramMap.Enhanced, request, scan32: true);
 
     private string Monochrome(string request) => Execute(_monochrome, ModbusProgramMap.Standard, request);
 
-    private static string Execute(PlcMemory memory, ModbusProgramMap map, string request) =>
-        Convert.ToHexString(ModbusProgramRequest.Execute(Convert.FromHexString(request), memory, map));
+    private static string Execute(PlcMemory memory, ModbusProgramMap map, string request, bool scan32 = false) =>
+        Convert.ToHexString(ModbusProgramRequest.Execute(Convert.FromHexString(request), memory, map, scan32));
 }

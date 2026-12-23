@@ -113,16 +113,47 @@ internal sealed class ModbusProgramMap
     /// Area with the coil at <paramref name="address"/>; <paramref name="available"/> is the number of coils from there
     /// to the end of the area (zero or less when the operand does not exist in the controller).
     /// </summary>
-    public ModbusArea FindCoils(PlcMemory memory, int address, out int available) => Find(_coils, memory, address, out available);
+    public ModbusArea FindCoils(PlcMemory memory, int address, out int available)
+    {
+        var area = Find(_coils, address, out var length);
+        available = Available(memory, area, length, address - area.Start);
+        return area;
+    }
 
     /// <summary>
     /// Area with the register at <paramref name="address"/>; <paramref name="available"/> is the number of operands from
     /// there to the end of the area (zero or less when the operand does not exist in the controller).
     /// </summary>
-    public ModbusArea FindRegisters(PlcMemory memory, int address, out int available) =>
-        Find(_registers, memory, address, out available);
+    /// <param name="memory">Memory of the controller.</param>
+    /// <param name="address">Address in the request.</param>
+    /// <param name="scan32">Whether a 32-bit operand takes two addresses (Scan 32).</param>
+    /// <param name="first">Area start plus the operand number, also when an operand takes two addresses.</param>
+    /// <param name="available">Number of operands up to the end of the area.</param>
+    // [ALGORITHM AND MATH]
+    // With Scan 32 the consecutive operands are at area start + 0, 2, 4 and so on. The odd addresses are the second halves,
+    // so nothing starts there. The vendor help numbers these registers from 1 (28673 = ML 0, 28675 = ML 1), which is
+    // the usual notation of SCADA systems for the addresses 28672 (7000h) and 28674 in the frame.
+    public ModbusArea FindRegisters(PlcMemory memory, int address, bool scan32, out int first, out int available)
+    {
+        var area = Find(_registers, address, out var length);
+        var offset = address - area.Start;
+        if (!scan32 || area.WordsPerItem == 1)
+        {
+            first = address;
+            available = Available(memory, area, length, offset);
+            return area;
+        }
 
-    private static ModbusArea Find(ModbusArea[] areas, PlcMemory memory, int address, out int available)
+        first = area.Start + (offset / 2);
+        available = offset % 2 == 0 ? Available(memory, area, length / 2, offset / 2) : 0;
+        return area;
+    }
+
+    private static int Available(PlcMemory memory, ModbusArea area, int length, int offset) =>
+        Math.Min(memory.GetCapacity(area.Type) - area.FirstIndex, length) - offset;
+
+    // The length is the number of addresses up to the next area.
+    private static ModbusArea Find(ModbusArea[] areas, int address, out int length)
     {
         var index = areas.Length - 1;
         while (index > 0 && areas[index].Start > address)
@@ -131,13 +162,7 @@ internal sealed class ModbusProgramMap
         }
 
         var area = areas[index];
-        var length = memory.GetCapacity(area.Type) - area.FirstIndex;
-        if (index + 1 < areas.Length)
-        {
-            length = Math.Min(length, areas[index + 1].Start - area.Start);
-        }
-
-        available = length - (address - area.Start);
+        length = index + 1 < areas.Length ? areas[index + 1].Start - area.Start : int.MaxValue;
         return area;
     }
 }

@@ -9,6 +9,10 @@ internal static class ModbusPdu
     public const int MaxReadRegisters = 125;
     public const int MaxWriteBits = 1968;
     public const int MaxWriteRegisters = 123;
+
+    /// <summary>Write limit of function 23, whose request also has the address and the length of the read.</summary>
+    public const int MaxReadWriteRegisters = 121;
+
     public const ushort CoilOn = 0xFF00;
 
     private const byte ExceptionFlag = 0x80;

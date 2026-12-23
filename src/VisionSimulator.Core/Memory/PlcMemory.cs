@@ -55,7 +55,12 @@ public sealed class PlcMemory
         {
             _counters[i] = new PlcCounter();
         }
+
+        SetSystemDefaults();
     }
+
+    /// <summary>Unit ID of the controller in a network; the vendor help gives 1 as the default.</summary>
+    public static OperandAddress UnitId { get; } = new(OperandType.SI, 8);
 
     public PlcMemoryLayout Layout { get; }
 
@@ -167,6 +172,8 @@ public sealed class PlcMemory
                 Array.Clear(array);
             }
         }
+
+        SetSystemDefaults();
     }
 
     /// <summary>Clears the whole memory including the retained area; Data Tables get back the values stored in the project.</summary>
@@ -204,6 +211,16 @@ public sealed class PlcMemory
         // [TODO]
         // Confirm on a controller what "Initialize & Reset" leaves in the tables; the VisiLogic help does not say it.
         DataTables.Reset();
+    }
+
+    // [ERROR HANDLING AND EDGE CASES]
+    // A project profile can set a smaller number of system integers, without the Unit ID.
+    private void SetSystemDefaults()
+    {
+        if (Contains(UnitId))
+        {
+            SetNumber(UnitId, 1);
+        }
     }
 
     private bool[] BitArray(OperandAddress address)
