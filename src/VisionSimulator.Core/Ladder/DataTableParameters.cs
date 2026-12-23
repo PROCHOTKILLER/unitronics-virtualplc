@@ -48,8 +48,9 @@ internal sealed record FindRowParameters(int TableId, int ColumnId) : DataTableP
 /// <remarks>
 /// [ALGORITHM AND MATH]
 /// Little-endian fields. Row transfer: 28 bytes of the header (marker 0x64, area positions, row sizes, row count, row
-/// operand at 16, column count at 24, table at 26) and 20 bytes per column. Copy rows: 46 bytes with the source block at 4,
-/// the target block at 22 and the count at 36. Find row: 36 bytes with the table at 34 and the column at 35.
+/// operand at 16, column count at 24, table at 26) and 20 bytes per column. Copy rows: 46 bytes with the source block at 2,
+/// the target block at 18 (both: table at +8, row operand at +10) and the count operand at 34. Find row: 36 bytes with the
+/// table at 34 and the column at 35.
 /// [ARCHITECTURE AND ADR]
 /// The positions and sizes in the parameters repeat the table definitions. The tables are looked up by identifier and
 /// the definitions decide, so there is one source of the layout.
@@ -100,13 +101,13 @@ internal static class DataTableParameterReader
         if (data.Length != RowCopySize
             || data[0] != Marker
             || ReadOperand(data, 12, 14) is not { } sourceRow
-            || ReadOperand(data, 30, 32) is not { } targetRow
-            || ReadOperand(data, 36, 38) is not { } count)
+            || ReadOperand(data, 28, 30) is not { } targetRow
+            || ReadOperand(data, 34, 36) is not { } count)
         {
             return null;
         }
 
-        return new RowCopyParameters(ReadUInt16(data, 10), sourceRow, ReadUInt16(data, 28), targetRow, count);
+        return new RowCopyParameters(ReadUInt16(data, 10), sourceRow, ReadUInt16(data, 26), targetRow, count);
     }
 
     public static FindRowParameters? ReadFindRow(ReadOnlySpan<byte> data)

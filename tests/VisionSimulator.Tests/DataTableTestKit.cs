@@ -128,11 +128,11 @@ internal static class DataTableTestKit
         data.AddRange(new byte[8]);
         AddUInt16(data, sourceId);
         AddValue(data, sourceRow);
-        data.AddRange(new byte[10]);
+        data.AddRange(new byte[8]);
         AddUInt16(data, targetId);
         AddValue(data, targetRow);
         AddValue(data, count);
-        data.AddRange(new byte[4]);
+        data.AddRange(new byte[6]);
         return [.. data];
     }
 
