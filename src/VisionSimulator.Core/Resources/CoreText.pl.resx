@@ -13,7 +13,8 @@
   <data name="Issue_EffectSkippedElement" xml:space="preserve"><value>Pomijany: przepuszcza zasilenie szczebla i nic nie zapisuje.</value></data>
   <data name="Issue_EffectUnknownOperand" xml:space="preserve"><value>Odczyt daje 0, a zapis jest pomijany.</value></data>
   <data name="Issue_EffectOutsideMemory" xml:space="preserve"><value>Element z tym operandem nie działa, a warunek nie przewodzi.</value></data>
-  <data name="Issue_EffectHmiOperand" xml:space="preserve"><value>Wartość jest niewidoczna albo pokazana jako „?”, a wpis i dotyk nie działają.</value></data>
+  <data name="Issue_EffectOutsideController" xml:space="preserve"><value>W symulacji działa, ale sterownik projektu nie ma tego operandu.</value></data>
+  <data name="Issue_EffectHmiOperand"xml:space="preserve"><value>Wartość jest niewidoczna albo pokazana jako „?”, a wpis i dotyk nie działają.</value></data>
   <data name="Issue_FormulaUnreadable" xml:space="preserve"><value>formuła, której nie udało się odczytać: {0}</value></data>
   <data name="Issue_EffectFormulaUnreadable" xml:space="preserve"><value>Blok nie działa i nie zapisuje wyniku.</value></data>
   <data name="Issue_SubroutineTarget" xml:space="preserve"><value>podprogram o numerze {0}</value></data>

@@ -113,6 +113,24 @@ public sealed class ProjectIssueScannerTests
     }
 
     [Fact]
+    public void Scan_OperandMissingInProjectController_IsReported()
+    {
+        var project = WithDisplays(
+            MainProject(Rung(
+                Linear(1, 200, Mem(OperandType.MB, 511)),
+                Linear(2, 200, Mem(OperandType.MB, 512)))),
+            Display(1, Element(5, varType: 8, varAddress: 300)));
+
+        var issues = Scan(project with { ControllerModel = "SM43-J-T20" });
+
+        Assert.Equal(
+            ["MB 512 outside the memory of the SM43 layout", "MI 300 outside the memory of the SM43 layout"],
+            issues.Select(issue => issue.Description));
+        Assert.All(issues, issue => Assert.StartsWith("Works in the simulation", issue.Effect, StringComparison.Ordinal));
+        Assert.Empty(Scan(project with { ControllerModel = "UNKNOWN" }));
+    }
+
+    [Fact]
     public void Scan_UnreadableFormula_IsReported()
     {
         var issue = Assert.Single(Scan(MainProject(Rung(Linear(1, 1636, Mem(OperandType.MI, 0))))));

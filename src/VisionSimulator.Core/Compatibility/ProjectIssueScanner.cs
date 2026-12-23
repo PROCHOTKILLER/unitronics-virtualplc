@@ -33,16 +33,17 @@ public static class ProjectIssueScanner
 
         var displayIds = project.Displays.Select(d => d.Id).ToHashSet();
         var issues = new List<ProjectIssue>();
-        ScanLadder(project, memory, displayIds, issues);
+        var check = new MemoryCheck(memory, project.ControllerModel);
+        ScanLadder(project, check, displayIds, issues);
         foreach (var display in project.Displays)
         {
-            ScanDisplay(display, memory, displayIds, issues);
+            ScanDisplay(display, check, displayIds, issues);
         }
 
         return issues;
     }
 
-    private static void ScanLadder(VisiLogicProject project, PlcMemory memory, HashSet<int> displayIds, List<ProjectIssue> issues)
+    private static void ScanLadder(VisiLogicProject project, MemoryCheck memory, HashSet<int> displayIds, List<ProjectIssue> issues)
     {
         var subroutineIds = project.Subroutines.Select(s => s.Id).ToHashSet();
         for (var s = 0; s < project.Subroutines.Count; s++)
@@ -91,15 +92,15 @@ public static class ProjectIssueScanner
         }
     }
 
-    private static void CheckLadderOperand(ElementOperand operand, PlcMemory memory, IssueGroup place)
+    private static void CheckLadderOperand(ElementOperand operand, MemoryCheck memory, IssueGroup place)
     {
         if (operand.Kind == ElementOperandKind.Unknown || (operand.Kind == ElementOperandKind.Memory && operand.Memory is null))
         {
             place.Add(ProjectIssueKind.LadderOperand, DescribeUnknownOperand(operand.TypeCode, operand.Address), UnknownOperand);
         }
-        else if (operand is { Kind: ElementOperandKind.Memory, Memory: { } address } && !memory.Contains(address))
+        else if (operand is { Kind: ElementOperandKind.Memory, Memory: { } address })
         {
-            place.Add(ProjectIssueKind.LadderOperand, DescribeOutside(address, memory), OutsideMemory);
+            memory.Check(ProjectIssueKind.LadderOperand, address, OutsideMemory, place);
         }
     }
 
@@ -123,7 +124,7 @@ public static class ProjectIssueScanner
         }
     }
 
-    private static void ScanDisplay(HmiDisplay display, PlcMemory memory, HashSet<int> displayIds, List<ProjectIssue> issues)
+    private static void ScanDisplay(HmiDisplay display, MemoryCheck memory, HashSet<int> displayIds, List<ProjectIssue> issues)
     {
         var place = new IssueGroup();
         foreach (var element in display.Elements)
@@ -163,7 +164,7 @@ public static class ProjectIssueScanner
             rungNumber: null);
     }
 
-    private static void CheckHmiOperand(int typeCode, int address, PlcMemory memory, string effect, IssueGroup place)
+    private static void CheckHmiOperand(int typeCode, int address, MemoryCheck memory, string effect, IssueGroup place)
     {
         // [ERROR HANDLING AND EDGE CASES]
         // VisiLogic stores a negative address when the element has no operand or the touch only opens the keypad.
@@ -178,23 +179,43 @@ public static class ProjectIssueScanner
             return;
         }
 
-        var operand = new OperandAddress(type, address);
-        if (!memory.Contains(operand))
-        {
-            place.Add(ProjectIssueKind.HmiOperand, DescribeOutside(operand, memory), effect);
-        }
+        memory.Check(ProjectIssueKind.HmiOperand, new OperandAddress(type, address), effect, place);
     }
 
     private static string DescribeUnknownOperand(int typeCode, int address) =>
         TextFormat.Format(CoreText.Issue_OperandUnknownType, typeCode, address);
 
-    private static string DescribeOutside(OperandAddress address, PlcMemory memory) =>
-        TextFormat.Format(CoreText.Issue_OperandOutsideMemory, address, memory.Layout.Model);
-
     private static string DescribeDisplay(int id) =>
         id <= 0
             ? CoreText.Issue_JumpWithoutDisplay
             : TextFormat.Format(CoreText.Issue_DisplayWithId, id);
+
+    /// <summary>Checks an operand against the running memory and against the controller of the project.</summary>
+    /// <remarks>
+    /// [INTENT AND RATIONALE]
+    /// The memory layout is chosen at startup, so a project of a smaller controller runs on a larger memory. There it
+    /// works with operands that its controller does not have; without this check the error would show only on site.
+    /// </remarks>
+    private sealed class MemoryCheck(PlcMemory running, string? controllerModel)
+    {
+        private readonly PlcMemory? _controller =
+            PlcMemoryLayout.ForController(controllerModel) is { } layout ? new PlcMemory(layout) : null;
+
+        public void Check(ProjectIssueKind kind, OperandAddress address, string effect, IssueGroup place)
+        {
+            if (!running.Contains(address))
+            {
+                place.Add(kind, Describe(address, running), effect);
+            }
+            else if (_controller is not null && !_controller.Contains(address))
+            {
+                place.Add(kind, Describe(address, _controller), CoreText.Issue_EffectOutsideController);
+            }
+        }
+
+        private static string Describe(OperandAddress address, PlcMemory memory) =>
+            TextFormat.Format(CoreText.Issue_OperandOutsideMemory, address, memory.Layout.Model);
+    }
 
     /// <summary>Gaps from one rung or display; repetitions increase the counter instead of creating new entries.</summary>
     private sealed class IssueGroup

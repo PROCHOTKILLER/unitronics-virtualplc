@@ -13,7 +13,8 @@
   <data name="Issue_EffectSkippedElement" xml:space="preserve"><value>Übersprungen: leitet den Strompfad weiter und schreibt nichts.</value></data>
   <data name="Issue_EffectUnknownOperand" xml:space="preserve"><value>Lesen ergibt 0, Schreiben wird übersprungen.</value></data>
   <data name="Issue_EffectOutsideMemory" xml:space="preserve"><value>Das Element mit diesem Operanden arbeitet nicht, eine Bedingung leitet nicht.</value></data>
-  <data name="Issue_EffectHmiOperand" xml:space="preserve"><value>Der Wert ist unsichtbar oder wird als „?“ angezeigt; Eingabe und Berührung funktionieren nicht.</value></data>
+  <data name="Issue_EffectOutsideController" xml:space="preserve"><value>Funktioniert in der Simulation, aber die Steuerung des Projekts hat diesen Operanden nicht.</value></data>
+  <data name="Issue_EffectHmiOperand"xml:space="preserve"><value>Der Wert ist unsichtbar oder wird als „?“ angezeigt; Eingabe und Berührung funktionieren nicht.</value></data>
   <data name="Issue_FormulaUnreadable" xml:space="preserve"><value>nicht lesbare Formel: {0}</value></data>
   <data name="Issue_EffectFormulaUnreadable" xml:space="preserve"><value>Der Baustein arbeitet nicht und schreibt kein Ergebnis.</value></data>
   <data name="Issue_SubroutineTarget" xml:space="preserve"><value>Unterprogramm Nummer {0}</value></data>
