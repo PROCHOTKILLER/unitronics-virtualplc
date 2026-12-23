@@ -39,7 +39,11 @@ internal sealed record RowCopyParameters(
 }
 
 /// <summary>Parameters of "find row".</summary>
-internal sealed record FindRowParameters(int TableId, int ColumnId) : DataTableParameters
+/// <param name="TableId">Table identifier.</param>
+/// <param name="ColumnId">Column identifier.</param>
+/// <param name="Limits">First and last row of the search with "Limit Rows"; null = the whole table.</param>
+internal sealed record FindRowParameters(int TableId, int ColumnId, (CompiledOperand First, CompiledOperand Last)? Limits = null)
+    : DataTableParameters
 {
     public override IEnumerable<(int TableId, int? ColumnId)> References => [(TableId, null), (TableId, ColumnId)];
 }
@@ -50,7 +54,7 @@ internal sealed record FindRowParameters(int TableId, int ColumnId) : DataTableP
 /// Little-endian fields. Row transfer: 28 bytes of the header (marker 0x64, area positions, row sizes, row count, row
 /// operand at 16, column count at 24, table at 26) and 20 bytes per column. Copy rows: 46 bytes with the source block at 2,
 /// the target block at 18 (both: table at +8, row operand at +10) and the count operand at 34. Find row: 36 bytes with the
-/// table at 34 and the column at 35.
+/// "Limit Rows" flag at 10, the first row at 12, the last row at 20, the table at 34 and the column at 35.
 /// [ARCHITECTURE AND ADR]
 /// The positions and sizes in the parameters repeat the table definitions. The tables are looked up by identifier and
 /// the definitions decide, so there is one source of the layout.
@@ -63,8 +67,6 @@ internal static class DataTableParameterReader
     private const int RowColumnSize = 20;
     private const int RowCopySize = 46;
     private const int FindRowSize = 36;
-    private const int FindLimitStart = 10;
-    private const int FindLimitLength = 18;
 
     public static RowTransferParameters? ReadRowTransfer(ReadOnlySpan<byte> data)
     {
@@ -112,17 +114,20 @@ internal static class DataTableParameterReader
 
     public static FindRowParameters? ReadFindRow(ReadOnlySpan<byte> data)
     {
-        // [ERROR HANDLING AND EDGE CASES]
-        // The bytes of the "Limit Rows" option are zero in all known examples. With another value the search range is not
-        // known, and searching the whole table could return a wrong row, so such a block is not executed.
-        if (data.Length != FindRowSize
-            || data[0] != Marker
-            || data.Slice(FindLimitStart, FindLimitLength).ContainsAnyExcept((byte)0))
+        if (data.Length != FindRowSize || data[0] != Marker)
         {
             return null;
         }
 
-        return new FindRowParameters(data[34], data[35]);
+        // [ERROR HANDLING AND EDGE CASES]
+        // Without a readable range the block is not executed, because searching the whole table could return a wrong row.
+        return ReadUInt16(data, 10) switch
+        {
+            0 => new FindRowParameters(data[34], data[35]),
+            1 when ReadOperand(data, 12, 14) is { } first && ReadOperand(data, 20, 22) is { } last =>
+                new FindRowParameters(data[34], data[35], (first, last)),
+            _ => null,
+        };
     }
 
     private static bool TryReadAddressedType(byte code, out OperandType? type)

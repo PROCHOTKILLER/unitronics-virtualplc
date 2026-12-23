@@ -247,6 +247,55 @@ public sealed class ModbusProgramRequestTests
         Assert.Equal("03020009", Color("030FFF0001"));
     }
 
+    // Reads: MI 10 (2), I 1 (3 bits, 4 bytes); writes: MB 5 (1 bit, 2 bytes), ML 7 (1).
+    [Fact]
+    public void Mix_WritesAndReadsOperandsOfManyTypes()
+    {
+        SetNumber(_color, OperandType.MI, 10, 0x1234);
+        SetNumber(_color, OperandType.MI, 11, 0x5678);
+        _color.SetBit(new OperandAddress(OperandType.I, 1), true);
+        _color.SetBit(new OperandAddress(OperandType.I, 3), true);
+
+        var answer = Color("650202" + "03000A0002" + "0900010003" + "0100050001" + "0500070001" + "0100" + "12345678");
+
+        Assert.Equal("65" + "12345678" + "01000100", answer);
+        Assert.True(_color.GetBit(new OperandAddress(OperandType.MB, 5)));
+        Assert.Equal(LongValue, Number(_color, OperandType.ML, 7));
+    }
+
+    [Fact]
+    public void Mix_ReadsValueWrittenByTheSameRequest() =>
+        Assert.Equal("650007", Color("650101" + "0300050001" + "0300050001" + "0007"));
+
+    // Every request also has a legal write of 7 to MI 5.
+    [Theory]
+    [InlineData("0900010001", "0100", "E502")] // Inputs cannot be written.
+    [InlineData("030FFF0002", "00010002", "E502")] // MI 4095 is the last one.
+    [InlineData("0300060000", "", "E503")] // No operands.
+    [InlineData("0700060001", "00000000", "E503")] // MF is not supported.
+    [InlineData("0300060001", "000100", "E503")] // One byte too much.
+    [InlineData("03000600F2", "", "E503")] // The data is missing.
+    public void Mix_WithWrongWrite_ChangesNothing(string record, string data, string expected)
+    {
+        Assert.Equal(expected, Color("650002" + "0300050001" + record + "0007" + data));
+
+        Assert.Equal(0, Number(_color, OperandType.MI, 5));
+    }
+
+    [Theory]
+    [InlineData("65", "E503")]
+    [InlineData("650000", "E503")]
+    [InlineData("65010003000500", "E503")]
+    [InlineData("65010003000500F6", "")]
+    [InlineData("65010003000500F7", "E503")]
+    [InlineData("650100030FFF0002", "E502")]
+    public void Mix_ChecksReads(string request, string error)
+    {
+        var answer = Color(request);
+
+        Assert.Equal(error.Length > 0 ? error : "65" + new string('0', 4 * 246), answer);
+    }
+
     private static long Number(PlcMemory memory, OperandType type, int index) => memory.GetNumber(new OperandAddress(type, index));
 
     private static void SetNumber(PlcMemory memory, OperandType type, int index, long value) =>

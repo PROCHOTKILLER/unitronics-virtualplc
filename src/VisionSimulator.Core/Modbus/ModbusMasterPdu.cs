@@ -70,6 +70,7 @@ internal static class ModbusMasterPdu
             3 or 4 => IsData(request, answer, bitsPerItem: 16),
             15 or 16 => answer.SequenceEqual(request[..5]),
             ModbusDataTablePdu.Function => ModbusDataTablePdu.IsAnswer(request, answer),
+            ModbusMixPdu.Function => ModbusMixPdu.IsAnswer(request, answer),
             _ => answer.SequenceEqual(request),
         };
         return matches ? ModbusMasterStatus.Success : ModbusMasterStatus.Desynchronized;

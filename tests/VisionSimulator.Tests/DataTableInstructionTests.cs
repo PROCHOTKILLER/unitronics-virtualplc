@@ -1,3 +1,4 @@
+using System.Globalization;
 using VisionSimulator.Core.Compatibility;
 using VisionSimulator.Core.Ladder;
 using VisionSimulator.Core.Memory;
@@ -337,11 +338,65 @@ public sealed class DataTableInstructionTests
         Assert.Equal(1, h.Number(OperandType.MI, 5));
     }
 
-    [Fact]
-    public void Find_WithRowLimits_IsNotExecuted()
+    // Rows: 0 = 20, 1 = 30, 2 = 40, 3 = 30, 4 = 50.
+    [Theory]
+    [InlineData(0, 4, 30, 1)]
+    [InlineData(2, 4, 30, 3)]
+    [InlineData(1, 1, 30, 1)]
+    [InlineData(3, 3, 30, 3)]
+    [InlineData(2, 2, 30, -1)]
+    [InlineData(0, 3, 50, -1)]
+    [InlineData(3, 2, 30, -2)]
+    [InlineData(-1, 4, 30, -2)]
+    [InlineData(0, 5, 20, -2)]
+    public void Find_WithRowLimits_SearchesOnlyTheseRows(int first, int last, long wanted, long expected)
     {
-        var parameters = FindParameters(1, 0);
-        parameters[12] = 1;
+        var h = Load(
+            Words(1, 20, 30, 40, 30, 50),
+            WithParams(1, FindRow, FindParameters(1, 0, (first, last)), Mem(OperandType.MI, 0), Mem(OperandType.MI, 1)),
+            WithParams(
+                2,
+                FindRow,
+                FindParameters(1, 0, (Value.Mi(20), Value.Mi(21))),
+                Mem(OperandType.MI, 0),
+                Mem(OperandType.MI, 2)));
+        SetRegisters(h, 0, wanted);
+        SetRegisters(h, 20, first, last);
+
+        h.Scan();
+
+        Assert.Equal(expected, h.Number(OperandType.MI, 1));
+        Assert.Equal(expected, h.Number(OperandType.MI, 2));
+        Assert.Equal(0, h.Interpreter.AnomalyCount);
+    }
+
+    // Blocks saved by VisiLogic: the constants 2 and 7, MI 20 and MI 21, and no limits.
+    [Theory]
+    [InlineData("64010000000014000A000100250002000000000025000700000000000000020000000101", 1, "2-7")]
+    [InlineData("64010000000014000A000100030014000000000003001500000000000200020000000102", 2, "MI 20-MI 21")]
+    [InlineData("64010000000014000A000000000000000000000000000000000000000400020000000103", 3, "")]
+    public void FindParameters_OfVisiLogic_AreRead(string data, int column, string limits)
+    {
+        var parameters = DataTableParameterReader.ReadFindRow(Convert.FromHexString(data));
+
+        Assert.NotNull(parameters);
+        Assert.Equal(1, parameters.TableId);
+        Assert.Equal(column, parameters.ColumnId);
+        Assert.Equal(limits, parameters.Limits is { } range ? $"{Describe(range.First)}-{Describe(range.Last)}" : string.Empty);
+
+        static string Describe(CompiledOperand operand) => operand.IsMemory
+            ? $"{operand.Address.Type} {operand.Address.Index}"
+            : operand.Constant.ToString(CultureInfo.InvariantCulture);
+    }
+
+    [Theory]
+    [InlineData(10, 2)]
+    [InlineData(12, 255)]
+    [InlineData(20, 255)]
+    public void Find_WithUnknownRowLimits_IsNotExecuted(int position, byte value)
+    {
+        var parameters = FindParameters(1, 0, (0, 0));
+        parameters[position] = value;
         var h = Load(Words(1, 20), WithParams(1, FindRow, parameters, Mem(OperandType.MI, 0), Mem(OperandType.MI, 1)));
         SetRegisters(h, 1, 55);
 

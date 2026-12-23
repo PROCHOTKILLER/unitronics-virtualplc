@@ -39,6 +39,7 @@ internal static class ModbusProgramRequest
             16 => WriteRegisters(request, ModbusPdu.MaxWriteRegisters, memory, map, scan32),
             23 => WriteAndReadRegisters(request, memory, map, scan32, out response),
             ModbusDataTablePdu.Function => ModbusDataTablePdu.Execute(request, memory.DataTables, out response),
+            ModbusMixPdu.Function => ModbusMixPdu.Execute(request, memory, out response),
             _ => ModbusExceptionCode.IllegalFunction,
         };
 

@@ -11,9 +11,18 @@ internal static class ModbusTcpFrame
     public const int HeaderLength = 7;
     public const int MaxPduLength = 253;
 
+    // [INTENT AND RATIONALE]
+    // The vendor allows 500 bytes for each direction of "Read/Write Mix", twice as much as a standard frame. Only the
+    // connections of the program accept such a frame; the server of the terminals keeps the limit of the standard.
+    private const int MaxProgramPduLength = 512;
+
     private const int UnitOffset = 6;
 
+    /// <summary>Buffer for a frame of the standard length; its size is the limit used by <see cref="ReadAsync"/>.</summary>
     public static byte[] CreateBuffer() => new byte[HeaderLength + MaxPduLength];
+
+    /// <summary>Buffer for the connections of the MODBUS blocks of the program, which also use longer vendor frames.</summary>
+    public static byte[] CreateProgramBuffer() => new byte[HeaderLength + MaxProgramPduLength];
 
     /// <summary>Unit number (Slave ID) of the frame in the buffer.</summary>
     public static byte Unit(ReadOnlySpan<byte> buffer) => buffer[UnitOffset];
@@ -53,7 +62,7 @@ internal static class ModbusTcpFrame
 
             var protocol = BinaryPrimitives.ReadUInt16BigEndian(buffer.AsSpan(2));
             var pduLength = BinaryPrimitives.ReadUInt16BigEndian(buffer.AsSpan(4)) - 1;
-            if (protocol != 0 || pduLength is < 1 or > MaxPduLength)
+            if (protocol != 0 || pduLength < 1 || pduLength > buffer.Length - HeaderLength)
             {
                 // [ERROR HANDLING AND EDGE CASES]
                 // After a bad header the start of the next frame is unknown, so the connection is closed.
@@ -109,7 +118,10 @@ internal static class ModbusTcpFrame
             ModbusExceptionCode.IllegalDataAddress => CoreText.Modbus_ReasonAddress,
             _ => CoreText.Modbus_ReasonData,
         };
-        var range = request.Length >= 5
+
+        // [INTENT AND RATIONALE]
+        // The vendor functions of the simulator (100 and 101) have no 16-bit address after the code.
+        var range = request.Length >= 5 && request[0] < ModbusDataTablePdu.Function
             ? TextFormat.Format(CoreText.Modbus_RequestRange, BinaryPrimitives.ReadUInt16BigEndian(request[1..]))
             : string.Empty;
         return TextFormat.Format(CoreText.Modbus_RequestRejected, request[0], range, reason);

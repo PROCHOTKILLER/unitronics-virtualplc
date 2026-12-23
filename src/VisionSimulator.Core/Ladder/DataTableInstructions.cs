@@ -27,6 +27,7 @@ internal static class DataTableInstructions
     private const int WordBits = 16;
     private const int StackKeyLimit = 256;
     private const long NotFound = -1;
+    private const long RowsMissing = -2;
 
     public static IEnumerable<InstructionDefinition> Definitions()
     {
@@ -342,7 +343,8 @@ internal static class DataTableInstructions
             .CopyTo(cells[(target.Start + (targetRow * target.RowBytes))..]);
     }
 
-    // Operands: 0 = start of the vector with the value to find, 1 = number of the found row (-1 = not found).
+    // Operands: 0 = start of the vector with the value to find, 1 = number of the found row (-1 = not found, -2 = the
+    // limits give no rows of the table).
     private static void FindRow(CompiledElement element, LadderExecution execution)
     {
         var parameters = (FindRowParameters)element.DataTable!;
@@ -376,17 +378,38 @@ internal static class DataTableInstructions
             key[i] = RegisterBytes.ReadByte(execution.Memory, start.Address.Type, first + i);
         }
 
-        var found = FindFirst(execution.Memory.DataTables, table, column, key);
+        // [INTENT AND RATIONALE]
+        // The vendor help gives -2 when "the row is not found", with a first row above the last one as the example. A limit
+        // outside the table is treated in the same way.
+        long firstRow = 0;
+        long lastRow = table.RowCount - 1;
+        var hasRows = true;
+        if (parameters.Limits is { } limits)
+        {
+            firstRow = execution.ReadLong(limits.First);
+            lastRow = execution.ReadLong(limits.Last);
+            hasRows = firstRow >= 0 && firstRow <= lastRow && lastRow < table.RowCount;
+        }
+
+        var found = hasRows
+            ? FindFirst(execution.Memory.DataTables, table, column, key, (int)firstRow, (int)lastRow)
+            : RowsMissing;
         execution.WriteLong(element, element.Operands[1], found);
     }
 
-    private static long FindFirst(DataTableMemory tables, DataTable table, DataTableColumn column, ReadOnlySpan<byte> key)
+    private static long FindFirst(
+        DataTableMemory tables,
+        DataTable table,
+        DataTableColumn column,
+        ReadOnlySpan<byte> key,
+        int firstRow,
+        int lastRow)
     {
         // [ALGORITHM AND MATH]
         // A text ends at the first zero byte; the bytes after it do not take part in the comparison.
         var end = column.FieldType == DataTableFieldTypes.Text ? key.IndexOf((byte)0) : -1;
         var compared = end < 0 ? key : key[..(end + 1)];
-        for (var row = 0; row < table.RowCount; row++)
+        for (var row = firstRow; row <= lastRow; row++)
         {
             if (tables.ReadCell(table, row, column).StartsWith(compared))
             {

@@ -190,7 +190,7 @@ public sealed class ModbusSlaveLink : IDisposable
     private sealed class SlaveConnection(ProgramModbusSlave slave) : IAsyncDisposable
     {
         private readonly SemaphoreSlim _turn = new(1, 1);
-        private readonly byte[] _buffer = ModbusTcpFrame.CreateBuffer();
+        private readonly byte[] _buffer = ModbusTcpFrame.CreateProgramBuffer();
         private TcpClient? _client;
         private ushort _transaction;
 

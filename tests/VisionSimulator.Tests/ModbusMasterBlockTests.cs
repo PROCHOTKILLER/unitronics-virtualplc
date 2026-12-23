@@ -3,6 +3,7 @@ using VisionSimulator.Core.Modbus;
 using VisionSimulator.Core.Project;
 using VisionSimulator.Core.Resources;
 using static VisionSimulator.Tests.LadderTestKit;
+using static VisionSimulator.Tests.ModbusMixTestKit;
 
 namespace VisionSimulator.Tests;
 
@@ -185,6 +186,66 @@ public sealed class ModbusMasterBlockTests
         Assert.Empty(h.Interpreter.UnsupportedElementTypes);
     }
 
+    // The buffers have 500 bytes: every request takes 8 bytes, a bit takes one byte rounded up to an even number.
+    [Theory]
+    [InlineData(OperandType.MI, true, 492, 0)]
+    [InlineData(OperandType.MI, true, 494, 8)]
+    [InlineData(OperandType.MI, false, 492, 0)]
+    [InlineData(OperandType.MI, false, 494, 8)]
+    [InlineData(OperandType.MB, true, 491, 0)]
+    [InlineData(OperandType.MB, true, 493, 8)]
+    public void Mix_ChecksLengthOfData(OperandType type, bool isRead, int length, int expectedStatus)
+    {
+        Request[] requests = [new(Coded(type, 100), Coded(type, 100), length)];
+        var h = Start(MainProject(
+            ConfigurationRung(Configuration),
+            MixRung(SerialMix, isRead ? requests : [], isRead ? [] : requests)));
+
+        Pulse(h, StartBit);
+
+        AssertResult(h, expectedStatus, sessions: expectedStatus == 0 ? 1 : 0, inProgress: expectedStatus == 0);
+        Assert.Empty(h.Interpreter.UnsupportedElementTypes);
+        Assert.Equal(0, h.Interpreter.AnomalyCount);
+    }
+
+    [Fact]
+    public void Mix_OfIpFamily_IsSent()
+    {
+        var h = Start(MainProject(
+            ConfigurationRung(IpConfiguration),
+            MixRung(IpMix, [new(Coded(OperandType.MI, 100), Coded(OperandType.MI, 0), 2)], [])));
+
+        Pulse(h, StartBit);
+
+        AssertResult(h, status: 0, sessions: 1, inProgress: true);
+        Assert.Empty(h.Interpreter.UnsupportedElementTypes);
+    }
+
+    [Fact]
+    public void Mix_WithUnreadableList_IsReported()
+    {
+        var h = Start(MainProject(ConfigurationRung(Configuration), MixRung(SerialMix, [], [])));
+
+        Pulse(h, StartBit);
+
+        AssertResult(h, status: 2, sessions: 0, inProgress: false);
+        Assert.Equal(1, h.Interpreter.AnomalyCount);
+        Assert.Contains(CoreText.Ladder_ModbusMixParameters, h.Interpreter.LastAnomaly, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Mix_WithMasterRangeOutsideMemory_IsReported()
+    {
+        var h = Start(MainProject(
+            ConfigurationRung(Configuration),
+            MixRung(SerialMix, [], [new(Coded(OperandType.MI, 4095), Coded(OperandType.MI, 0), 4)])));
+
+        Pulse(h, StartBit);
+
+        AssertResult(h, status: 2, sessions: 0, inProgress: false);
+        Assert.Equal(1, h.Interpreter.AnomalyCount);
+    }
+
     [Fact]
     public void SecondRequest_DuringSession_IsIgnored()
     {
@@ -250,6 +311,8 @@ public sealed class ModbusMasterBlockTests
     [InlineData("64000000000202", "64000000000302AABB", 6)]
     [InlineData("64010000000202AABB", "64010000000202", 0)]
     [InlineData("64000000000202", "E401", 1)]
+    [InlineData("6501000300050002", "6500010002", 0)]
+    [InlineData("65010103000500020300070001ABCD", "65000100", 6)]
     [InlineData("0300000002", "8301", 1)]
     [InlineData("0300000002", "8302", 2)]
     [InlineData("0300000002", "8303", 3)]
@@ -303,6 +366,11 @@ public sealed class ModbusMasterBlockTests
                 4,
                 opcode,
                 [Const(slaveId), Const(start), Const(length), target ?? Mem(OperandType.MI, 100), .. Results()])));
+
+    private static LadderRung MixRung(int opcode, Request[] reads, Request[] writes) =>
+        Rung(
+            Linear(3, 200, Mem(OperandType.MB, StartBit)),
+            WithInstance(MixBlock(4, opcode, slaveId: 3, reads, writes)));
 
     private static ElementOperand[] Results() =>
     [

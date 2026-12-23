@@ -156,6 +156,7 @@
   <data name="Ladder_ByteNeedsRegister" xml:space="preserve"><value>Byteoperation erfordert ein Register</value></data>
   <data name="Ladder_VectorOffsetOutOfRange" xml:space="preserve"><value>Vektor-Offset außerhalb des Speicherbereichs</value></data>
   <data name="Ladder_DataTableParameters" xml:space="preserve"><value>Parameter des Data-Table-Bausteins fehlen oder haben ein unbekanntes Format</value></data>
+  <data name="Ladder_ModbusMixParameters" xml:space="preserve"><value>die Anforderungsliste von MODBUS Read/Write Mix fehlt, hat ein unbekanntes Format oder enthält einen unzulässigen Operanden</value></data>
   <data name="Ladder_DataTableMissing" xml:space="preserve"><value>das Projekt hat keine solche Data Table oder Spalte</value></data>
   <data name="Ladder_DataTableColumn" xml:space="preserve"><value>der Operandentyp passt nicht zur Spalte der Data Table</value></data>
   <data name="Ladder_DataTableReadOnly" xml:space="preserve"><value>Schreiben in eine „Part of Project“-Spalte einer Data Table</value></data>

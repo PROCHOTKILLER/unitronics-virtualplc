@@ -136,11 +136,20 @@ internal static class DataTableTestKit
         return [.. data];
     }
 
-    /// <summary>Parameters of "find row".</summary>
-    public static byte[] FindParameters(int tableId, int columnId)
+    /// <summary>Parameters of "find row"; the limits stand for "Limit Rows".</summary>
+    public static byte[] FindParameters(int tableId, int columnId, (Value First, Value Last)? limits = null)
     {
         var data = new byte[36];
         data[0] = 0x64;
+        if (limits is { } range)
+        {
+            data[10] = 1;
+            BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(12), (ushort)range.First.Code);
+            BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(14), range.First.Number);
+            BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(20), (ushort)range.Last.Code);
+            BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(22), range.Last.Number);
+        }
+
         data[34] = (byte)tableId;
         data[35] = (byte)columnId;
         return data;

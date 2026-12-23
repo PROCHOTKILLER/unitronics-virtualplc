@@ -5,6 +5,7 @@ using VisionSimulator.Core.Memory;
 using VisionSimulator.Core.Modbus;
 using VisionSimulator.Core.Project;
 using static VisionSimulator.Tests.LadderTestKit;
+using static VisionSimulator.Tests.ModbusMixTestKit;
 
 namespace VisionSimulator.Tests;
 
@@ -286,6 +287,43 @@ public sealed class ModbusSlaveLinkTests
         return messages;
     }
 
+    // The data of the reads has 400 + 4 + 4 bytes, so the answer is longer than a standard Modbus frame.
+    [Fact]
+    public async Task Mix_CopiesOperandsBetweenControllers()
+    {
+        await using var pair = await ControllerPair.StartAsync(MixBlock(
+            4,
+            SerialMix,
+            SlaveId,
+            [
+                new(Coded(OperandType.MI, 100), Coded(OperandType.MI, 1000), 400),
+                new(Coded(OperandType.ML, 10), Coded(OperandType.ML, 20), 4),
+                new(Coded(OperandType.MB, 100), Coded(OperandType.I, 2), 3),
+            ],
+            [
+                new(Coded(OperandType.DW, 10), Coded(OperandType.DW, 30), 4),
+                new(Coded(OperandType.MB, 110), Coded(OperandType.MB, 210), 2),
+            ]));
+        pair.Slave.SetNumber(OperandType.MI, 1000, -5);
+        pair.Slave.SetNumber(OperandType.MI, 1199, 1234);
+        pair.Slave.SetNumber(OperandType.ML, 20, -100000);
+        pair.Slave.SetBit(OperandType.I, 4, true);
+        pair.Master.SetNumber(OperandType.DW, 10, 3_000_000_000);
+        pair.Master.SetBit(OperandType.MB, 111, true);
+
+        await pair.RunRequestAsync();
+
+        pair.AssertAnswered(status: 0);
+        Assert.Equal(-5, pair.Master.Number(OperandType.MI, 100));
+        Assert.Equal(1234, pair.Master.Number(OperandType.MI, 299));
+        Assert.Equal(-100000, pair.Master.Number(OperandType.ML, 10));
+        Assert.False(pair.Master.Bit(OperandType.MB, 100));
+        Assert.True(pair.Master.Bit(OperandType.MB, 102));
+        Assert.Equal(3_000_000_000, pair.Slave.Number(OperandType.DW, 30));
+        Assert.False(pair.Slave.Bit(OperandType.MB, 210));
+        Assert.True(pair.Slave.Bit(OperandType.MB, 211));
+    }
+
     /// <summary>Slave that returns the request and closes the connection; the result is the unit number of every request.</summary>
     private static async Task<byte[]> EchoOncePerConnectionAsync(
         TcpListener listener,
@@ -326,7 +364,11 @@ public sealed class ModbusSlaveLinkTests
 
         /// <param name="opcode">Block of the master.</param>
         /// <param name="operands">Operands of the block without the last three (status, sessions, acknowledgements).</param>
-        public static async Task<ControllerPair> StartAsync(int opcode, params ElementOperand[] operands)
+        public static Task<ControllerPair> StartAsync(int opcode, params ElementOperand[] operands) =>
+            StartAsync(Linear(4, opcode, [.. operands, Mem(OperandType.MI, 0), Mem(OperandType.DW, 0), Mem(OperandType.DW, 1)]));
+
+        /// <param name="block">Block of the master with the results in MI 0, DW 0 and DW 1.</param>
+        public static async Task<ControllerPair> StartAsync(LadderElement block)
         {
             var bus = new ModbusProgramBus();
             var slave = new LadderHarness(
@@ -343,12 +385,7 @@ public sealed class ModbusSlaveLinkTests
             var master = new LadderHarness(
                 MainProject(
                     ConfigurationRung(networkId: 1),
-                    Rung(
-                        Linear(3, 200, Mem(OperandType.MB, StartBit)),
-                        Linear(
-                            4,
-                            opcode,
-                            [.. operands, Mem(OperandType.MI, 0), Mem(OperandType.DW, 0), Mem(OperandType.DW, 1)]))),
+                    Rung(Linear(3, 200, Mem(OperandType.MB, StartBit)), block)),
                 slaves: link);
             master.Scan();
             return new ControllerPair(server, link, master, slave);

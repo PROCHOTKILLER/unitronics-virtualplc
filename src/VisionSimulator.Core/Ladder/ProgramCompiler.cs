@@ -211,6 +211,7 @@ internal static class ProgramCompiler
         Formula = CompileFormula(source),
         DataTable = DataTableInstructions.Parse(source),
         Ethernet = EthernetInstructions.Parse(source),
+        ModbusMix = ModbusMasterInstructions.ParseMix(source),
     };
 
     // A formula read error is reported by the compatibility scanner (on load) and by the block in the scan (anomaly).

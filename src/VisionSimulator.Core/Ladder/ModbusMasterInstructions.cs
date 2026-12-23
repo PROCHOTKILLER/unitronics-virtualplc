@@ -8,7 +8,8 @@ namespace VisionSimulator.Core.Ladder;
 
 /// <summary>
 /// MODBUS function blocks of the master side in the serial (1601xx) and IP (1603xx) families: reading and writing the
-/// coils, registers, floating-point registers and Data Tables of a slave, and the loopback test.
+/// coils, registers, floating-point registers and Data Tables of a slave, the mix of reads and writes, and the loopback
+/// test.
 /// </summary>
 /// <remarks>
 /// [ARCHITECTURE AND ADR]
@@ -18,6 +19,9 @@ namespace VisionSimulator.Core.Ladder;
 /// </remarks>
 internal static class ModbusMasterInstructions
 {
+    private const int SerialMixOpcode = 160118;
+    private const int IpMixOpcode = 160318;
+
     private const int MaxBits = 1900;
     private const int MaxReadRegisters = 124;
     private const int AddressCount = 65536;
@@ -51,8 +55,13 @@ internal static class ModbusMasterInstructions
             yield return Block(family, 10, $"{prefix}-PRESET-FLOATS", 7, WriteFloats);
             yield return Block(family, 16, $"{prefix}-READ-DT", 9, ReadDataTable);
             yield return Block(family, 17, $"{prefix}-WRITE-DT", 9, WriteDataTable);
+            yield return Block(family, 18, $"{prefix}-MIX", 4, ReadWriteMix);
         }
     }
+
+    /// <summary>Request list of "Read/Write Mix"; null for other elements and for a list that could not be read.</summary>
+    public static ModbusMixParameters? ParseMix(LadderElement element) =>
+        element.Type is SerialMixOpcode or IpMixOpcode ? ModbusMixParameterReader.Read(element) : null;
 
     private static InstructionDefinition Block(
         int family,
@@ -440,6 +449,31 @@ internal static class ModbusMasterInstructions
         masterStart = (int)master;
         count = (int)length;
         return ModbusMasterStatus.Success;
+    }
+
+    private static Preparation ReadWriteMix(CompiledElement element, LadderExecution execution)
+    {
+        if (element.ModbusMix is not { } mix)
+        {
+            execution.ReportAnomaly(element, CoreText.Ladder_ModbusMixParameters);
+            return new Preparation(ModbusMasterStatus.IllegalAddress);
+        }
+
+        if (!mix.Master.FitsBuffers)
+        {
+            return new Preparation(ModbusMasterStatus.IllegalMasterQuantity);
+        }
+
+        var memory = execution.Memory;
+        if (!mix.Master.Reads.Concat(mix.Master.Writes).All(range => ModbusMixPdu.Contains(memory, range)))
+        {
+            return InvalidOperand(element, execution);
+        }
+
+        return new Preparation(
+            ModbusMasterStatus.Success,
+            ModbusMixPdu.Create(mix.Slave, mix.Master, memory),
+            (target, answer) => ModbusMixPdu.Store(target, mix.Master, answer));
     }
 
     private static Preparation InvalidOperand(CompiledElement element, LadderExecution execution)

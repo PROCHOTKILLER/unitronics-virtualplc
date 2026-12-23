@@ -4,7 +4,7 @@ A desktop Soft-PLC and HMI simulator for **Unitronics Vision** controllers (defa
 
 Version 2 is a complete rewrite in **.NET 10 / WPF (MVVM)**. The previous .NET Framework 4.0 line (tags `v0.0.3`–`v0.0.17`) is preserved on the [`legacy/net40`](../../tree/legacy/net40) branch.
 
-![Version](https://img.shields.io/badge/version-v0.3.10-green.svg)
+![Version](https://img.shields.io/badge/version-v0.3.11-green.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20x86-lightgrey.svg)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4.svg)
 
@@ -13,7 +13,7 @@ Version 2 is a complete rewrite in **.NET 10 / WPF (MVVM)**. The previous .NET F
 ## Features
 - **Project import:** `.vlp` (ZIP container) and `.udb` (Jet database) — hardware, subroutines, rungs and LAD elements, operand descriptions, Data Tables with their stored values, HMI displays, display jumps, touch and visibility operands. A schema export (Markdown, structure only, no data values) helps with unsupported tables.
 - **Compatibility list:** after a project is loaded, the "Project" tab lists the places that behave differently than on the controller: ladder elements that are skipped, operands of an unknown type or outside the memory layout, operands that the controller model of the project does not have, calls and jumps to missing subroutines and displays, blocks that use missing Data Tables or columns, and simplified HMI elements. Each entry gives the subroutine and rung or the display, and the effect; "Show" opens the rung in the ladder view.
-- **Ladder interpreter:** contacts, coils, SET/RESET, timers, counters, comparisons, MOV, indirect addressing, vector operations (fill, copy, find, compare, min/max, with offsets), byte operations, bit and shift operations, bit/number and BCD conversions, integer and floating-point arithmetic and math, formula blocks, linearization, Data Tables (read row, write row, find row, copy rows; not the "Limit Rows" option), the MODBUS blocks of the slave and master side, the Ethernet card and socket blocks, jumps to labels, CALL/RET and Load HMI Display. Rungs follow the order of the code compiled by VisiLogic: contacts use the bit states from before the rung, while blocks and comparisons see the results of the blocks above them. The program is compiled once on load, and unsupported elements and runtime anomalies are reported without stopping the scan.
+- **Ladder interpreter:** contacts, coils, SET/RESET, timers, counters, comparisons, MOV, indirect addressing, vector operations (fill, copy, find, compare, min/max, with offsets), byte operations, bit and shift operations, bit/number and BCD conversions, integer and floating-point arithmetic and math, formula blocks, linearization, Data Tables (read row, write row, find row also with the "Limit Rows" option, copy rows), the MODBUS blocks of the slave and master side, the Ethernet card and socket blocks, jumps to labels, CALL/RET and Load HMI Display. Rungs follow the order of the code compiled by VisiLogic: contacts use the bit states from before the rung, while blocks and comparisons see the results of the blocks above them. The program is compiled once on load, and unsupported elements and runtime anomalies are reported without stopping the scan.
 - **Scan cycle** on a dedicated thread (default 25 ms): plant simulation → Modbus inputs → virtual inputs → input forces → system bits → real-time clock (SI 30–38) → HMI display status (SI 252 current, SI 251 previous, using the controller display numbers) → ladder → output forces → ASCII text refresh → trend samples → HMI display jumps.
 - **Retained memory and power loss:** MB, MI, ML, DW, MF, timers, counters and Data Tables are kept in a file per project, as the controller battery does, and restored when the same project is loaded again. The "Power off" button cuts the controller power, as a power failure does: the remaining operands are cleared, and PCOM clients and the masters of the program's MODBUS blocks are disconnected. The same button, now "Power on", switches it back on: a controller that was in RUN returns to RUN, and its first scan sets SB 2 again. RESET clears the whole memory, like *Initialize & Reset* in VisiLogic, and gives the Data Tables the values stored in the project (this effect on the tables is an assumption, not verified on a controller).
 - **Live ladder view:** energised wires, contacts, coils and blocks with the current operand values, one subroutine at a time.
@@ -123,7 +123,7 @@ When the loaded program uses the MODBUS Configuration and Scan blocks, the simul
 - **Scan 32:** a 32-bit operand takes two addresses, as SCADA systems expect: ML 0 = `7000`, ML 1 = `7002` hexadecimal. An odd offset gives exception 2. The other areas are the same as in Scan.
 
 ### Master side
-The blocks Read Coils, Read Inputs, Read Holding Registers, Read Input Registers, Read Floating Point Registers (functions 3 and 4), Force Coil, Force Coils, Preset Holding Register, Preset Holding Registers, Preset Float Registers, Read and Write Data Tables and Loopback Test (serial and IP) send their requests over Modbus TCP. The simulator connects only to the slaves listed in `ProgramModbus:Slaves`, for example in `appsettings.Local.json`:
+The blocks Read Coils, Read Inputs, Read Holding Registers, Read Input Registers, Read Floating Point Registers (functions 3 and 4), Force Coil, Force Coils, Preset Holding Register, Preset Holding Registers, Preset Float Registers, Read and Write Data Tables, Read/Write Mix and Loopback Test (serial and IP) send their requests over Modbus TCP. The simulator connects only to the slaves listed in `ProgramModbus:Slaves`, for example in `appsettings.Local.json`:
 
 ```json
 {
@@ -145,6 +145,7 @@ The blocks Read Coils, Read Inputs, Read Holding Registers, Read Input Registers
 - **Status messages:** `0` success, `1`–`3` exception of the slave, `2` also an address out of range, `4` time-out of an attempt, `5` no answer to any attempt, `6` an answer that does not match the request, `8` wrong length, `9` slave ID 0 in a serial configuration.
 - **Floats:** the length counts 16-bit registers, two for each value, so it must be even. The values read are rounded to whole numbers, unless the target is an MF; the values written are converted from the operands of the master.
 - **Data Tables:** the vendor does not publish the frame of these two blocks, so the simulator uses its own one (function 100). They work only between two simulators; a real slave rejects them with exception 1. The addresses count bytes of the whole Data Table area, up to 242 bytes in one request.
+- **Read/Write Mix:** works only between two simulators for the same reason (function 101). Up to 500 bytes can go in each direction, with 8 bytes counted for every request, so its frames can be longer than a standard Modbus frame. The slave writes first and then reads; this order is an assumption.
 - **Broadcasts** (serial slave ID 0) are not sent.
 
 ### Ethernet blocks
@@ -155,9 +156,9 @@ Card Init, Socket Init, TCP Connect, TCP Close, Set PLC Name and, for the V700, 
 - **Errors:** an address, subnet mask or gateway that starts with `0` is rejected and counted in SDW 39, as in the controller.
 
 ### Limitations
-- The master blocks Read/Write Mix and Read/Write Multiple Registers are not supported and appear in the compatibility list. The slave side answers function 23.
+- The master block Read/Write Multiple Registers is not supported and appears in the compatibility list. The slave side answers function 23.
 - Sockets for other protocols (PCOM, UDP Raw, TCP Raw, http, ping) are initialized but never connected, and Read Socket Status knows only the parameters 21, 22, 38, 41 and 42.
-- Not verified on a controller: the register order of MF, the effect of SB 102 on writing registers and on the slave side, the addresses of Scan 32 (taken from the vendor help, which counts registers from 1), the number of attempts, and the difference between Scan and ScanEX, which the simulator treats as the same block.
+- Not verified on a controller: the register order of MF, the effect of SB 102 on writing registers and on the slave side, the result -2 of Find Row for row limits outside the table, the addresses of Scan 32 (taken from the vendor help, which counts registers from 1), the number of attempts, and the difference between Scan and ScanEX, which the simulator treats as the same block.
 
 ## Repository layout
 | Path | Content |

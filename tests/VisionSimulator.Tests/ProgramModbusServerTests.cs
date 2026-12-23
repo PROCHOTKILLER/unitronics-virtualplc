@@ -78,6 +78,26 @@ public sealed class ProgramModbusServerTests
         }
     }
 
+    // "Read/Write Mix" writes 200 registers: 408 bytes, more than a standard Modbus frame.
+    [Fact]
+    public async Task Master_SendsFrameLongerThanStandard()
+    {
+        var bus = new ModbusProgramBus();
+        var h = StartProgram(bus);
+        await using var server = await StartServerAsync(bus, answerTimeoutMs: 5000);
+        using var client = await ConnectAsync(server);
+        byte[] data = [.. Enumerable.Range(0, 200).SelectMany(i => new byte[] { 1, (byte)i })];
+
+        var answer = await ExchangeAsync(
+            h,
+            client,
+            [0, 1, 0, 0, 1, 0x99, NetworkId, 0x65, 0, 1, 3, 0, 50, 0, 200, .. data]);
+
+        AssertFrame([0, 1, 0, 0, 0, 2, NetworkId, 0x65], answer);
+        Assert.Equal(0x100, h.Number(OperandType.MI, 50));
+        Assert.Equal(0x1C7, h.Number(OperandType.MI, 249));
+    }
+
     private static LadderHarness StartProgram(ModbusProgramBus bus)
     {
         var h = new LadderHarness(
