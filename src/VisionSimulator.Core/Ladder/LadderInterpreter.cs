@@ -71,7 +71,8 @@ public sealed class LadderInterpreter : IScanStep
                 program,
                 layout,
                 ModbusProgramMap.ForController(project.ControllerModel),
-                new ModbusMasterSessions(_slaves)));
+                new ModbusMasterSessions(_slaves),
+                new EthernetState(project.ControllerModel, _slaves, _modbus)));
         ResetModbus();
     }
 
@@ -181,6 +182,7 @@ public sealed class LadderInterpreter : IScanStep
         // scan after Load (a project loaded while the controller is already running).
         if (!loaded.Initialized || context.IsFirstScan)
         {
+            loaded.Ethernet.Reset(memory);
             PowerUpInitializer.ApplyPresets(program.Presets, memory);
             PowerUpInitializer.ApplyValues(program.PowerUpValues, memory);
             ResetModbus();
@@ -196,6 +198,7 @@ public sealed class LadderInterpreter : IScanStep
             Array.Clear(loaded.EdgeState);
         }
 
+        loaded.Ethernet.Refresh(memory);
         loaded.Stamp++;
         new LadderExecution(
             memory,
@@ -208,19 +211,24 @@ public sealed class LadderInterpreter : IScanStep
             loaded.Stamp,
             _modbus,
             loaded.ModbusMap,
-            loaded.ModbusMasters).RunProgram();
+            loaded.ModbusMasters,
+            loaded.Ethernet).RunProgram();
     }
 
     private sealed class LoadedProgram(
         CompiledProgram program,
         LadderLayout layout,
         ModbusProgramMap modbusMap,
-        ModbusMasterSessions modbusMasters)
+        ModbusMasterSessions modbusMasters,
+        EthernetState ethernet)
     {
         public ModbusProgramMap ModbusMap { get; } = modbusMap;
 
         /// <summary>Accessible only from the scan thread.</summary>
         public ModbusMasterSessions ModbusMasters { get; } = modbusMasters;
+
+        /// <summary>Accessible only from the scan thread.</summary>
+        public EthernetState Ethernet { get; } = ethernet;
 
         public CompiledProgram Program { get; } = program;
 

@@ -11,8 +11,8 @@ namespace VisionSimulator.Core.Ladder;
 /// <remarks>
 /// [ARCHITECTURE AND ADR]
 /// The parameters of a Configuration are read only when it is activated, and the blocks that belong to one configuration
-/// share its number (MoreParamsLng). The port parameters have no effect: masters connect to
-/// <see cref="ProgramModbusServer"/>, and the requests of <see cref="ModbusMasterInstructions"/> leave through
+/// share its number (MoreParamsLng). The port parameter selects only the socket shown in <see cref="EthernetState"/>: masters
+/// connect to <see cref="ProgramModbusServer"/>, and the requests of <see cref="ModbusMasterInstructions"/> leave through
 /// <see cref="ModbusSlaveLink"/>, whatever port the program selects.
 /// </remarks>
 internal static class ModbusInstructions
@@ -26,10 +26,14 @@ internal static class ModbusInstructions
     private const int ScanBlock = 2;
     private const int ScanExBlock = 15;
 
+    private const int PortOperand = 0;
     private const int NetworkIdOperand = 1;
     private const int TimeoutOperand = 2;
     private const int RetriesOperand = 3;
     private const int InProgressOperand = 4;
+
+    // The port operand of the IP family: 128 is socket 0.
+    private const int FirstSocketPort = 128;
 
     private const int TimeoutUnitMs = 10;
     private const int MaxTimeoutUnits = 360_000;
@@ -64,7 +68,7 @@ internal static class ModbusInstructions
 
     // [INTENT AND RATIONALE]
     // The width of these blocks in the grid is not confirmed, so it follows from the elements around the block.
-    private static InstructionDefinition Block(int opcode, string name, ActionHandler action) =>
+    public static InstructionDefinition Block(int opcode, string name, ActionHandler action) =>
         new(
             opcode,
             name,
@@ -109,7 +113,12 @@ internal static class ModbusInstructions
             TimeSpan.FromMilliseconds(timeoutMs),
             ReadParameter(element, execution, RetriesOperand, MaxRetries),
             operands.Length > InProgressOperand ? operands[InProgressOperand] : null);
-        execution.Modbus?.Activate(InstanceOf(element), (byte)networkId);
+        var instance = InstanceOf(element);
+        execution.Modbus?.Activate(instance, (byte)networkId);
+        if (instance.Family == IpFamily)
+        {
+            execution.Ethernet.AssignModbus(execution.Memory, instance, execution.ReadLong(operands[PortOperand]) - FirstSocketPort);
+        }
     }
 
     private static int ReadParameter(CompiledElement element, LadderExecution execution, int index, int maximum) =>
@@ -120,6 +129,18 @@ internal static class ModbusInstructions
     // [INTENT AND RATIONALE]
     // Scan and ScanEX differ in the controller in the handling of odd addresses in the 32-bit areas. The vendor help
     // contradicts the vendor examples there, so both blocks follow the examples (see ModbusProgramMap).
-    private static void Scan(CompiledElement element, LadderExecution execution) =>
-        execution.Modbus?.Answer(InstanceOf(element), execution.Memory, execution.ModbusMap);
+    private static void Scan(CompiledElement element, LadderExecution execution)
+    {
+        if (execution.Modbus is not { } bus)
+        {
+            return;
+        }
+
+        var instance = InstanceOf(element);
+        var (received, sent) = bus.Answer(instance, execution.Memory, execution.ModbusMap);
+        if (received > 0)
+        {
+            execution.Ethernet.CountTraffic(execution.Memory, instance, sent, received, isSlave: true);
+        }
+    }
 }

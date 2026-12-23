@@ -103,6 +103,7 @@
   <data name="ModbusMaster_SlaveUnknown" xml:space="preserve"><value>MODBUS master: the program calls slave ID {0}, which has no address in ProgramModbus:Slaves; the simulator does not connect to the addresses stored in the project.</value></data>
   <data name="ModbusMaster_NoConnection" xml:space="preserve"><value>MODBUS master: no connection with slave ID {0} ({1}): {2}</value></data>
   <data name="ModbusMaster_NoAnswer" xml:space="preserve"><value>MODBUS master: no answer in time from slave ID {0} ({1}).</value></data>
+  <data name="Ethernet_NotConnected" xml:space="preserve"><value>Ethernet: TCP Connect does not connect socket {0}. The simulator connects only to the slaves in ProgramModbus:Slaves, for sockets with a MODBUS Configuration block, and not to the addresses stored in the project.</value></data>
   <data name="Pcom_FrameInterrupted" xml:space="preserve"><value>Connection closed in the middle of a PCOM frame.</value></data>
   <data name="Pcom_BinaryInvalid" xml:space="preserve"><value>The received data is not a PCOM Binary message.</value></data>
   <data name="Pcom_FrameTooLong" xml:space="preserve"><value>The PCOM frame exceeds the limit of {0} bytes.</value></data>
@@ -162,6 +163,11 @@
   <data name="Ladder_DataTableRow" xml:space="preserve"><value>Data Table row number out of range</value></data>
   <data name="Ladder_ModbusNetworkId" xml:space="preserve"><value>Network ID {0} is outside the range 0..255</value></data>
   <data name="Ladder_ModbusNotActivated" xml:space="preserve"><value>MODBUS operation without an activated Configuration block</value></data>
+  <data name="Ladder_EthernetParameters" xml:space="preserve"><value>the parameters of the Ethernet block are missing or in an unknown format</value></data>
+  <data name="Ladder_EthernetAddress" xml:space="preserve"><value>an IP address, subnet mask or gateway starts with 0, so the controller ignores the Ethernet block</value></data>
+  <data name="Ladder_EthernetSocket" xml:space="preserve"><value>the controller has no Ethernet socket {0}</value></data>
+  <data name="Ladder_EthernetNotTcp" xml:space="preserve"><value>TCP Connect on socket {0}, which is not a TCP socket</value></data>
+  <data name="Ladder_EthernetQuery" xml:space="preserve"><value>Read Socket Status with the unknown parameter number {0}</value></data>
   <data name="Ladder_IncompleteOperands" xml:space="preserve"><value>block with an incomplete set of operands</value></data>
 
   <data name="Formula_DivisionByZero" xml:space="preserve"><value>division by zero in the formula</value></data>

@@ -68,6 +68,9 @@ internal sealed class CompiledElement
 
     /// <summary>Parameters of a Data Table block; null for other elements and for parameters that could not be read.</summary>
     public DataTableParameters? DataTable { get; init; }
+
+    /// <summary>Parameters of an Ethernet block; null for other elements and for parameters that could not be read.</summary>
+    public EthernetParameters? Ethernet { get; init; }
 }
 
 /// <summary>A rung after compilation: linear mode or a 2D grid with the node numbering ready.</summary>

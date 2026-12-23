@@ -89,6 +89,7 @@ internal sealed class ModbusMasterSession(ModbusSlaveLink? link)
             var status = ModbusMasterPdu.Check(request.Pdu, answer);
             End(request, execution, status);
             Increment(request, request.Acknowledgements, execution);
+            CountTraffic(request, execution, sent: 0, received: 1);
             if (status == ModbusMasterStatus.Success)
             {
                 request.Store?.Invoke(execution.Memory, answer);
@@ -123,6 +124,7 @@ internal sealed class ModbusMasterSession(ModbusSlaveLink? link)
         _exchange = link?.Start(request.SlaveId, request.DefaultUnit, request.Pdu, _timeout);
         ShowProgress(execution, true);
         Increment(request, request.Sessions, execution);
+        CountTraffic(request, execution, sent: 1, received: 0);
     }
 
     private void End(ModbusMasterRequest request, LadderExecution execution, ModbusMasterStatus status)
@@ -143,6 +145,9 @@ internal sealed class ModbusMasterSession(ModbusSlaveLink? link)
 
     private static void ShowStatus(ModbusMasterRequest request, LadderExecution execution, ModbusMasterStatus status) =>
         execution.WriteLong(request.Element, request.Status, (long)status);
+
+    private static void CountTraffic(ModbusMasterRequest request, LadderExecution execution, int sent, int received) =>
+        execution.Ethernet.CountTraffic(execution.Memory, ModbusInstructions.InstanceOf(request.Element), sent, received);
 
     private static void Increment(ModbusMasterRequest request, CompiledOperand counter, LadderExecution execution) =>
         execution.WriteLong(request.Element, counter, execution.ReadLong(counter) + 1);

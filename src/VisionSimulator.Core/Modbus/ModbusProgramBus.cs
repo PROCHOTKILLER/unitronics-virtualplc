@@ -44,6 +44,10 @@ public sealed class ModbusProgramBus
     private readonly Lock _gate = new();
     private readonly Dictionary<ModbusInstance, byte> _units = [];
     private readonly List<PendingRequest> _pending = [];
+    private int _connectedMasters;
+
+    /// <summary>Number of masters connected to <see cref="ProgramModbusServer"/>.</summary>
+    internal int ConnectedMasters => Volatile.Read(ref _connectedMasters);
 
     /// <summary>Whether the running program has activated a MODBUS Configuration block.</summary>
     public bool IsConfigured
@@ -84,6 +88,10 @@ public sealed class ModbusProgramBus
         }
     }
 
+    internal void MasterConnected() => Interlocked.Increment(ref _connectedMasters);
+
+    internal void MasterDisconnected() => Interlocked.Decrement(ref _connectedMasters);
+
     /// <summary>Activates a configuration; another activation replaces the Network ID.</summary>
     internal void Activate(ModbusInstance instance, byte networkId)
     {
@@ -94,23 +102,26 @@ public sealed class ModbusProgramBus
     }
 
     /// <summary>Answers the waiting requests addressed to the given configuration.</summary>
+    /// <returns>Number of executed requests and number of answers; a broadcast has no answer.</returns>
     /// <remarks>
     /// [WARNINGS AND CONSEQUENCES]
     /// Called on the scan thread under <see cref="PlcMemory.SyncRoot"/>.
     /// </remarks>
-    internal void Answer(ModbusInstance instance, PlcMemory memory, ModbusProgramMap map)
+    internal (int Received, int Sent) Answer(ModbusInstance instance, PlcMemory memory, ModbusProgramMap map)
     {
         lock (_gate)
         {
             if (_pending.Count == 0 || !_units.TryGetValue(instance, out var networkId))
             {
-                return;
+                return (0, 0);
             }
 
             // [ALGORITHM AND MATH]
             // Unit 0 is a broadcast, which every slave executes without an answer, unless the program itself uses the
             // Network ID 0. The requests are executed in the order in which they arrived.
             var index = 0;
+            var received = 0;
+            var sent = 0;
             while (index < _pending.Count)
             {
                 var request = _pending[index];
@@ -124,11 +135,15 @@ public sealed class ModbusProgramBus
                 }
 
                 _pending.RemoveAt(index);
+                received++;
+                sent += outcome == ModbusProgramOutcome.Answered ? 1 : 0;
                 var pdu = ModbusProgramRequest.Execute(request.Pdu.Span, memory, map);
                 request.Completion.TrySetResult(outcome == ModbusProgramOutcome.Answered
                     ? new ModbusProgramReply(outcome, pdu)
                     : new ModbusProgramReply(outcome, default));
             }
+
+            return (received, sent);
         }
     }
 

@@ -52,6 +52,19 @@ public sealed class ProgramModbusServer : IAsyncDisposable
 
     private async Task HandleClientAsync(TcpClient client, CancellationToken serverToken)
     {
+        _bus.MasterConnected();
+        try
+        {
+            await AnswerClientAsync(client, serverToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _bus.MasterDisconnected();
+        }
+    }
+
+    private async Task AnswerClientAsync(TcpClient client, CancellationToken serverToken)
+    {
         // [INTENT AND RATIONALE]
         // A master polls many times per second, so every reason is logged once per connection.
         var reported = new HashSet<string>(StringComparer.Ordinal);

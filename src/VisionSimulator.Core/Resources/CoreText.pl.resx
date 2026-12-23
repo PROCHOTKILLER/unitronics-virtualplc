@@ -103,6 +103,7 @@
   <data name="ModbusMaster_SlaveUnknown" xml:space="preserve"><value>MODBUS master: program wywołuje slave ID {0}, który nie ma adresu w ProgramModbus:Slaves; symulator nie łączy się z adresami zapisanymi w projekcie.</value></data>
   <data name="ModbusMaster_NoConnection" xml:space="preserve"><value>MODBUS master: brak połączenia ze slave ID {0} ({1}): {2}</value></data>
   <data name="ModbusMaster_NoAnswer" xml:space="preserve"><value>MODBUS master: brak odpowiedzi w czasie od slave ID {0} ({1}).</value></data>
+  <data name="Ethernet_NotConnected" xml:space="preserve"><value>Ethernet: TCP Connect nie łączy gniazda {0}. Symulator łączy się tylko ze slave'ami z ProgramModbus:Slaves, dla gniazd z blokiem MODBUS Configuration, a nie z adresami zapisanymi w projekcie.</value></data>
   <data name="Pcom_FrameInterrupted" xml:space="preserve"><value>Połączenie zamknięte w trakcie ramki PCOM.</value></data>
   <data name="Pcom_BinaryInvalid" xml:space="preserve"><value>Odebrane dane nie są komunikatem PCOM Binary.</value></data>
   <data name="Pcom_FrameTooLong" xml:space="preserve"><value>Ramka PCOM przekracza limit {0} bajtów.</value></data>
@@ -162,6 +163,11 @@
   <data name="Ladder_DataTableRow" xml:space="preserve"><value>numer wiersza Data Tables poza zakresem</value></data>
   <data name="Ladder_ModbusNetworkId" xml:space="preserve"><value>Network ID {0} poza zakresem 0..255</value></data>
   <data name="Ladder_ModbusNotActivated" xml:space="preserve"><value>operacja MODBUS bez uaktywnionego bloku Configuration</value></data>
+  <data name="Ladder_EthernetParameters" xml:space="preserve"><value>brak parametrów bloku Ethernet albo ich nieznany format</value></data>
+  <data name="Ladder_EthernetAddress" xml:space="preserve"><value>adres IP, maska podsieci lub brama zaczyna się od 0, więc sterownik pomija blok Ethernet</value></data>
+  <data name="Ladder_EthernetSocket" xml:space="preserve"><value>sterownik nie ma gniazda Ethernet {0}</value></data>
+  <data name="Ladder_EthernetNotTcp" xml:space="preserve"><value>TCP Connect na gnieździe {0}, które nie jest gniazdem TCP</value></data>
+  <data name="Ladder_EthernetQuery" xml:space="preserve"><value>Read Socket Status z nieznanym numerem parametru {0}</value></data>
   <data name="Ladder_IncompleteOperands" xml:space="preserve"><value>blok bez kompletu operandów</value></data>
 
   <data name="Formula_DivisionByZero" xml:space="preserve"><value>dzielenie przez zero w formule</value></data>

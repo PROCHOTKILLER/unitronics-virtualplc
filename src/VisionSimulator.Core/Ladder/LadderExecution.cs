@@ -24,7 +24,8 @@ internal sealed class LadderExecution(
     long stamp = 0,
     ModbusProgramBus? modbus = null,
     ModbusProgramMap? modbusMap = null,
-    ModbusMasterSessions? modbusMasters = null)
+    ModbusMasterSessions? modbusMasters = null,
+    EthernetState? ethernet = null)
 {
     /// <summary>Maximum subroutine call depth (protection against recursion).</summary>
     public const int MaxCallDepth = 16;
@@ -67,6 +68,9 @@ internal sealed class LadderExecution(
 
     /// <summary>Requests of the program as a Modbus master.</summary>
     public ModbusMasterSessions ModbusMasters { get; } = modbusMasters ?? new ModbusMasterSessions();
+
+    /// <summary>Ethernet card and sockets of the controller.</summary>
+    public EthernetState Ethernet { get; } = ethernet ?? new EthernetState();
 
     /// <summary>Execution trace of a rung, or null when no trace is collected.</summary>
     public RungTrace? TraceFor(CompiledRung rung) =>

@@ -31,8 +31,8 @@ internal sealed class ModbusExchange(Task<byte[]?> answer, CancellationTokenSour
 /// The simulator connects only to the slaves listed in <see cref="ProgramModbusOptions.Slaves"/>. Addresses stored in the
 /// project are never used, because they usually belong to real devices, and a program under test could write to them.
 /// [WARNINGS AND CONSEQUENCES]
-/// The class is thread-safe. <see cref="Start"/> and <see cref="Reset"/> are called on the scan thread, so they only
-/// start or cancel work; the network is used on pool threads.
+/// The class is thread-safe. <see cref="Start"/>, <see cref="ReportNotConnected"/> and <see cref="Reset"/> are called on
+/// the scan thread, so they only start or cancel work; the network is used on pool threads.
 /// </remarks>
 public sealed class ModbusSlaveLink : IDisposable
 {
@@ -63,6 +63,9 @@ public sealed class ModbusSlaveLink : IDisposable
 
     /// <summary>Messages about entries of the configuration that cannot be used.</summary>
     public IReadOnlyList<string> RejectedSlaves { get; }
+
+    /// <summary>Whether the configuration has at least one usable slave.</summary>
+    internal bool HasSlaves => _slaves.Count > 0;
 
     /// <summary>Drops the requests and connections (start of a program or of the controller, power off).</summary>
     public void Reset()
@@ -118,6 +121,18 @@ public sealed class ModbusSlaveLink : IDisposable
             () => ExchangeAsync(connection, slaveId, defaultUnit, pdu, timeout, cancellation, lifetime),
             CancellationToken.None);
         return new ModbusExchange(answer, cancellation);
+    }
+
+    /// <summary>Explains why TCP Connect does not give a connected socket.</summary>
+    internal void ReportNotConnected(int socket)
+    {
+        CancellationToken lifetime;
+        lock (_gate)
+        {
+            lifetime = _lifetime.Token;
+        }
+
+        _ = Task.Run(() => Report(TextFormat.Format(CoreText.Ethernet_NotConnected, socket), lifetime), CancellationToken.None);
     }
 
     private async Task<byte[]?> ExchangeAsync(

@@ -20,15 +20,17 @@ internal static class UnsupportedNames
 
     private static readonly Dictionary<int, string> LadderElements = new()
     {
-        [1405] = "Ethernet",
-        [1406] = "Ethernet",
-        [1407] = "Ethernet",
-        [1408] = "Ethernet",
-        [1417] = "Ethernet",
+        [1635] = "RFC 1305",
         [1640] = "Struct",
         [1641] = "UniCAN",
         [1644] = "UniCAN",
         [1646] = "UniCAN",
+        [1657] = "UDP Raw",
+        [1658] = "UDP Raw",
+        [1671] = "TCP Raw",
+        [1672] = "TCP Raw",
+        [1688] = "Ping",
+        [1816] = "DNS Resolver",
     };
 
     // FB block code = family number (full hundred) + function number within the family.
