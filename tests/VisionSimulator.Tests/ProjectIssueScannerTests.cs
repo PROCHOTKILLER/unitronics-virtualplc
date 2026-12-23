@@ -72,7 +72,8 @@ public sealed class ProjectIssueScannerTests
 
     [Theory]
     [InlineData(1641, "UniCAN (1641)")]
-    [InlineData(160110, "MODBUS block (160110)")]
+    [InlineData(120401, "PID block (120401)")]
+    [InlineData(160118, "MODBUS Read/Write Mix (160118)")]
     public void Scan_KnownUnsupportedElement_IsNamed(int opcode, string expected) =>
         Assert.Equal(expected, Assert.Single(Scan(MainProject(Rung(Linear(1, opcode))))).Description);
 
