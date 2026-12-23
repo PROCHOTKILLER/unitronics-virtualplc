@@ -20,10 +20,10 @@ public sealed class ModbusMixParameterTests
         var parameters = ModbusMixParameterReader.Read(SavedBlock(Convert.FromHexString(SavedList)));
 
         Assert.NotNull(parameters);
-        Assert.Equal([Range(OperandType.MI, 100, 10), Range(OperandType.ML, 50, 2), Range(OperandType.DW, 10, 1)], parameters.Master.Reads);
-        Assert.Equal([Range(OperandType.MI, 10, 10), Range(OperandType.ML, 5, 2), Range(OperandType.DW, 1, 1)], parameters.Slave.Reads);
-        Assert.Equal([Range(OperandType.MB, 150, 8), Range(OperandType.MI, 500, 4)], parameters.Master.Writes);
-        Assert.Equal([Range(OperandType.MB, 160, 8), Range(OperandType.MI, 40, 4)], parameters.Slave.Writes);
+        AssertRanges([Range(OperandType.MI, 100, 10), Range(OperandType.ML, 50, 2), Range(OperandType.DW, 10, 1)], parameters.Master.Reads);
+        AssertRanges([Range(OperandType.MI, 10, 10), Range(OperandType.ML, 5, 2), Range(OperandType.DW, 1, 1)], parameters.Slave.Reads);
+        AssertRanges([Range(OperandType.MB, 150, 8), Range(OperandType.MI, 500, 4)], parameters.Master.Writes);
+        AssertRanges([Range(OperandType.MB, 160, 8), Range(OperandType.MI, 40, 4)], parameters.Slave.Writes);
     }
 
     [Theory]
