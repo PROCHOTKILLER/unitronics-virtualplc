@@ -5,12 +5,12 @@ namespace VisionSimulator.Tests;
 public sealed class VisiLogicSchemaReportTests
 {
     private static VisiLogicProject CreateProject() => new(
-        SourcePath: @"C:\projekty\poufny-katalog\Demo.vlp",
+        SourcePath: @"C:\projects\private-folder\Demo.vlp",
         ProjectName: "Demo",
         ControllerModel: "V350-35-TR20",
         Modules: [],
         Subroutines: [],
-        Operands: [new OperandInfo(1, 10, null, "Opis operandu klienta", "5", true)],
+        Operands: [new OperandInfo(1, 10, null, "Customer operand description", "5", true)],
         Displays: [],
         Schema:
         [
@@ -36,8 +36,8 @@ public sealed class VisiLogicSchemaReportTests
     {
         var report = VisiLogicSchemaReport.Format(CreateProject(), "X86", DateTimeOffset.UnixEpoch);
 
-        Assert.DoesNotContain("poufny-katalog", report, StringComparison.Ordinal);
-        Assert.DoesNotContain("Opis operandu klienta", report, StringComparison.Ordinal);
+        Assert.DoesNotContain("private-folder", report, StringComparison.Ordinal);
+        Assert.DoesNotContain("Customer operand description", report, StringComparison.Ordinal);
         Assert.DoesNotContain("### LdrOperands", report, StringComparison.Ordinal);
     }
 }

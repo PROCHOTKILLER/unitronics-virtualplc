@@ -64,7 +64,7 @@ public sealed class SimulatorProfileTests
                 { "address": "MI 20", "value": 1 },
                 { "address": "MB 0", "value": 2 },
                 { "address": "T 0", "value": 1 },
-                { "address": "bzdura", "value": 1 }
+                { "address": "nonsense", "value": 1 }
               ],
               "digitalFeedback": [
                 { "source": "O 0", "target": "MI 0" },

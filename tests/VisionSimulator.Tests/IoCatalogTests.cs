@@ -7,7 +7,7 @@ public sealed class IoCatalogTests
 {
     private static readonly string[] ExpectedTitles =
     [
-        "Jednostka centralna: V350-35-RA22",
+        "Central unit:V350-35-RA22",
         "Module 1: IO-DI8-TO8",
         "Module 2: IO-DI8-RO8",
         IoCatalog.UnconfiguredTitle,

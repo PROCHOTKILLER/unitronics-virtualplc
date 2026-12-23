@@ -4,7 +4,7 @@ using static VisionSimulator.Tests.LadderTestKit;
 
 namespace VisionSimulator.Tests;
 
-/// <summary>Zanik zasilania, kopia pamięci podtrzymywanej i jej plik.</summary>
+/// <summary>Power loss, the copy of the retained memory and its file.</summary>
 public sealed class RetainedMemoryTests : IDisposable
 {
     private readonly string _workDir =
@@ -139,13 +139,13 @@ public sealed class RetainedMemoryTests : IDisposable
     [Fact]
     public void File_RoundTripRestoresAllRetainedOperands()
     {
-        var path = RetainedMemoryStore.GetFilePath(_workDir, @"C:\Projekty\Linia.vlp");
-        RetainedMemoryStore.Save(path, RetainedMemoryStore.Serialize(RetainedMemorySnapshot.Capture(FilledMemory(), "Linia")));
+        var path = RetainedMemoryStore.GetFilePath(_workDir, @"C:\Projects\Line.vlp");
+        RetainedMemoryStore.Save(path, RetainedMemoryStore.Serialize(RetainedMemorySnapshot.Capture(FilledMemory(), "Line")));
 
         var snapshot = RetainedMemoryStore.Load(path);
 
         Assert.NotNull(snapshot);
-        Assert.Equal("Linia", snapshot.Project);
+        Assert.Equal("Line", snapshot.Project);
         var memory = new PlcMemory(PlcMemoryLayout.V350);
         Assert.Equal(0, snapshot.Restore(memory));
         AssertFilled(memory);
@@ -156,7 +156,7 @@ public sealed class RetainedMemoryTests : IDisposable
     public void File_KeepsNormallyClosedInputs()
     {
         var path = Path.Combine(_workDir, "memory.json");
-        var snapshot = RetainedMemorySnapshot.Capture(FilledMemory(), "Linia") with { NcInputs = [3, 32] };
+        var snapshot = RetainedMemorySnapshot.Capture(FilledMemory(), "Line") with { NcInputs = [3, 32] };
         RetainedMemoryStore.Save(path, RetainedMemoryStore.Serialize(snapshot));
 
         Assert.Equal([3, 32], RetainedMemoryStore.Load(path)!.NcInputs);
@@ -221,7 +221,7 @@ public sealed class RetainedMemoryTests : IDisposable
 
     [Fact]
     public void Load_ReturnsNullWhenFileDoesNotExist() =>
-        Assert.Null(RetainedMemoryStore.Load(Path.Combine(_workDir, "brak.json")));
+        Assert.Null(RetainedMemoryStore.Load(Path.Combine(_workDir, "missing.json")));
 
     [Fact]
     public void GetFilePath_SeparatesCopiesAndIgnoresLetterCase()
