@@ -4,18 +4,20 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VisionSimulator.Core.Engine;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Memory;
 using VisionSimulator.Core.Project;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.App.ViewModels;
 
-/// <summary>Tabela wymuszeń: lista wymuszonych bitów z dodawaniem po adresie, zmianą wartości i zwalnianiem.</summary>
+/// <summary>Force table: list of forced bits with adding by address, changing the value and releasing.</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Źródłem prawdy jest <see cref="ForceTable"/>; wiersze są odtwarzane z <see cref="ForceTable.Snapshot"/> po każdym
-/// zdarzeniu <see cref="ForceTable.Changed"/>, więc wymuszenie z tabeli operandów pojawia się tu automatycznie.
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// Wymuszenie nakładają etapy skanu (przed i po drabince) — w STOP stan w pamięci zmieni się dopiero po RUN.
+/// [ARCHITECTURE AND ADR]
+/// <see cref="ForceTable"/> is the source of truth; the rows are rebuilt from <see cref="ForceTable.Snapshot"/> after
+/// every <see cref="ForceTable.Changed"/> event, so a force set in the operand table appears here automatically.
+/// [WARNINGS AND CONSEQUENCES]
+/// Forces are applied by the scan stages (before and after the ladder); in STOP the state in memory changes only after RUN.
 /// </remarks>
 public sealed partial class ForceTableViewModel : ObservableObject
 {
@@ -31,9 +33,9 @@ public sealed partial class ForceTableViewModel : ObservableObject
     private string _message = string.Empty;
 
     [ObservableProperty]
-    private string _summary = "Brak wymuszeń.";
+    private string _summary = AppText.Force_None;
 
-    /// <summary>Zakładka widoczna — tylko wtedy stan bitów jest odczytywany co tick timera UI.</summary>
+    /// <summary>The tab is visible; only then the bit states are read on every tick of the UI timer.</summary>
     [ObservableProperty]
     private bool _isActive;
 
@@ -45,14 +47,14 @@ public sealed partial class ForceTableViewModel : ObservableObject
         _force = force;
         _dispatcher = Dispatcher.CurrentDispatcher;
 
-        // [OSTRZEŻENIA I KONSEKWENCJE]
-        // Changed może przyjść z dowolnego wątku (np. polecenie PCOM); przebudowa wierszy tylko na wątku UI.
+        // [WARNINGS AND CONSEQUENCES]
+        // Changed can come from any thread (for example a PCOM command); rows are rebuilt only on the UI thread.
         _force.Changed += (_, _) => _dispatcher.InvokeAsync(Rebuild);
     }
 
     public ObservableCollection<ForceRow> Rows { get; } = [];
 
-    /// <summary>Zapamiętuje opisy operandów projektu do kolumny „Opis”.</summary>
+    /// <summary>Stores the project operand descriptions for the description column.</summary>
     public void SetProject(VisiLogicProject project)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -60,7 +62,7 @@ public sealed partial class ForceTableViewModel : ObservableObject
         Rebuild();
     }
 
-    /// <summary>Odczytuje stan wymuszonych bitów w pamięci; wywołujący trzyma <c>lock (memory.SyncRoot)</c>.</summary>
+    /// <summary>Reads the state of the forced bits in memory; the caller holds <c>lock (memory.SyncRoot)</c>.</summary>
     public IReadOnlyList<KeyValuePair<ForceRow, string>>? CaptureValues()
     {
         if (!IsActive || Rows.Count == 0)
@@ -78,7 +80,7 @@ public sealed partial class ForceTableViewModel : ObservableObject
         return values;
     }
 
-    /// <summary>Zapisuje odczytane stany w wierszach; wołać poza blokadą pamięci.</summary>
+    /// <summary>Writes the read states to the rows; call outside the memory lock.</summary>
     public static void ApplyValues(IReadOnlyList<KeyValuePair<ForceRow, string>>? values)
     {
         if (values is null)
@@ -109,7 +111,7 @@ public sealed partial class ForceTableViewModel : ObservableObject
     {
         if (row is not null && _force.Release(row.Address))
         {
-            Message = $"Zwolniono {row.Address}.";
+            Message = TextFormat.Format(AppText.Common_Released, row.Address);
         }
     }
 
@@ -119,7 +121,7 @@ public sealed partial class ForceTableViewModel : ObservableObject
         if (Rows.Count > 0)
         {
             _force.ReleaseAll();
-            Message = "Zwolniono wszystkie wymuszenia.";
+            Message = AppText.Force_AllReleased;
         }
     }
 
@@ -127,13 +129,13 @@ public sealed partial class ForceTableViewModel : ObservableObject
     {
         if (!OperandAddress.TryParse(AddressInput, out var address))
         {
-            Message = "Niepoprawny adres. Przykłady: I 3, O 12, MB 10, SB 2.";
+            Message = AppText.Force_InvalidAddress;
             return;
         }
 
         if (!address.Type.IsBit())
         {
-            Message = $"{address} nie jest bitem — wymuszać można I, O, MB, SB i XB. Rejestr zapisz w zakładce „Tabela operandów”.";
+            Message = TextFormat.Format(AppText.Force_NotBit, address);
             return;
         }
 
@@ -145,13 +147,13 @@ public sealed partial class ForceTableViewModel : ObservableObject
 
         if (!exists)
         {
-            Message = $"Adres {address} jest poza układem pamięci sterownika.";
+            Message = TextFormat.Format(AppText.Force_OutsideMemory, address);
             return;
         }
 
         _force.Force(address, value);
         AddressInput = string.Empty;
-        Message = $"Wymuszono {address} = {(value ? 1 : 0)}.";
+        Message = TextFormat.Format(AppText.Common_Forced, address, value ? 1 : 0);
     }
 
     private void SetValue(ForceRow? row, bool value)
@@ -167,8 +169,8 @@ public sealed partial class ForceTableViewModel : ObservableObject
         var forced = _force.Snapshot();
         var existing = Rows.ToDictionary(r => r.Address);
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Istniejące wiersze są aktualizowane na miejscu, żeby zmiana 1/0 nie gubiła zaznaczenia w tabeli.
+        // [INTENT AND RATIONALE]
+        // Existing rows are updated in place, so that a 1/0 change does not lose the selection in the table.
         for (var i = Rows.Count - 1; i >= 0; i--)
         {
             if (!forced.ContainsKey(Rows[i].Address))
@@ -196,8 +198,8 @@ public sealed partial class ForceTableViewModel : ObservableObject
         }
 
         Summary = Rows.Count == 0
-            ? "Brak wymuszeń."
-            : string.Create(CultureInfo.CurrentCulture, $"Wymuszone bity: {Rows.Count:N0}");
+            ? AppText.Force_None
+            : string.Format(CultureInfo.CurrentCulture, AppText.Force_Count, Rows.Count);
     }
 
     private static int Compare(OperandAddress left, OperandAddress right)

@@ -1,8 +1,9 @@
 using Microsoft.Win32;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.App.Services;
 
-/// <summary>Wybór pliku projektu; interfejs pozwala testować ViewModel bez okien systemowych.</summary>
+/// <summary>Project file selection; the interface allows testing the ViewModel without system dialogs.</summary>
 public interface IProjectFileDialog
 {
     string? PickProjectFile();
@@ -18,8 +19,8 @@ public sealed class ProjectFileDialog : IProjectFileDialog
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Wczytaj profil symulacji",
-            Filter = "Profil JSON (*.json)|*.json|Wszystkie pliki (*.*)|*.*",
+            Title = AppText.Dialog_LoadProfile,
+            Filter = AppText.Dialog_ProfileFilter,
             CheckFileExists = true,
             Multiselect = false,
         };
@@ -31,8 +32,8 @@ public sealed class ProjectFileDialog : IProjectFileDialog
     {
         var dialog = new SaveFileDialog
         {
-            Title = "Eksport schematu bazy projektu",
-            Filter = "Markdown (*.md)|*.md|Wszystkie pliki (*.*)|*.*",
+            Title = AppText.Dialog_ExportSchema,
+            Filter = AppText.Dialog_MarkdownFilter,
             FileName = suggestedName,
             AddExtension = true,
             OverwritePrompt = true,
@@ -45,8 +46,8 @@ public sealed class ProjectFileDialog : IProjectFileDialog
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Wczytaj projekt VisiLogic",
-            Filter = "Projekty VisiLogic (*.vlp;*.vlx;*.udb)|*.vlp;*.vlx;*.udb|Wszystkie pliki (*.*)|*.*",
+            Title = AppText.Dialog_LoadProject,
+            Filter = AppText.Dialog_ProjectFilter,
             CheckFileExists = true,
             Multiselect = false,
         };

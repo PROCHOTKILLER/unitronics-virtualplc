@@ -3,16 +3,25 @@ using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Core.Hmi;
 
-/// <summary>Rodzaj elementu ekranu HMI rozpoznany po surowych polach projektu.</summary>
+/// <summary>Kind of an HMI display element, recognized from the raw project fields.</summary>
 public enum HmiElementKind
 {
-    /// <summary>Typ nierozpoznany; rysowany jako zwykły tekst.</summary>
+    /// <summary>Unrecognized type; drawn as plain text.</summary>
     Unknown,
     TouchButton,
     BitIndicator,
     Bargraph,
     BinaryIndicator,
     NumericVariable,
+
+    /// <summary>Register variable that shows a text from a list instead of a number.</summary>
+    TextList,
+
+    /// <summary>ASCII text read from a register vector; the variable operand is the refresh bit.</summary>
+    AsciiText,
+
+    /// <summary>Trend graph; the variable operand is the register with the number of the front curve.</summary>
+    Trend,
     Frame,
     StaticText,
 }
@@ -26,12 +35,37 @@ public static class HmiElementKindResolver
     private const int TypeTouchButton = 11;
     private const int VarTypeBargraph = 24;
     private const int VarTypeBit = 2;
+    private const int VarTypeTextList = 3;
+    private const int VarTypeNumber = 8;
+    private const int VarTypeAscii = 15;
+    private const int VarTypeTrend = 23;
 
-    /// <summary>Klasyfikuje element wyłącznie wg pól <c>Type</c>, <c>VarType</c> i typu operandu zmiennej.</summary>
+    /// <summary>Whether the simulator reproduces this element kind completely; the others are drawn in a simplified form.</summary>
+    public static bool IsFullySupported(HmiElement element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        return element.Type switch
+        {
+            TypeFrame or TypeStaticText or TypeBitIndicator or TypeTouchButton => true,
+            TypeVariable => element.VarType
+                is VarTypeBit or VarTypeTextList or VarTypeNumber or VarTypeAscii or VarTypeTrend or VarTypeBargraph,
+            _ => false,
+        };
+    }
+
+    /// <summary>Whether the element shows the variable operand (other kinds have a default value in this field).</summary>
+    public static bool HasVariable(HmiElement element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        return element.Type is TypeVariable or TypeBitIndicator;
+    }
+
+    /// <summary>Classifies an element only by the <c>Type</c> and <c>VarType</c> fields and the variable operand type.</summary>
     /// <remarks>
-    /// [ARCHITEKTURA I ADR]
-    /// Kolejność: przycisk, wskaźnik bitu, zmienna (bargraf, wskaźnik binarny, liczba), ramka, tekst. Brak reguł
-    /// zależnych od tekstu elementu lub numeru adresu — zachowania specyficzne dla projektu należą do profilu (etap 5).
+    /// [ARCHITECTURE AND ADR]
+    /// Order: button, bit indicator, variable (bargraph, ASCII text, trend, binary indicator, text list, number), frame, text.
+    /// ASCII text has a bit operand (the refresh bit), so it must be recognized before the binary indicator. There are no rules
+    /// that depend on the element text or the address number; project-specific behavior belongs in the profile (stage 5).
     /// </remarks>
     public static HmiElementKind Resolve(HmiElement element)
     {
@@ -44,15 +78,23 @@ public static class HmiElementKindResolver
             case TypeBitIndicator:
                 return HmiElementKind.BitIndicator;
             case TypeVariable:
-                if (element.VarType == VarTypeBargraph)
+                switch (element.VarType)
                 {
-                    return HmiElementKind.Bargraph;
+                    case VarTypeBargraph:
+                        return HmiElementKind.Bargraph;
+                    case VarTypeAscii:
+                        return HmiElementKind.AsciiText;
+                    case VarTypeTrend:
+                        return HmiElementKind.Trend;
                 }
 
                 var isBitOperand = VisiLogicOperandCodes.TryGetOperandType(element.VarOperandType, out var type) && type.IsBit();
-                return element.VarType == VarTypeBit || isBitOperand
-                    ? HmiElementKind.BinaryIndicator
-                    : HmiElementKind.NumericVariable;
+                if (element.VarType == VarTypeBit || isBitOperand)
+                {
+                    return HmiElementKind.BinaryIndicator;
+                }
+
+                return element.VarType == VarTypeTextList ? HmiElementKind.TextList : HmiElementKind.NumericVariable;
             case TypeFrame:
                 return HmiElementKind.Frame;
             case TypeStaticText:

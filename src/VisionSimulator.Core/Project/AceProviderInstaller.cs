@@ -5,10 +5,12 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
+using VisionSimulator.Core.Localization;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Project;
 
-/// <summary>Wynik instalatora Access Database Engine (kod wyjścia Windows Installer).</summary>
+/// <summary>Result of the Access Database Engine installer (Windows Installer exit code).</summary>
 public enum AceInstallResult
 {
     Installed,
@@ -17,8 +19,8 @@ public enum AceInstallResult
 }
 
 /// <summary>
-/// Wykrywanie providera ACE i instalacja Microsoft Access Database Engine 2016 Redistributable (x64)
-/// z katalogu <c>redist</c> obok programu.
+/// Detection of the ACE provider and installation of Microsoft Access Database Engine 2016 Redistributable (x64)
+/// from the <c>redist</c> directory next to the program.
 /// </summary>
 public static class AceProviderInstaller
 {
@@ -32,8 +34,8 @@ public static class AceProviderInstaller
 
     public static string DefaultInstallerPath => Path.Combine(AppContext.BaseDirectory, RedistDirectory, InstallerFileName);
 
-    // [ARCHITEKTURA I ADR]
-    // Instalator w redist jest tylko w wersji x64 i dotyczy wyłącznie providerów ACE; wersja x86 używa Jet z Windows.
+    // [ARCHITECTURE AND ADR]
+    // The installer in redist exists only as x64 and applies only to ACE providers; the x86 version uses Jet from Windows.
     public static bool IsInstallerApplicable(string provider, bool is64BitProcess) =>
         is64BitProcess && provider.StartsWith("Microsoft.ACE.", StringComparison.OrdinalIgnoreCase);
 
@@ -50,7 +52,7 @@ public static class AceProviderInstaller
         return exception.NativeErrorCode == ErrorCancelled;
     }
 
-    /// <summary>Sprawdza, czy provider OLE DB jest zarejestrowany dla architektury bieżącego procesu.</summary>
+    /// <summary>Checks whether the OLE DB provider is registered for the architecture of the current process.</summary>
     public static bool IsProviderRegistered(string provider)
     {
         try
@@ -65,32 +67,32 @@ public static class AceProviderInstaller
         }
         catch (Exception ex) when (ex is OleDbException or InvalidOperationException or COMException)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Uszkodzony rejestr providerów: traktujemy jak brak; właściwy błąd pokaże próba otwarcia bazy.
+            // [ERROR HANDLING AND EDGE CASES]
+            // Damaged provider registry: treated as missing; the attempt to open the database shows the real error.
             return false;
         }
     }
 
     /// <summary>
-    /// Weryfikuje podpis Authenticode instalatora (zaufany łańcuch + wydawca Microsoft) i uruchamia go
-    /// z podniesionymi uprawnieniami w trybie <c>/quiet</c>.
+    /// Verifies the Authenticode signature of the installer (trusted chain + Microsoft publisher) and runs it
+    /// with elevated privileges in <c>/quiet</c> mode.
     /// </summary>
-    /// <exception cref="FileNotFoundException">Brak pliku instalatora.</exception>
-    /// <exception cref="InvalidDataException">Podpis nieprawidłowy lub wydawca inny niż Microsoft.</exception>
-    /// <exception cref="Win32Exception">Odmowa UAC (<see cref="IsCancelledByUser"/>) lub błąd uruchomienia.</exception>
+    /// <exception cref="FileNotFoundException">The installer file is missing.</exception>
+    /// <exception cref="InvalidDataException">Invalid signature or a publisher other than Microsoft.</exception>
+    /// <exception cref="Win32Exception">UAC refusal (<see cref="IsCancelledByUser"/>) or a start error.</exception>
     public static async Task<(AceInstallResult Result, int ExitCode)> InstallAsync(string installerPath, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(installerPath);
         if (!File.Exists(installerPath))
         {
-            throw new FileNotFoundException("Nie znaleziono instalatora Access Database Engine.", installerPath);
+            throw new FileNotFoundException(CoreText.Provider_InstallerMissing, installerPath);
         }
 
         VerifyPublisherSignature(installerPath);
 
-        // [OSTRZEŻENIA I KONSEKWENCJE]
-        // /quiet jest wymagane: przy zainstalowanym 32-bit Office instalator x64 w trybie interaktywnym odmawia instalacji.
-        // Uruchomienie "runas" wywołuje UAC — bez zgody administratora sterownik nie zostanie zainstalowany.
+        // [WARNINGS AND CONSEQUENCES]
+        // /quiet is required: with 32-bit Office installed, the x64 installer refuses to install in interactive mode.
+        // Starting with "runas" triggers UAC — without administrator consent the driver is not installed.
         var startInfo = new ProcessStartInfo(installerPath, "/quiet")
         {
             UseShellExecute = true,
@@ -99,24 +101,24 @@ public static class AceProviderInstaller
         };
 
         using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Nie udało się uruchomić instalatora Access Database Engine.");
+            ?? throw new InvalidOperationException(CoreText.Provider_InstallerNotStarted);
         await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
         return (InterpretExitCode(process.ExitCode), process.ExitCode);
     }
 
     private static void VerifyPublisherSignature(string path)
     {
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Plik uruchamiany z uprawnieniami administratora musi mieć ważny podpis Microsoft, inaczej podmiana
-        // pliku w katalogu redist dawałaby wykonanie dowolnego kodu jako administrator.
+        // [INTENT AND RATIONALE]
+        // A file run with administrator privileges must have a valid Microsoft signature; otherwise swapping the file
+        // in the redist directory would allow running arbitrary code as administrator.
         var trust = NativeMethods.VerifyFile(path);
         if (trust != 0)
         {
             throw new InvalidDataException(
-                $"Instalator '{Path.GetFileName(path)}' nie ma ważnego podpisu cyfrowego (WinVerifyTrust 0x{trust:X8}).");
+                TextFormat.Format(CoreText.Provider_InstallerUnsigned, Path.GetFileName(path), trust));
         }
 
-#pragma warning disable SYSLIB0057 // Brak zamiennika w X509CertificateLoader dla podpisów Authenticode.
+#pragma warning disable SYSLIB0057 // X509CertificateLoader has no replacement for Authenticode signatures.
         using var signature = X509Certificate.CreateFromSignedFile(path);
 #pragma warning restore SYSLIB0057
         using var signer = new X509Certificate2(signature);
@@ -124,7 +126,7 @@ public static class AceProviderInstaller
         if (!string.Equals(publisher, ExpectedPublisher, StringComparison.Ordinal))
         {
             throw new InvalidDataException(
-                $"Instalator '{Path.GetFileName(path)}' jest podpisany przez '{publisher}', oczekiwano '{ExpectedPublisher}'.");
+                TextFormat.Format(CoreText.Provider_InstallerPublisher, Path.GetFileName(path), publisher, ExpectedPublisher));
         }
     }
 
@@ -169,12 +171,12 @@ public static class AceProviderInstaller
         [DllImport("wintrust.dll", ExactSpelling = true)]
         private static extern int WinVerifyTrust(IntPtr window, ref Guid action, ref WinTrustData data);
 
-        /// <summary>Zwraca 0, gdy podpis Authenticode pliku jest ważny i łańcuch zaufany.</summary>
+        /// <summary>Returns 0 when the Authenticode signature of the file is valid and the chain is trusted.</summary>
         public static int VerifyFile(string path)
         {
-            // [OSTRZEŻENIA I KONSEKWENCJE]
-            // Bez sprawdzania odwołań certyfikatów (WTD_REVOKE_NONE): stacje warsztatowe bywają offline,
-            // a sprawdzanie CRL kończyłoby się wtedy błędem mimo poprawnego podpisu.
+            // [WARNINGS AND CONSEQUENCES]
+            // No certificate revocation check (WTD_REVOKE_NONE): workshop stations are sometimes offline,
+            // and a CRL check would then fail even though the signature is correct.
             var filePath = Marshal.StringToHGlobalUni(path);
             var fileInfoPtr = Marshal.AllocHGlobal(Marshal.SizeOf<WinTrustFileInfo>());
             try

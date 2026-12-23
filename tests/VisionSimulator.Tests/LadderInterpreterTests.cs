@@ -73,7 +73,7 @@ public sealed class LadderInterpreterTests
     [InlineData(true, true, true)]
     public void ParallelBranch_ActsAsOr(bool a, bool b, bool expected)
     {
-        // Styk A (wiersz 0) i styk B (wiersz 1) łączy pionowy przewód 101 w kolumnie 6, za nim cewka.
+        // Contact A (row 0) and contact B (row 1) are joined by vertical wire 101 in column 6, followed by a coil.
         var rung = Rung(
             At(1, 200, 0, 0, 6, 0, Mb(0)),
             At(2, 200, 0, 1, 6, 0, Mb(1)),
@@ -251,7 +251,7 @@ public sealed class LadderInterpreterTests
     [Fact]
     public void DisplayJump_SwitchesHmiState()
     {
-        var h = new LadderHarness(MainProject(Rung(Linear(1, 200, Mb(0)), Linear(2, 800, Page(3)))));
+        var h = new LadderHarness(MainProject(Rung(Linear(1, 200, Mb(0)), Linear(2, 603, Page(3)))));
 
         h.Scan();
         Assert.Equal(0, h.Hmi.CurrentDisplayId);

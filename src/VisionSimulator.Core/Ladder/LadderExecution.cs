@@ -1,15 +1,16 @@
 using VisionSimulator.Core.Hmi;
 using VisionSimulator.Core.Memory;
 using VisionSimulator.Core.Project;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Ladder;
 
 /// <summary>
-/// Kontekst jednego skanu drabinki: dostęp do pamięci i HMI, stos wywołań podprogramów oraz odczyt i zapis operandów.
+/// Context of one ladder scan: access to memory and HMI, the subroutine call stack and operand read and write.
 /// </summary>
 /// <remarks>
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// Obiekt jest tworzony na każdy skan i używany wyłącznie w wątku skanu (pod <see cref="PlcMemory.SyncRoot"/>).
+/// [WARNINGS AND CONSEQUENCES]
+/// The object is created for every scan and used only on the scan thread (under <see cref="PlcMemory.SyncRoot"/>).
 /// </remarks>
 internal sealed class LadderExecution(
     PlcMemory memory,
@@ -21,10 +22,26 @@ internal sealed class LadderExecution(
     RungTrace[]? traces = null,
     long stamp = 0)
 {
-    /// <summary>Maksymalne zagnieżdżenie wywołań podprogramów (ochrona przed rekurencją).</summary>
+    /// <summary>Maximum subroutine call depth (protection against recursion).</summary>
     public const int MaxCallDepth = 16;
 
+    /// <summary>Jump limit in one scan (protection against an endless loop of backward jumps).</summary>
+    public const int MaxJumpsPerScan = 100_000;
+
     private int _callDepth;
+    private int _jumps;
+    private CompiledElement? _jumpSource;
+    private int _jumpStripId;
+
+    /// <summary>A jump just executed ends the current rung.</summary>
+    public bool IsJumpPending => _jumpSource is not null;
+
+    /// <summary>Requests a move to the rung with the given StripID in the current subroutine.</summary>
+    public void RequestJump(CompiledElement element, int stripId)
+    {
+        _jumpSource = element;
+        _jumpStripId = stripId;
+    }
 
     public PlcMemory Memory { get; } = memory;
 
@@ -32,13 +49,13 @@ internal sealed class LadderExecution(
 
     public TimeSpan Elapsed { get; } = elapsed;
 
-    /// <summary>Poprzednie wartości sygnałów kontaktów P/N, indeksowane <see cref="CompiledElement.EdgeSlot"/>.</summary>
+    /// <summary>Previous signal values of P/N contacts, indexed by <see cref="CompiledElement.EdgeSlot"/>.</summary>
     public bool[] EdgeState { get; } = edgeState;
 
-    /// <summary>Numer bieżącego wykonania programu, zapisywany w śladzie szczebla.</summary>
+    /// <summary>Number of the current program execution, written into the rung trace.</summary>
     public long Stamp { get; } = stamp;
 
-    /// <summary>Ślad wykonania szczebla albo null, gdy ślad nie jest zbierany.</summary>
+    /// <summary>Execution trace of a rung, or null when no trace is collected.</summary>
     public RungTrace? TraceFor(CompiledRung rung) =>
         traces is not null && (uint)rung.TraceIndex < (uint)traces.Length ? traces[rung.TraceIndex] : null;
 
@@ -50,29 +67,56 @@ internal sealed class LadderExecution(
         }
     }
 
+    // [ARCHITECTURE AND ADR]
+    // A jump request is local to the subroutine: it is received by the loop in which the rung with the jump ran,
+    // so it does not pass through CALL to the caller. After the limit is exceeded, every further jump in this scan
+    // ends its subroutine.
     public void RunSubroutine(CompiledSubroutine subroutine)
     {
-        foreach (var rung in subroutine.Rungs)
+        var rungs = subroutine.Rungs;
+        var index = 0;
+        while (index < rungs.Length)
         {
-            if (RungSolver.Execute(rung, this))
+            var finished = RungSolver.Execute(rungs[index], this);
+            if (_jumpSource is { } source)
+            {
+                _jumpSource = null;
+                if (_jumps >= MaxJumpsPerScan)
+                {
+                    ReportAnomaly(source, CoreText.Ladder_JumpLimit);
+                    return;
+                }
+
+                if (subroutine.RungIndexByStripId.TryGetValue(_jumpStripId, out var target))
+                {
+                    _jumps++;
+                    index = target;
+                    continue;
+                }
+
+                ReportAnomaly(source, CoreText.Ladder_JumpUnknownLabel);
+            }
+            else if (finished)
             {
                 return;
             }
+
+            index++;
         }
     }
 
-    /// <summary>Wywołuje podprogram o danym identyfikatorze; brak podprogramu i zbyt głębokie zagnieżdżenie to anomalie.</summary>
+    /// <summary>Calls the subroutine with the given identifier; a missing subroutine and too deep nesting are anomalies.</summary>
     public void Call(CompiledElement caller, int subroutineId)
     {
         if (_callDepth >= MaxCallDepth)
         {
-            ReportAnomaly(caller, "przekroczono maksymalne zagnieżdżenie wywołań podprogramów");
+            ReportAnomaly(caller, CoreText.Ladder_CallDepth);
             return;
         }
 
         if (!program.Subroutines.TryGetValue(subroutineId, out var target))
         {
-            ReportAnomaly(caller, "wywołanie nieistniejącego podprogramu");
+            ReportAnomaly(caller, CoreText.Ladder_CallUnknownSubroutine);
             return;
         }
 
@@ -97,9 +141,9 @@ internal sealed class LadderExecution(
         }
         catch (ArgumentException)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Operand poza zakresem układu pamięci lub niewłaściwego typu: warunek nie przewodzi, skan trwa dalej.
-            ReportAnomaly(element, "operand poza zakresem pamięci lub niewłaściwego typu");
+            // [ERROR HANDLING AND EDGE CASES]
+            // Operand outside the memory layout or of the wrong type: the condition does not conduct, the scan goes on.
+            ReportAnomaly(element, CoreText.Ladder_OperandInvalid);
             return false;
         }
     }
@@ -112,11 +156,11 @@ internal sealed class LadderExecution(
         }
         catch (ArgumentException)
         {
-            ReportAnomaly(element, "operand poza zakresem pamięci lub niewłaściwego typu");
+            ReportAnomaly(element, CoreText.Ladder_OperandInvalid);
         }
     }
 
-    /// <summary>Wartość logiczna operandu: bity i bity T/C wprost, pozostałe typy jako „różne od zera”.</summary>
+    /// <summary>Logical value of an operand: bits and T/C bits directly, other types as "not equal to zero".</summary>
     public bool ReadBit(CompiledOperand operand)
     {
         if (operand.IsMemory && (operand.Address.Type.IsBit() || operand.Address.Type.IsTimerOrCounter()))
@@ -144,20 +188,23 @@ internal sealed class LadderExecution(
                 return operand.Constant;
             case ElementOperandKind.HmiPage:
             case ElementOperandKind.Subroutine:
+            case ElementOperandKind.Label:
                 return operand.RawAddress;
             default:
                 return 0;
         }
     }
 
+    // The cast to double is necessary: without it the common type of both branches would be float and integers
+    // above 2^24 would lose precision.
     public double ReadDouble(CompiledOperand operand) =>
-        operand.IsFloat ? Memory.GetFloat(operand.Address.Index) : ReadLong(operand);
+        operand.FloatConstant ?? (operand.IsFloat ? (double)Memory.GetFloat(operand.Address.Index) : ReadLong(operand));
 
     public void WriteBit(CompiledElement element, CompiledOperand operand, bool value)
     {
         if (!operand.IsMemory)
         {
-            ReportAnomaly(element, "zapis do operandu, który nie jest pamięcią");
+            ReportAnomaly(element, CoreText.Ladder_WriteNotMemory);
             return;
         }
 
@@ -179,7 +226,7 @@ internal sealed class LadderExecution(
     {
         if (!operand.IsMemory)
         {
-            ReportAnomaly(element, "zapis do operandu, który nie jest pamięcią");
+            ReportAnomaly(element, CoreText.Ladder_WriteNotMemory);
         }
         else if (operand.IsFloat)
         {
@@ -207,9 +254,22 @@ internal sealed class LadderExecution(
         }
     }
 
-    // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-    // Rzutowanie double → long poza zakresem lub dla NaN daje wynik nieokreślony; rejestry mają najwyżej 32 bity,
-    // więc obcinamy do zakresu mieszczącego wszystkie typy, a NaN i nieskończoność zamieniamy na 0.
+    /// <summary>Copies a value between operands; when one of them is floating-point, without losing the fractional part on the way.</summary>
+    public void Copy(CompiledElement element, CompiledOperand source, CompiledOperand destination)
+    {
+        if (source.IsReal || destination.IsFloat)
+        {
+            WriteDouble(element, destination, ReadDouble(source));
+        }
+        else
+        {
+            WriteLong(element, destination, ReadLong(source));
+        }
+    }
+
+    // [ERROR HANDLING AND EDGE CASES]
+    // A double → long cast out of range or for NaN gives an undefined result; registers have at most 32 bits,
+    // so the value is clamped to a range holding all types, and NaN and infinity are replaced with 0.
     private static long ToLong(double value) =>
         double.IsFinite(value) ? (long)Math.Clamp(value, -4_294_967_296.0, 4_294_967_295.0) : 0;
 }

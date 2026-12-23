@@ -3,7 +3,7 @@ using VisionSimulator.Core.Memory;
 
 namespace VisionSimulator.App.ViewModels;
 
-/// <summary>Wiersz tabeli wymuszeń: bit, opis, wartość wymuszona i stan w pamięci.</summary>
+/// <summary>Row of the force table: bit, description, forced value and state in memory.</summary>
 public sealed partial class ForceRow : ObservableObject
 {
     public ForceRow(OperandAddress address, string description, bool forcedValue)
@@ -23,7 +23,7 @@ public sealed partial class ForceRow : ObservableObject
     [NotifyPropertyChangedFor(nameof(ForcedText))]
     private bool _forcedValue;
 
-    /// <summary>Stan bitu w pamięci po ostatnim skanie (w STOP może się różnić od wymuszenia).</summary>
+    /// <summary>Bit state in memory after the last scan (in STOP it can differ from the force).</summary>
     [ObservableProperty]
     private string _memoryValue = "…";
 

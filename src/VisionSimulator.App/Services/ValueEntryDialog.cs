@@ -2,27 +2,33 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.App.Services;
 
-/// <summary>Okno wpisu wartości zmiennej HMI.</summary>
+/// <summary>Window for entering the value of an HMI variable.</summary>
 public interface IValueEntryDialog
 {
-    /// <summary>Pokazuje okno modalne; zwraca wpisany tekst albo null po anulowaniu.</summary>
-    string? Ask(string title, string currentValue, string? errorMessage = null);
+    /// <summary>Shows the modal window; returns the entered text, or null when cancelled.</summary>
+    /// <param name="title">Description of the variable being written.</param>
+    /// <param name="currentValue">Initial value of the field.</param>
+    /// <param name="errorMessage">Reason why the previous entry was rejected.</param>
+    /// <param name="isText">Text entry: without the numeric keypad.</param>
+    string? Ask(string title, string currentValue, string? errorMessage = null, bool isText = false);
 }
 
-/// <summary>Proste okno modalne z polem tekstowym i klawiaturą numeryczną (jak klawiatura ekranowa sterownika).</summary>
+/// <summary>Simple modal window with a text field and a numeric keypad (like the controller's on-screen keypad).</summary>
 public sealed class ValueEntryDialog : IValueEntryDialog
 {
-    public string? Ask(string title, string currentValue, string? errorMessage = null)
+    public string? Ask(string title, string currentValue, string? errorMessage = null, bool isText = false)
     {
         var input = new TextBox
         {
             Text = currentValue,
             FontSize = 18,
+            MinWidth = 236,
             Margin = new Thickness(0, 0, 0, 8),
-            HorizontalContentAlignment = HorizontalAlignment.Right,
+            HorizontalContentAlignment = isText ? HorizontalAlignment.Left : HorizontalAlignment.Right,
         };
 
         var panel = new StackPanel { Margin = new Thickness(12) };
@@ -36,7 +42,7 @@ public sealed class ValueEntryDialog : IValueEntryDialog
 
         var window = new Window
         {
-            Title = "Wpis wartości",
+            Title = AppText.Entry_WindowTitle,
             SizeToContent = SizeToContent.WidthAndHeight,
             ResizeMode = ResizeMode.NoResize,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -45,9 +51,12 @@ public sealed class ValueEntryDialog : IValueEntryDialog
             Content = panel,
         };
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Układ klawiatury jak na panelu sterownika; klawiatura fizyczna działa równolegle (Enter = OK, Esc = anuluj).
-        string[] keys = ["7", "8", "9", "CLR", "4", "5", "6", "←", "1", "2", "3", "ESC", "+/-", "0", ".", "OK"];
+        // [INTENT AND RATIONALE]
+        // Keypad layout as on the controller panel; the physical keyboard works in parallel (Enter = OK, Esc = cancel).
+        // Text is typed on the physical keyboard, so only the editing buttons remain.
+        string[] keys = isText
+            ? ["CLR", "←", "ESC", "OK"]
+            : ["7", "8", "9", "CLR", "4", "5", "6", "←", "1", "2", "3", "ESC", "+/-", "0", ".", "OK"];
         var grid = new UniformGrid { Columns = 4 };
         foreach (var key in keys)
         {

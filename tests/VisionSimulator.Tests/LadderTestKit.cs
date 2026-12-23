@@ -6,7 +6,7 @@ using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Tests;
 
-/// <summary>Budowniczowie syntetycznych projektów LAD oraz uprząż z silnikiem i interpreterem na potrzeby testów.</summary>
+/// <summary>Builders of synthetic LAD projects and a harness with the engine and interpreter for tests.</summary>
 internal static class LadderTestKit
 {
     public static ElementOperand Mem(OperandType type, int index) =>
@@ -21,7 +21,7 @@ internal static class LadderTestKit
     public static ElementOperand Sub(int id) =>
         new(0, id, 0, 0, ElementOperandKind.Subroutine, null, null);
 
-    /// <summary>Element w układzie liniowym (wszystkie współrzędne zerowe).</summary>
+    /// <summary>Element in the linear layout (all coordinates are zero).</summary>
     public static LadderElement Linear(int id, int type, params ElementOperand[] operands) =>
         new(id, type, 0, 0, 0, 0, string.Empty, 0, operands);
 
@@ -31,6 +31,23 @@ internal static class LadderTestKit
     public static LadderRung Rung(params LadderElement[] elements) =>
         new(0, 0, string.Empty, false, elements);
 
+    /// <summary>Rung with an identifier and a label — a jump target.</summary>
+    public static LadderRung LabeledRung(int stripId, string label, params LadderElement[] elements) =>
+        new(stripId, 0, string.Empty, false, elements) { Label = label };
+
+    public static ElementOperand Label(int stripId) =>
+        new(VisiLogicOperandCodes.Label, stripId, 0, 0, ElementOperandKind.Label, null, stripId);
+
+    public static ElementOperand Real(double value) =>
+        new(VisiLogicOperandCodes.FloatConstant, 0, 0, 0, ElementOperandKind.Constant, null, (long)value)
+        {
+            FloatValue = value,
+        };
+
+    /// <summary>Linear element with binary parameters (formula).</summary>
+    public static LadderElement WithParams(int id, int type, byte[] moreParams, params ElementOperand[] operands) =>
+        Linear(id, type, operands) with { MoreParams = moreParams };
+
     public static LadderSubroutine MainRoutine(params LadderRung[] rungs) => new(2, "Main Routine", rungs);
 
     public static VisiLogicProject Project(IReadOnlyList<LadderSubroutine> subroutines, IReadOnlyList<OperandInfo>? operands = null) =>
@@ -39,7 +56,7 @@ internal static class LadderTestKit
     public static VisiLogicProject MainProject(params LadderRung[] rungs) => Project([MainRoutine(rungs)]);
 }
 
-/// <summary>Silnik, pamięć V350 i interpreter LAD gotowe do skanowania krok po kroku.</summary>
+/// <summary>Engine, V350 memory and LAD interpreter ready for step-by-step scanning.</summary>
 internal sealed class LadderHarness
 {
     public LadderHarness(VisiLogicProject project)

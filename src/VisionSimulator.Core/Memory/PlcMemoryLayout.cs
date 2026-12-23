@@ -1,6 +1,6 @@
 namespace VisionSimulator.Core.Memory;
 
-/// <summary>Liczba operandów każdego typu dla danego modelu sterownika.</summary>
+/// <summary>Number of operands of each type for the given controller model.</summary>
 public sealed record PlcMemoryLayout(
     string Model,
     int Inputs,
@@ -21,9 +21,9 @@ public sealed record PlcMemoryLayout(
     int Timers,
     int Counters)
 {
-    // [ZADANIA DO WYKONANIA (TODO)]
-    // Liczności zweryfikować z dokumentacją techniczną V350-35-RA22 (Desktop\Materiały informacyjne\Unitronics)
-    // i z oknem Hardware Configuration w VisiLogic przed implementacją PCOM (zakresy odczytu/zapisu).
+    // [TODO]
+    // Verify the counts against the V350-35-RA22 technical documentation (Unitronics reference materials on the desktop)
+    // and the Hardware Configuration window in VisiLogic before implementing PCOM (read/write ranges).
     public static PlcMemoryLayout V350 { get; } = new(
         Model: "V350",
         Inputs: 544,

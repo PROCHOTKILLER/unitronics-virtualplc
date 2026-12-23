@@ -3,10 +3,11 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using VisionSimulator.Core.Ladder;
 using VisionSimulator.Core.Memory;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.App.ViewModels;
 
-/// <summary>Szczebel w widoku drabinki: niezmienny układ i ostatni stan zasilenia.</summary>
+/// <summary>Rung in the ladder view: immutable layout and the last power flow state.</summary>
 public sealed partial class LadderRungViewModel : ObservableObject
 {
     public LadderRungViewModel(LadderRungLayout layout)
@@ -15,7 +16,7 @@ public sealed partial class LadderRungViewModel : ObservableObject
         Layout = layout;
         Header = string.Format(
             CultureInfo.CurrentCulture,
-            "Szczebel {0}{1}{2}",
+            AppText.Ladder_RungHeader,
             layout.Number,
             layout.IsReturnStrip ? " [RET]" : string.Empty,
             layout.Comment.Length > 0 ? " — " + layout.Comment : string.Empty);
@@ -29,21 +30,25 @@ public sealed partial class LadderRungViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(StatusText))]
     private LadderRungState? _state;
 
+    /// <summary>Whether the rung is highlighted because the user opened it from the gap list.</summary>
+    [ObservableProperty]
+    private bool _isHighlighted;
+
     public string StatusText => State switch
     {
         null => string.Empty,
-        { Executed: false } => "nie wykonany w ostatnim skanie",
+        { Executed: false } => AppText.Ladder_NotExecuted,
         _ => string.Empty,
     };
 }
 
 /// <summary>
-/// Zakładka „Drabinka”: wybór podprogramu i stan zasilenia jego szczebli odświeżany z cyklem UI.
+/// Ladder tab: subroutine selection and the power flow state of its rungs, refreshed with the UI cycle.
 /// </summary>
 /// <remarks>
-/// [OPTYMALIZACJA WYDAJNOŚCI (PERFORMANCE)]
-/// Stan zbierany jest tylko dla wybranego podprogramu i tylko przy aktywnej zakładce; szczebel dostaje nowy stan
-/// (i jest przerysowany) wyłącznie, gdy treść się zmieniła.
+/// [PERFORMANCE]
+/// The state is collected only for the selected subroutine and only while the tab is active; a rung gets a new state
+/// (and is redrawn) only when the content has changed.
 /// </remarks>
 public sealed partial class LadderViewModel : ObservableObject
 {
@@ -65,14 +70,18 @@ public sealed partial class LadderViewModel : ObservableObject
     [ObservableProperty]
     private LadderSubroutineLayout? _selectedSubroutine;
 
-    /// <summary>Czy zakładka jest widoczna (wiązanie z <c>TabItem.IsSelected</c>).</summary>
+    /// <summary>Whether the tab is visible (bound to <c>TabItem.IsSelected</c>).</summary>
     [ObservableProperty]
     private bool _isActive;
 
     [ObservableProperty]
-    private string _summary = "Brak wczytanego programu LAD.";
+    private string _summary = AppText.Ladder_NoProgram;
 
-    /// <summary>Przeładowuje listę podprogramów po wczytaniu (lub wyładowaniu) programu LAD.</summary>
+    /// <summary>Rung selected by <see cref="ShowRung"/>; the window scrolls the view to it.</summary>
+    [ObservableProperty]
+    private LadderRungViewModel? _highlightedRung;
+
+    /// <summary>Reloads the subroutine list after the LAD program is loaded (or unloaded).</summary>
     public void Reload()
     {
         var layout = _ladder.GetLayout();
@@ -87,19 +96,43 @@ public sealed partial class LadderViewModel : ObservableObject
         if (SelectedSubroutine is null)
         {
             Rungs.Clear();
-            Summary = "Brak wczytanego programu LAD.";
+            Summary = AppText.Ladder_NoProgram;
         }
     }
 
-    /// <summary>Migawka stanu wybranego podprogramu; wywołujący trzyma <c>lock (memory.SyncRoot)</c>.</summary>
+    /// <summary>Opens the ladder tab at the given rung and highlights it.</summary>
+    /// <param name="subroutineIndex">Position of the subroutine in the project.</param>
+    /// <param name="rungNumber">Rung number counted from 1.</param>
+    /// <returns>False when the loaded program has no such rung.</returns>
+    public bool ShowRung(int subroutineIndex, int rungNumber)
+    {
+        if (Subroutines.FirstOrDefault(s => s.Index == subroutineIndex) is not { } subroutine)
+        {
+            return false;
+        }
+
+        SelectedSubroutine = subroutine;
+        if (Rungs.FirstOrDefault(r => r.Layout.Number == rungNumber) is not { } rung)
+        {
+            return false;
+        }
+
+        ClearHighlight();
+        rung.IsHighlighted = true;
+        IsActive = true;
+        HighlightedRung = rung;
+        return true;
+    }
+
+    /// <summary>Snapshot of the selected subroutine state; the caller holds <c>lock (memory.SyncRoot)</c>.</summary>
     public LadderSubroutineState? CaptureState() =>
         IsActive && SelectedSubroutine is { } subroutine ? _ladder.CaptureState(_memory, subroutine) : null;
 
-    /// <summary>Nanosi migawkę na szczeble (poza blokadą pamięci).</summary>
+    /// <summary>Applies the snapshot to the rungs (outside the memory lock).</summary>
     public void ApplyState(LadderSubroutineState? state)
     {
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Migawka z poprzednio wybranego podprogramu (zmiana wyboru między odczytem a zastosowaniem) jest pomijana.
+        // [ERROR HANDLING AND EDGE CASES]
+        // A snapshot of the previously selected subroutine (selection changed between read and apply) is skipped.
         if (state is null || !ReferenceEquals(state.Subroutine, SelectedSubroutine) || state.Rungs.Count != Rungs.Count)
         {
             return;
@@ -115,8 +148,20 @@ public sealed partial class LadderViewModel : ObservableObject
         }
     }
 
+    // [INTENT AND RATIONALE]
+    // Clearing the highlight makes a repeated selection of the same rung scroll the view again.
+    private void ClearHighlight()
+    {
+        if (HighlightedRung is { } previous)
+        {
+            previous.IsHighlighted = false;
+            HighlightedRung = null;
+        }
+    }
+
     partial void OnSelectedSubroutineChanged(LadderSubroutineLayout? value)
     {
+        ClearHighlight();
         Rungs.Clear();
         if (value is null)
         {
@@ -130,7 +175,7 @@ public sealed partial class LadderViewModel : ObservableObject
 
         Summary = string.Format(
             CultureInfo.CurrentCulture,
-            "{0}: szczeble {1:N0}, elementy {2:N0}. Zielony = zasilony, szary = bez zasilenia; wartości operandów na niebiesko.",
+            AppText.Ladder_Summary,
             value.Name,
             value.Rungs.Count,
             value.Rungs.Sum(r => r.Elements.Count));
@@ -143,8 +188,8 @@ public sealed partial class LadderViewModel : ObservableObject
             return;
         }
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Po powrocie na zakładkę od razu pokazujemy bieżący stan zamiast czekać na kolejny takt UI.
+        // [INTENT AND RATIONALE]
+        // After returning to the tab the current state is shown at once, without waiting for the next UI tick.
         LadderSubroutineState? state;
         lock (_memory.SyncRoot)
         {

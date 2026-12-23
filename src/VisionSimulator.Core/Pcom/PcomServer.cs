@@ -1,236 +1,91 @@
-using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
+using VisionSimulator.Core.Engine;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Memory;
+using VisionSimulator.Core.Net;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Pcom;
 
 /// <summary>
-/// Serwer TCP protokołu PCOM (ASCII) udostępniający pamięć symulatora zewnętrznym narzędziom.
+/// TCP server of the PCOM (ASCII) protocol that exposes the simulator memory to external tools.
 /// </summary>
 /// <remarks>
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// PCOM nie ma uwierzytelnienia — domyślny nasłuch na 127.0.0.1 (zob. <see cref="PcomServerOptions.BindAddress"/>).
-/// Limity: <see cref="PcomServerOptions.MaxClients"/> klientów, ramka do <see cref="PcomServerOptions.MaxFrameLength"/> bajtów,
-/// zamknięcie po <see cref="PcomServerOptions.IdleTimeoutSeconds"/> sekundach bezczynności.
+/// [WARNINGS AND CONSEQUENCES]
+/// PCOM has no authentication; by default it listens on 127.0.0.1 (see <see cref="PcomServerOptions.BindAddress"/>).
+/// Limits: <see cref="PcomServerOptions.MaxClients"/> clients, a frame up to <see cref="PcomServerOptions.MaxFrameLength"/> bytes,
+/// closing after <see cref="PcomServerOptions.IdleTimeoutSeconds"/> seconds of inactivity.
 /// </remarks>
 public sealed class PcomServer : IAsyncDisposable
 {
     private readonly PcomServerOptions _options;
     private readonly PcomAsciiCommandHandler _handler;
-    private readonly ConcurrentDictionary<int, Task> _clients = new();
-    private readonly Lock _stateGate = new();
+    private readonly TcpClientHost _host;
 
-    private TcpListener? _listener;
-    private CancellationTokenSource? _cts;
-    private Task? _acceptLoop;
-    private int _clientCount;
-    private int _clientSequence;
-
-    public PcomServer(PlcMemory memory, PcomServerOptions options)
+    public PcomServer(PlcMemory memory, PcomServerOptions options, PlcClock? clock = null)
     {
         ArgumentNullException.ThrowIfNull(memory);
         ArgumentNullException.ThrowIfNull(options);
 
         _options = options;
-        _handler = new PcomAsciiCommandHandler(memory, options.PlcName);
+        _handler = new PcomAsciiCommandHandler(memory, options.PlcName, clock);
         _handler.ControlRequested += (_, command) => ControlRequested?.Invoke(this, command);
+        _host = new TcpClientHost("PCOM", options.ToEndPoint, options.MaxClients, HandleClientAsync);
+        _host.Log += (_, message) => Log?.Invoke(this, message);
     }
 
-    /// <summary>Komunikaty diagnostyczne (połączenia, błędy protokołu); wywoływane z wątków puli.</summary>
+    /// <summary>Diagnostic messages (connections, protocol errors); raised from pool threads.</summary>
     public event EventHandler<string>? Log;
 
-    /// <summary>Żądanie Stop/Run/Reset z polecenia CCS/CCR/CCI lub ST; serwer nie ma dostępu do silnika, więc reaguje właściciel.</summary>
+    /// <summary>Stop/Run/Reset/Restart request from CCS/CCR/CCI/CCE or ST; the server cannot reach the engine, so the owner reacts.</summary>
     public event EventHandler<PcomControlCommand>? ControlRequested;
 
-    /// <summary>Adres, na którym serwer nasłuchuje (po starcie; zawiera port przydzielony przy Port = 0).</summary>
-    public IPEndPoint? LocalEndPoint { get; private set; }
+    /// <summary>Sets the controller model from the project, which determines the <c>ID</c> response.</summary>
+    public void SetControllerModel(string? model) => _handler.SetControllerModel(model);
 
-    public int ConnectedClients => Volatile.Read(ref _clientCount);
+    /// <summary>Address the server listens on (after start; contains the port assigned when Port = 0).</summary>
+    public IPEndPoint? LocalEndPoint => _host.LocalEndPoint;
 
-    public bool IsRunning
-    {
-        get
-        {
-            lock (_stateGate)
-            {
-                return _listener is not null;
-            }
-        }
-    }
+    public int ConnectedClients => _host.ConnectedClients;
 
-    /// <summary>Rozpoczyna nasłuch. Token służy tylko do przerwania samego startu — czas życia serwera kończy <see cref="StopAsync"/>.</summary>
-    public Task StartAsync(CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
+    public bool IsRunning => _host.IsRunning;
 
-        lock (_stateGate)
-        {
-            if (_listener is not null)
-            {
-                throw new InvalidOperationException("Serwer PCOM już działa.");
-            }
+    /// <summary>Starts listening. The token only cancels the start itself; <see cref="StopAsync"/> ends the server lifetime.</summary>
+    public Task StartAsync(CancellationToken cancellationToken = default) => _host.StartAsync(cancellationToken);
 
-            var listener = new TcpListener(_options.ToEndPoint());
-            listener.Start();
+    /// <summary>Stops listening, closes clients and waits for their tasks to finish.</summary>
+    public Task StopAsync() => _host.StopAsync();
 
-            var cts = new CancellationTokenSource();
-            var token = cts.Token;
-            _cts = cts;
-            _listener = listener;
-            LocalEndPoint = (IPEndPoint)listener.LocalEndpoint;
-            _acceptLoop = Task.Run(() => AcceptLoopAsync(listener, token), CancellationToken.None);
-        }
-
-        Raise($"PCOM: nasłuch na {LocalEndPoint}.");
-        return Task.CompletedTask;
-    }
-
-    /// <summary>Zatrzymuje nasłuch, zamyka klientów i czeka na zakończenie ich zadań.</summary>
-    public async Task StopAsync()
-    {
-        TcpListener? listener;
-        CancellationTokenSource? cts;
-        Task? acceptLoop;
-        lock (_stateGate)
-        {
-            listener = _listener;
-            cts = _cts;
-            acceptLoop = _acceptLoop;
-            _listener = null;
-            _cts = null;
-            _acceptLoop = null;
-        }
-
-        if (listener is null)
-        {
-            return;
-        }
-
-        await cts!.CancelAsync().ConfigureAwait(false);
-        listener.Stop();
-
-        if (acceptLoop is not null)
-        {
-            await acceptLoop.ConfigureAwait(false);
-        }
-
-        await Task.WhenAll(_clients.Values).ConfigureAwait(false);
-        _clients.Clear();
-        cts.Dispose();
-        LocalEndPoint = null;
-        Raise("PCOM: serwer zatrzymany.");
-    }
-
-    public async ValueTask DisposeAsync() => await StopAsync().ConfigureAwait(false);
-
-    private async Task AcceptLoopAsync(TcpListener listener, CancellationToken token)
-    {
-        var maxClients = Math.Max(1, _options.MaxClients);
-
-        while (!token.IsCancellationRequested)
-        {
-            TcpClient client;
-            try
-            {
-                client = await listener.AcceptTcpClientAsync(token).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
-            {
-                break;
-            }
-            catch (SocketException ex)
-            {
-                // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-                // Błąd pojedynczego accept (np. reset w trakcie handshake) nie może zabić nasłuchu; krótka pauza chroni przed pętlą.
-                Raise($"PCOM: błąd accept: {ex.SocketErrorCode}.");
-                try
-                {
-                    await Task.Delay(TimeSpan.FromMilliseconds(100), token).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException)
-                {
-                    break;
-                }
-
-                continue;
-            }
-
-            if (Interlocked.Increment(ref _clientCount) > maxClients)
-            {
-                Interlocked.Decrement(ref _clientCount);
-                Raise($"PCOM: odrzucono połączenie — limit klientów ({maxClients}).");
-                client.Dispose();
-                continue;
-            }
-
-            var id = Interlocked.Increment(ref _clientSequence);
-            var task = Task.Run(() => HandleClientAsync(client, token), CancellationToken.None);
-            _clients[id] = task;
-            _ = task.ContinueWith(_ => _clients.TryRemove(id, out Task? _), TaskScheduler.Default);
-        }
-    }
+    public ValueTask DisposeAsync() => _host.DisposeAsync();
 
     private async Task HandleClientAsync(TcpClient client, CancellationToken serverToken)
     {
-        using (client)
+        var stream = client.GetStream();
+        using var buffered = new BufferedStream(stream, PcomServerOptions.MaxFrameLength);
+
+        while (await ReadFrameAsync(buffered, serverToken).ConfigureAwait(false) is { } frame)
         {
-            var remote = client.Client.RemoteEndPoint?.ToString() ?? "?";
-            Raise($"PCOM: połączono {remote}.");
-            try
-            {
-                client.NoDelay = true;
-                var stream = client.GetStream();
-                using var buffered = new BufferedStream(stream, PcomServerOptions.MaxFrameLength);
-
-                while (!serverToken.IsCancellationRequested)
-                {
-                    PcomFrame? frame;
-                    using (var idle = CancellationTokenSource.CreateLinkedTokenSource(serverToken))
-                    {
-                        if (_options.IdleTimeoutSeconds > 0)
-                        {
-                            idle.CancelAfter(TimeSpan.FromSeconds(_options.IdleTimeoutSeconds));
-                        }
-
-                        frame = await PcomFrameReader.ReadAsync(buffered, PcomServerOptions.MaxFrameLength, idle.Token).ConfigureAwait(false);
-                    }
-
-                    if (frame is null)
-                    {
-                        break;
-                    }
-
-                    var response = _handler.Handle(frame.Text);
-                    await stream.WriteAsync(frame.BuildResponse(response), serverToken).ConfigureAwait(false);
-                }
-            }
-            catch (OperationCanceledException) when (!serverToken.IsCancellationRequested)
-            {
-                Raise($"PCOM: {remote} rozłączony po {_options.IdleTimeoutSeconds} s bezczynności.");
-            }
-            catch (OperationCanceledException)
-            {
-                // [INTENCJA I POWÓD DZIAŁANIA]
-                // Anulowanie tokenu serwera to normalne zatrzymanie (StopAsync) — bez wpisu o błędzie.
-            }
-            catch (Exception ex) when (ex is InvalidDataException or IOException or SocketException)
-            {
-                Raise($"PCOM: {remote} — {ex.Message}");
-            }
-#pragma warning disable CA1031 // Błąd jednego klienta nie może przerwać serwera ani zadania zatrzymania.
-            catch (Exception ex)
-            {
-                Raise($"PCOM: {remote} — nieoczekiwany błąd: {ex.Message}");
-            }
-#pragma warning restore CA1031
-            finally
-            {
-                Interlocked.Decrement(ref _clientCount);
-                Raise($"PCOM: rozłączono {remote}.");
-            }
+            var response = _handler.Handle(frame.Text);
+            await stream.WriteAsync(frame.BuildResponse(response), serverToken).ConfigureAwait(false);
         }
     }
 
-    private void Raise(string message) => Log?.Invoke(this, message);
+    private async Task<PcomFrame?> ReadFrameAsync(BufferedStream stream, CancellationToken serverToken)
+    {
+        using var idle = CancellationTokenSource.CreateLinkedTokenSource(serverToken);
+        if (_options.IdleTimeoutSeconds > 0)
+        {
+            idle.CancelAfter(TimeSpan.FromSeconds(_options.IdleTimeoutSeconds));
+        }
+
+        try
+        {
+            return await PcomFrameReader.ReadAsync(stream, PcomServerOptions.MaxFrameLength, idle.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!serverToken.IsCancellationRequested)
+        {
+            throw new TimeoutException(TextFormat.Format(CoreText.Net_IdleTimeout, _options.IdleTimeoutSeconds));
+        }
+    }
 }

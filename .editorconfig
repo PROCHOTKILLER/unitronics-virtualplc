@@ -1,0 +1,9 @@
+root = true
+
+# Code analysis rules (AnalysisLevel latest-recommended in Directory.Build.props).
+# Every suppression states its reason; other warnings are fixed in code.
+
+[*.cs]
+# CA1863: message templates come from localized resources looked up for the current UI culture at call time;
+# a cached CompositeFormat would freeze one language.
+dotnet_diagnostic.CA1863.severity = none

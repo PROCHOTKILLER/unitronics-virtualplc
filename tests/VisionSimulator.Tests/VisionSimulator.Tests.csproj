@@ -4,7 +4,7 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
-    <!-- CA1707: nazwy testów w konwencji Metoda_Scenariusz_Wynik celowo zawierają podkreślenia. -->
+    <!-- CA1707: test names follow Method_Scenario_Result, so the underscores are intentional. -->
     <NoWarn>$(NoWarn);CA1707</NoWarn>
   </PropertyGroup>
 
@@ -23,7 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Przykładowy profil projektu: test sprawdza, że kompiluje się bez błędów. -->
+    <!-- Sample project profile: a test checks that it compiles without errors. -->
     <None Include="..\..\examples\profile-example.json" Link="examples\profile-example.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

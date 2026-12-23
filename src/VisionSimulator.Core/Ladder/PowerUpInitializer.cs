@@ -5,12 +5,12 @@ using VisionSimulator.Core.Project;
 namespace VisionSimulator.Core.Ladder;
 
 /// <summary>
-/// Wartości początkowe operandów z definicji projektu (LdrOperands): wartości power-up oraz nastawy timerów i liczników.
+/// Initial operand values from the project definition (LdrOperands): power-up values and timer and counter presets.
 /// </summary>
 /// <remarks>
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// Nastawa timera T jest czytana z pola power-up niezależnie od flagi „włączone”, a jednostką jest 10 ms.
-/// Operandy wejściowe (I) oraz systemowe (SB, SI, SL, SDW) są pomijane — należą do sterownika, nie do programu.
+/// [WARNINGS AND CONSEQUENCES]
+/// The preset of a T timer is read from the power-up field regardless of the "enabled" flag, and its unit is 10 ms.
+/// Input operands (I) and system operands (SB, SI, SL, SDW) are skipped; they belong to the controller, not to the program.
 /// </remarks>
 internal static class PowerUpInitializer
 {
@@ -47,7 +47,7 @@ internal static class PowerUpInitializer
         return (values, presets);
     }
 
-    /// <summary>Zapisuje wartości power-up do pamięci (ignoruje adresy poza zakresem układu pamięci).</summary>
+    /// <summary>Writes the power-up values to memory (ignores addresses outside the memory layout).</summary>
     public static void ApplyValues(IReadOnlyList<PowerUpValue> values, PlcMemory memory)
     {
         foreach (var value in values)
@@ -73,7 +73,7 @@ internal static class PowerUpInitializer
         }
     }
 
-    /// <summary>Ustawia nastawy timerów (jednostka 10 ms) i liczników.</summary>
+    /// <summary>Sets the presets of timers (unit 10 ms) and counters.</summary>
     public static void ApplyPresets(IReadOnlyList<PresetValue> presets, PlcMemory memory)
     {
         foreach (var preset in presets)
@@ -97,8 +97,8 @@ internal static class PowerUpInitializer
     private static bool IsOwnedByController(OperandType type) =>
         type is OperandType.I or OperandType.SB or OperandType.SI or OperandType.SL or OperandType.SDW;
 
-    // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-    // Tekst power-up bywa liczbą całkowitą, ułamkiem ("5.0") albo słowem True/False; kultura niezmienna.
+    // [ERROR HANDLING AND EDGE CASES]
+    // The power-up text can be an integer, a fraction ("5.0") or the word True/False; invariant culture.
     private static bool TryParseValue(string? raw, OperandType type, out long integer, out double real)
     {
         integer = 0;

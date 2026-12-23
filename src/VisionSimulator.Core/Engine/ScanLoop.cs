@@ -3,17 +3,17 @@ using System.Diagnostics;
 namespace VisionSimulator.Core.Engine;
 
 /// <summary>
-/// Pętla skanu na osobnym zadaniu w tle: okresowo wywołuje <see cref="PlcEngine.Scan"/> z rzeczywistym czasem,
-/// który upłynął od poprzedniego skanu.
+/// Scan loop on a separate background task: periodically calls <see cref="PlcEngine.Scan"/> with the real time
+/// that has elapsed since the previous scan.
 /// </summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Każdy skan wykonuje się pod <c>lock (engine.Memory.SyncRoot)</c>. Ta sama blokada obowiązuje wszystkich pozostałych
-/// użytkowników pamięci: UI, serwer PCOM oraz <see cref="PlcEngine.Reset"/> i każdy inny dostęp do
-/// <see cref="PlcEngine.Memory"/> spoza wątku skanu.
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// Zdarzenie <see cref="PlcEngine.ScanCompleted"/> jest zgłaszane z wątku skanu wewnątrz blokady — jego obsługa
-/// nie może blokować ani przejmować blokad w odwrotnej kolejności.
+/// [ARCHITECTURE AND ADR]
+/// Every scan runs under <c>lock (engine.Memory.SyncRoot)</c>. The same lock applies to all other users of the memory:
+/// the UI, the PCOM server, <see cref="PlcEngine.Reset"/> and every other access to
+/// <see cref="PlcEngine.Memory"/> from outside the scan thread.
+/// [WARNINGS AND CONSEQUENCES]
+/// The <see cref="PlcEngine.ScanCompleted"/> event is raised from the scan thread inside the lock. Its handler
+/// must not block and must not take locks in the reverse order.
 /// </remarks>
 public sealed class ScanLoop : IAsyncDisposable
 {
@@ -34,17 +34,17 @@ public sealed class ScanLoop : IAsyncDisposable
         _interval = interval;
     }
 
-    /// <summary>Czy zadanie skanu działa.</summary>
+    /// <summary>Whether the scan task is running.</summary>
     public bool IsRunning => _isRunning;
 
     /// <summary>
-    /// Wyjątek w skanie zatrzymuje pętlę i silnik, a następnie jest zgłaszany tym zdarzeniem
-    /// (z wątku w tle) zamiast zabijać proces. Obsługa nie powinna synchronicznie czekać na <see cref="StopAsync"/>
-    /// (zdarzenie jest zgłaszane z zadania, na które czeka StopAsync).
+    /// An exception in a scan stops the loop and the engine, and is then reported by this event
+    /// (from a background thread) instead of killing the process. A handler should not wait synchronously for
+    /// <see cref="StopAsync"/> (the event is raised from the task that StopAsync waits for).
     /// </summary>
     public event EventHandler<Exception>? Faulted;
 
-    /// <summary>Przełącza silnik w RUN i uruchamia pętlę; kolejne wywołania w trakcie pracy są ignorowane.</summary>
+    /// <summary>Switches the engine to RUN and starts the loop; further calls while running are ignored.</summary>
     public void Start()
     {
         lock (_gate)
@@ -60,8 +60,8 @@ public sealed class ScanLoop : IAsyncDisposable
                 _engine.Run();
             }
 
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Po awarii (Faulted) poprzednie źródło anulowania nie zostało zwolnione przez StopAsync.
+            // [ERROR HANDLING AND EDGE CASES]
+            // After a failure (Faulted) the previous cancellation source was not disposed by StopAsync.
             _cts?.Dispose();
             _cts = new CancellationTokenSource();
             _isRunning = true;
@@ -70,7 +70,7 @@ public sealed class ScanLoop : IAsyncDisposable
         }
     }
 
-    /// <summary>Zatrzymuje pętlę, czeka na zakończenie bieżącego skanu i przełącza silnik w STOP.</summary>
+    /// <summary>Stops the loop, waits for the current scan to finish and switches the engine to STOP.</summary>
     public async Task StopAsync()
     {
         Task? task;
@@ -130,10 +130,10 @@ public sealed class ScanLoop : IAsyncDisposable
         }
         catch (OperationCanceledException)
         {
-            // [INTENCJA I POWÓD DZIAŁANIA]
-            // Zatrzymanie na żądanie (StopAsync) — to nie jest błąd.
+            // [INTENT AND RATIONALE]
+            // A stop requested by StopAsync is not an error.
         }
-#pragma warning disable CA1031 // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)] Dowolny wyjątek ze skanu musi trafić do Faulted, a nie zabić proces.
+#pragma warning disable CA1031 // [ERROR HANDLING AND EDGE CASES] Any exception from a scan must reach Faulted and not kill the process.
         catch (Exception ex)
 #pragma warning restore CA1031
         {

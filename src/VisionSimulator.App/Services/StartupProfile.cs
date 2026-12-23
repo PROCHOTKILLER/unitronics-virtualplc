@@ -1,18 +1,20 @@
 using System.IO;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Memory;
 using VisionSimulator.Core.Profile;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.App.Services;
 
-/// <summary>Profil projektu ustalony przy starcie: układ pamięci, model obiektu i komunikaty dla dziennika.</summary>
+/// <summary>Project profile determined at startup: memory layout, plant model and messages for the log.</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Układ pamięci musi być znany przed zbudowaniem kontenera DI (singleton <see cref="PlcMemory"/>), dlatego profil
-/// z <c>Simulation:ProfilePath</c> jest wczytywany przed <c>Build()</c>. Profil wczytany później z UI może zmienić
-/// tylko zachowanie obiektu, nie układ pamięci.
-/// [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-/// Błędny lub brakujący profil nie blokuje startu: program działa na układzie V350 bez symulacji obiektu,
-/// a przyczyna trafia do dziennika.
+/// [ARCHITECTURE AND ADR]
+/// The memory layout must be known before the DI container is built (<see cref="PlcMemory"/> singleton), so the profile
+/// from <c>Simulation:ProfilePath</c> is loaded before <c>Build()</c>. A profile loaded later from the UI can change only
+/// the plant behavior, not the memory layout.
+/// [ERROR HANDLING AND EDGE CASES]
+/// A wrong or missing profile does not block startup: the program runs on the V350 layout without plant simulation,
+/// and the cause goes to the log.
 /// </remarks>
 public sealed record StartupProfile(PlcMemoryLayout Layout, PlantModel? Plant, string? Path, IReadOnlyList<string> Messages)
 {
@@ -20,7 +22,7 @@ public sealed record StartupProfile(PlcMemoryLayout Layout, PlantModel? Plant, s
     {
         if (string.IsNullOrWhiteSpace(configuredPath))
         {
-            return new StartupProfile(PlcMemoryLayout.V350, null, null, ["Profil: brak (Simulation:ProfilePath) — układ V350 bez symulacji obiektu."]);
+            return new StartupProfile(PlcMemoryLayout.V350, null, null, [AppText.Profile_NotConfigured]);
         }
 
         var path = System.IO.Path.GetFullPath(configuredPath.Trim(), baseDirectory);
@@ -28,7 +30,11 @@ public sealed record StartupProfile(PlcMemoryLayout Layout, PlantModel? Plant, s
         {
             var profile = SimulatorProfileLoader.Load(path);
             var plant = SimulatorProfileLoader.Compile(profile);
-            return new StartupProfile(plant.Layout, plant, path, [$"Profil: wczytano '{System.IO.Path.GetFileName(path)}'. {Describe(plant)}"]);
+            return new StartupProfile(
+                plant.Layout,
+                plant,
+                path,
+                [TextFormat.Format(AppText.Profile_Loaded, System.IO.Path.GetFileName(path), Describe(plant))]);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -36,16 +42,21 @@ public sealed record StartupProfile(PlcMemoryLayout Layout, PlantModel? Plant, s
                 PlcMemoryLayout.V350,
                 null,
                 path,
-                [$"Profil: nie wczytano '{System.IO.Path.GetFileName(path)}' — układ V350 bez symulacji obiektu. {ex.Message}"]);
+                [TextFormat.Format(AppText.Profile_StartupError, System.IO.Path.GetFileName(path), ex.Message)]);
         }
     }
 
-    /// <summary>Jednolinijkowy opis modelu do paska stanu i dziennika.</summary>
+    /// <summary>One-line description of the model for the status bar and the log.</summary>
     public static string Describe(PlantModel plant)
     {
         ArgumentNullException.ThrowIfNull(plant);
-        var name = plant.Name.Length == 0 ? "bez nazwy" : plant.Name;
-        return $"{name} | {plant.Layout.Model} | wartości początkowe: {plant.InitialValues.Count}, " +
-               $"sprzężenia bitowe: {plant.DigitalFeedback.Count}, analogi: {plant.AnalogFollowers.Count}";
+        var name = plant.Name.Length == 0 ? AppText.Profile_Unnamed : plant.Name;
+        return TextFormat.Format(
+            AppText.Profile_Description,
+            name,
+            plant.Layout.Model,
+            plant.InitialValues.Count,
+            plant.DigitalFeedback.Count,
+            plant.AnalogFollowers.Count);
     }
 }

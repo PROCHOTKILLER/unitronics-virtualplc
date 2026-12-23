@@ -1,13 +1,15 @@
 using System.Text;
+using VisionSimulator.Core.Localization;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Pcom;
 
 /// <summary>
-/// Ramka odebrana z TCP: tekst ASCII oraz opcjonalny 6-bajtowy nagłówek PCOM/TCP, który odpowiedź musi powtórzyć.
+/// Frame received from TCP: ASCII text and an optional 6-byte PCOM/TCP header that the response must repeat.
 /// </summary>
 internal sealed record PcomFrame(byte[]? Header, string Text)
 {
-    /// <summary>Bajty odpowiedzi; przy nagłówku TCP kopiuje 4 pierwsze bajty i ustawia nową długość (little-endian).</summary>
+    /// <summary>Response bytes; with a TCP header, copies the first 4 bytes and sets the new length (little-endian).</summary>
     public byte[] BuildResponse(string response)
     {
         var payload = Encoding.ASCII.GetBytes(response);
@@ -25,22 +27,27 @@ internal sealed record PcomFrame(byte[]? Header, string Text)
     }
 }
 
-/// <summary>Odczyt ramek PCOM ze strumienia TCP: surowy ASCII zakończony CR albo ASCII poprzedzony nagłówkiem TCP.</summary>
+/// <summary>Reads PCOM frames from a TCP stream: raw ASCII ending with CR, or ASCII preceded by a TCP header.</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Nagłówek rozpoznawany jest po bajtach 2 i 3 równych 0x65 0x00 (identyfikator protokołu); surowa ramka zaczyna się
-/// od „/” i ma na tych pozycjach litery polecenia lub cyfry, więc oba tryby się nie mieszają.
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// Układ nagłówka (id transakcji[2], protokół 0x65 = ASCII, 0x00, długość LE[2]) do potwierdzenia prawdziwym klientem PCOM.
-/// Protokół binarny PCOM (nagłówek 0x66) nie jest obsługiwany — taka ramka zamyka połączenie z wpisem w logu.
+/// [ARCHITECTURE AND ADR]
+/// The header is recognized by bytes 2 and 3 equal to 0x65 0x00 (protocol identifier); a raw frame starts
+/// with "/" and has command letters or digits at these positions, so the two modes do not mix.
+/// [ERROR HANDLING AND EDGE CASES]
+/// The transaction identifier is a binary number and may have bytes equal to CR, LF or space. Line endings and whitespace
+/// may therefore be interpreted only after four bytes are read and a header is ruled out.
+/// [WARNINGS AND CONSEQUENCES]
+/// Header layout: transaction id[2], protocol 0x65 = ASCII, 0x00, length LE[2].
+/// The PCOM binary protocol (header 0x66) is not supported; such a frame closes the connection with a log entry.
 /// </remarks>
 internal static class PcomFrameReader
 {
     public const int HeaderLength = 6;
 
-    /// <summary>Czyta jedną ramkę; zwraca null przy czystym zamknięciu połączenia między ramkami.</summary>
-    /// <exception cref="InvalidDataException">Ramka przekracza limit albo ma niepoprawną długość.</exception>
-    /// <exception cref="EndOfStreamException">Połączenie zamknięto w trakcie ramki.</exception>
+    private const int PrefixLength = 4;
+
+    /// <summary>Reads one frame; returns null when the connection is closed cleanly between frames.</summary>
+    /// <exception cref="InvalidDataException">The frame exceeds the limit or has an invalid length.</exception>
+    /// <exception cref="EndOfStreamException">The connection was closed in the middle of a frame.</exception>
     public static async Task<PcomFrame?> ReadAsync(Stream stream, int maxLength, CancellationToken cancellationToken)
     {
         var one = new byte[1];
@@ -51,25 +58,33 @@ internal static class PcomFrameReader
             var read = await stream.ReadAsync(one.AsMemory(0, 1), cancellationToken).ConfigureAwait(false);
             if (read == 0)
             {
-                return bytes.Count == 0 ? null : throw new EndOfStreamException("Połączenie zamknięte w trakcie ramki PCOM.");
+                return bytes.TrueForAll(IsSeparator)
+                    ? null
+                    : throw new EndOfStreamException(CoreText.Pcom_FrameInterrupted);
             }
 
             var value = one[0];
-            if (bytes.Count == 0 && value is (byte)'\n' or (byte)' ')
+            bytes.Add(value);
+
+            if (bytes.Count < PrefixLength)
             {
                 continue;
             }
 
-            bytes.Add(value);
-
-            if (bytes.Count == 4 && bytes[2] == 0x65 && bytes[3] == 0x00)
+            if (bytes.Count == PrefixLength)
             {
-                return await ReadTcpFrameAsync(stream, bytes, maxLength, cancellationToken).ConfigureAwait(false);
-            }
+                if (bytes[2] == 0x65 && bytes[3] == 0x00)
+                {
+                    return await ReadTcpFrameAsync(stream, bytes, maxLength, cancellationToken).ConfigureAwait(false);
+                }
 
-            if (bytes.Count == 4 && bytes[2] == 0x66 && bytes[3] == 0x00)
-            {
-                throw new InvalidDataException("Protokół binarny PCOM (0x66) nie jest obsługiwany przez symulator.");
+                if (bytes[2] == 0x66 && bytes[3] == 0x00)
+                {
+                    throw new InvalidDataException(CoreText.Pcom_BinaryUnsupported);
+                }
+
+                DropLeadingSeparators(bytes);
+                continue;
             }
 
             if (value == (byte)PcomAsciiCodec.Terminator)
@@ -79,10 +94,20 @@ internal static class PcomFrameReader
 
             if (bytes.Count > maxLength)
             {
-                throw new InvalidDataException($"Ramka PCOM przekracza limit {maxLength} bajtów.");
+                throw new InvalidDataException(TextFormat.Format(CoreText.Pcom_FrameTooLong, maxLength));
             }
         }
     }
+
+    /// <summary>Removes leading whitespace and a truncated fragment ending with CR (shorter than any command) from a raw frame.</summary>
+    private static void DropLeadingSeparators(List<byte> bytes)
+    {
+        bytes.RemoveRange(0, bytes.LastIndexOf((byte)PcomAsciiCodec.Terminator) + 1);
+        var start = bytes.FindIndex(value => !IsSeparator(value));
+        bytes.RemoveRange(0, start < 0 ? bytes.Count : start);
+    }
+
+    private static bool IsSeparator(byte value) => value is (byte)'\r' or (byte)'\n' or (byte)' ';
 
     private static async Task<PcomFrame> ReadTcpFrameAsync(
         Stream stream, List<byte> firstBytes, int maxLength, CancellationToken cancellationToken)
@@ -94,7 +119,7 @@ internal static class PcomFrameReader
         var length = header[4] | (header[5] << 8);
         if (length < 1 || length > maxLength)
         {
-            throw new InvalidDataException($"Długość ramki PCOM/TCP {length} poza zakresem 1..{maxLength}.");
+            throw new InvalidDataException(TextFormat.Format(CoreText.Pcom_LengthOutOfRange, length, maxLength));
         }
 
         var payload = new byte[length];

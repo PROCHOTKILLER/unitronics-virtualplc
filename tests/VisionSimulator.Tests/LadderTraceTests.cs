@@ -80,7 +80,7 @@ public sealed class LadderTraceTests
                 Linear(2, 302, Mem(OperandType.MI, 4), Const(25)),
                 Linear(3, 204, Mb(2)),
                 Linear(4, 9999)))],
-            [new OperandInfo(1, 0, new OperandAddress(OperandType.MB, 0), "Start cyklu", string.Empty, false)]);
+            [new OperandInfo(1, 0, new OperandAddress(OperandType.MB, 0), "Cycle start", string.Empty, false)]);
         var h = new LadderHarness(project);
 
         var subroutine = Assert.Single(h.Interpreter.GetLayout().Subroutines);
@@ -92,7 +92,7 @@ public sealed class LadderTraceTests
             elements.Select(e => e.Shape).ToArray());
         Assert.Equal(0, elements[0].X);
         Assert.Equal(elements[0].Width, elements[1].X);
-        Assert.Equal("Start cyklu", elements[0].Operands[0].Description);
+        Assert.Equal("Cycle start", elements[0].Operands[0].Description);
         Assert.Equal("MI 4", elements[1].Operands[0].Text);
         Assert.Equal("25", elements[1].Operands[1].Text);
         Assert.Null(elements[1].Operands[1].Address);

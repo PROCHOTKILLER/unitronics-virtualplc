@@ -3,13 +3,13 @@ using VisionSimulator.Core.Memory;
 namespace VisionSimulator.Core.Engine;
 
 /// <summary>
-/// Impulsy zegarowe sterownika: SB 3 (okres 1 s) i SB 7 (okres 100 ms), wypełnienie 50%.
-/// Etap musi być zarejestrowany przed interpreterem LAD, aby drabinka widziała bieżący stan bitów.
+/// Controller clock pulses: SB 3 (period 1 s) and SB 7 (period 100 ms), 50% duty cycle.
+/// The step must be registered before the LAD interpreter so that the ladder sees the current state of the bits.
 /// </summary>
 /// <remarks>
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// Stan akumulatorów czasu jest zerowany w pierwszym skanie (po zimnym starcie). Okresy SB 3 i SB 7 pochodzą
-/// z zachowania dotychczasowego symulatora i nie są zweryfikowane ze specyfikacją V350.
+/// [WARNINGS AND CONSEQUENCES]
+/// The time accumulators are cleared in the first scan (after a cold start). The periods of SB 3 and SB 7 come from
+/// the behaviour of the previous simulator and are not verified against the V350 specification.
 /// </remarks>
 public sealed class SystemBitsStep : IScanStep
 {
@@ -41,16 +41,16 @@ public sealed class SystemBitsStep : IScanStep
         }
     }
 
-    /// <summary>Akumulator czasu, który informuje, czy w danym kroku bit powinien zmienić stan.</summary>
+    /// <summary>Time accumulator that tells whether the bit should change state in the given step.</summary>
     private sealed class HalfPeriodClock(TimeSpan halfPeriod)
     {
         private TimeSpan _accumulated;
 
         public void Reset() => _accumulated = TimeSpan.Zero;
 
-        // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-        // Liczba pełnych półokresów w kroku decyduje o parzystości przełączeń: nieparzysta liczba = zmiana stanu bitu,
-        // parzysta = bit wraca do tej samej wartości, więc wolny skan nie gubi fazy zegara.
+        // [ALGORITHM AND MATH]
+        // The number of full half-periods in a step decides the parity of the toggles: an odd number = the bit changes state,
+        // an even number = the bit returns to the same value, so a slow scan does not lose the clock phase.
         public bool Advance(TimeSpan elapsed)
         {
             _accumulated += elapsed;

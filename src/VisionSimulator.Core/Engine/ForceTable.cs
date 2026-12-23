@@ -3,16 +3,16 @@ using VisionSimulator.Core.Memory;
 namespace VisionSimulator.Core.Engine;
 
 /// <summary>
-/// Tabela wymuszeń bitów (I/O, MB, SB). Dwa etapy skanu — <see cref="BeforeLogic"/> i <see cref="AfterLogic"/> —
-/// nakładają wymuszone wartości przed i po wykonaniu drabinki.
+/// Table of forced bits (I/O, MB, SB). Two scan steps, <see cref="BeforeLogic"/> and <see cref="AfterLogic"/>,
+/// apply the forced values before and after the ladder is executed.
 /// </summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Wejścia, MB i SB są wymuszane przed LAD, aby program widział wymuszoną wartość. Po LAD nakładane są wszystkie
-/// wymuszenia, więc cewka programu nie przywraca wartości wyjścia O ani bitu MB.
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// Własna blokada chroni tylko słownik wymuszeń; zapis do <see cref="PlcMemory"/> odbywa się w wątku skanu pod
-/// <see cref="PlcMemory.SyncRoot"/>.
+/// [ARCHITECTURE AND ADR]
+/// Inputs, MB and SB are forced before LAD so that the program sees the forced value. After LAD all forces are applied,
+/// so a program coil does not restore the value of an O output or of an MB bit.
+/// [WARNINGS AND CONSEQUENCES]
+/// The own lock protects only the dictionary of forces; writing to <see cref="PlcMemory"/> happens on the scan thread
+/// under <see cref="PlcMemory.SyncRoot"/>.
 /// </remarks>
 public sealed class ForceTable
 {
@@ -25,26 +25,26 @@ public sealed class ForceTable
         AfterLogic = new ApplyStep(this, includeOutputs: true);
     }
 
-    /// <summary>Zdarzenie zmiany zawartości tabeli (wywoływane poza blokadą, w wątku wywołującego).</summary>
+    /// <summary>Event raised when the table contents change (raised outside the lock, on the caller's thread).</summary>
     public event EventHandler? Changed;
 
-    /// <summary>Etap skanu wymuszający I/MB/SB (bez wyjść O) przed drabinką.</summary>
+    /// <summary>Scan step that forces I/MB/SB (without O outputs) before the ladder.</summary>
     public IScanStep BeforeLogic { get; }
 
-    /// <summary>Etap skanu nakładający wszystkie wymuszenia po drabince.</summary>
+    /// <summary>Scan step that applies all forces after the ladder.</summary>
     public IScanStep AfterLogic { get; }
 
-    /// <summary>Wymusza wartość bitu; dozwolone tylko operandy bitowe (I, O, MB, SB, XB).</summary>
+    /// <summary>Forces the value of a bit; only bit operands are allowed (I, O, MB, SB, XB).</summary>
     public void Force(OperandAddress bit, bool value)
     {
         if (!bit.Type.IsBit())
         {
-            throw new ArgumentException($"{bit.Type} nie jest operandem bitowym i nie może być wymuszony.", nameof(bit));
+            throw new ArgumentException($"{bit.Type} is not a bit operand and cannot be forced.", nameof(bit));
         }
 
         if (bit.Index < 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(bit), bit, "Indeks operandu nie może być ujemny.");
+            throw new ArgumentOutOfRangeException(nameof(bit), bit, "The operand index cannot be negative.");
         }
 
         lock (_gate)
@@ -55,7 +55,7 @@ public sealed class ForceTable
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Zdejmuje wymuszenie; zwraca false, gdy operand nie był wymuszony. Ostatnia wartość pozostaje w pamięci.</summary>
+    /// <summary>Removes a force; returns false when the operand was not forced. The last value stays in memory.</summary>
     public bool Release(OperandAddress address)
     {
         bool removed;
@@ -72,7 +72,7 @@ public sealed class ForceTable
         return removed;
     }
 
-    /// <summary>Zdejmuje wszystkie wymuszenia.</summary>
+    /// <summary>Removes all forces.</summary>
     public void ReleaseAll()
     {
         bool any;
@@ -88,7 +88,7 @@ public sealed class ForceTable
         }
     }
 
-    /// <summary>Kopia aktualnych wymuszeń (niezależna od dalszych zmian).</summary>
+    /// <summary>A copy of the current forces (independent of later changes).</summary>
     public IReadOnlyDictionary<OperandAddress, bool> Snapshot()
     {
         lock (_gate)
@@ -117,8 +117,8 @@ public sealed class ForceTable
                 continue;
             }
 
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Wymuszenie poza zakresem układu pamięci (np. po zmianie modelu) jest pomijane, a nie przerywa skanu.
+            // [ERROR HANDLING AND EDGE CASES]
+            // A force outside the range of the memory layout (e.g. after a model change) is skipped and does not stop the scan.
             if (memory.Contains(address))
             {
                 memory.SetBit(address, value);

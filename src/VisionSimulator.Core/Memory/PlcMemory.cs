@@ -1,6 +1,9 @@
+using VisionSimulator.Core.Localization;
+using VisionSimulator.Core.Resources;
+
 namespace VisionSimulator.Core.Memory;
 
-/// <summary>Obraz pamięci sterownika: bity, rejestry całkowite i zmiennoprzecinkowe.</summary>
+/// <summary>Image of the controller memory: bits, integer registers and floating-point registers.</summary>
 public sealed class PlcMemory
 {
     private readonly Dictionary<OperandType, bool[]> _bits;
@@ -23,9 +26,9 @@ public sealed class PlcMemory
             [OperandType.XB] = new bool[layout.FastBits],
         };
 
-        // [ARCHITEKTURA I ADR]
-        // Wszystkie rejestry całkowite trzymamy jako long, a zakres typu (16/32 bit, ze znakiem lub bez)
-        // egzekwuje Normalize(). Jedna ścieżka odczytu/zapisu upraszcza interpreter LAD i PCOM.
+        // [ARCHITECTURE AND ADR]
+        // All integer registers are kept as long, and the type range (16/32 bit, signed or unsigned)
+        // is enforced by Normalize(). A single read/write path simplifies the LAD interpreter and PCOM.
         _numbers = new()
         {
             [OperandType.MI] = new long[layout.MemoryIntegers],
@@ -56,10 +59,10 @@ public sealed class PlcMemory
 
     public PlcMemoryLayout Layout { get; }
 
-    // [ARCHITEKTURA I ADR]
-    // Jedna blokada dla wątku skanu, UI i serwera PCOM. PlcMemory sama jej nie zakłada przy każdym odczycie
-    // (koszt i ryzyko zakleszczeń) — odpowiada za nią wywołujący, który zmienia lub odczytuje spójny fragment pamięci.
-    /// <summary>Wspólna blokada pamięci: każdy dostęp spoza wątku skanu wymaga <c>lock (memory.SyncRoot)</c>.</summary>
+    // [ARCHITECTURE AND ADR]
+    // One lock for the scan thread, the UI and the PCOM server. PlcMemory does not take it itself on every read
+    // (cost and deadlock risk); the caller that changes or reads a consistent part of the memory is responsible for it.
+    /// <summary>Shared memory lock: every access from outside the scan thread requires <c>lock (memory.SyncRoot)</c>.</summary>
     public Lock SyncRoot { get; } = new();
 
     public bool GetBit(OperandAddress address) => address.Type switch
@@ -112,7 +115,7 @@ public sealed class PlcMemory
 
     public PlcCounter GetCounter(int index) => _counters[CheckIndex(index, _counters.Length, OperandType.C)];
 
-    /// <summary>Liczba operandów danego typu dostępnych w tym układzie pamięci (0, gdy typ nieobsługiwany).</summary>
+    /// <summary>Number of operands of the given type available in this memory layout (0 when the type is not supported).</summary>
     public int GetCapacity(OperandType type)
     {
         switch (type)
@@ -133,23 +136,54 @@ public sealed class PlcMemory
         return _numbers.TryGetValue(type, out var numbers) ? numbers.Length : 0;
     }
 
-    /// <summary>Czy adres mieści się w zakresie pamięci (bez rzucania wyjątku).</summary>
+    /// <summary>Whether the address is within the memory range (without throwing an exception).</summary>
     public bool Contains(OperandAddress address) => (uint)address.Index < (uint)GetCapacity(address.Type);
 
     public float GetFloat(int index) => _floats[CheckIndex(index, _floats.Length, OperandType.MF)];
 
     public void SetFloat(int index, float value) => _floats[CheckIndex(index, _floats.Length, OperandType.MF)] = value;
 
-    public void Clear()
+    /// <summary>
+    /// Power failure: clears the operands that are not battery-backed (I, O, SB, SI, SL, SDW and X operands);
+    /// MB, MI, ML, DW, MF, timers and counters keep their values.
+    /// </summary>
+    public void ClearVolatile()
     {
-        foreach (var array in _bits.Values)
+        foreach (var (type, array) in _bits)
         {
-            Array.Clear(array);
+            if (!type.IsBatteryBacked())
+            {
+                Array.Clear(array);
+            }
         }
 
-        foreach (var array in _numbers.Values)
+        foreach (var (type, array) in _numbers)
         {
-            Array.Clear(array);
+            if (!type.IsBatteryBacked())
+            {
+                Array.Clear(array);
+            }
+        }
+    }
+
+    /// <summary>Clears the whole memory including the retained area.</summary>
+    public void Clear()
+    {
+        ClearVolatile();
+        foreach (var (type, array) in _bits)
+        {
+            if (type.IsBatteryBacked())
+            {
+                Array.Clear(array);
+            }
+        }
+
+        foreach (var (type, array) in _numbers)
+        {
+            if (type.IsBatteryBacked())
+            {
+                Array.Clear(array);
+            }
         }
 
         Array.Clear(_floats);
@@ -169,7 +203,7 @@ public sealed class PlcMemory
     {
         if (!_bits.TryGetValue(address.Type, out var array))
         {
-            throw new ArgumentException($"{address.Type} nie jest operandem bitowym.", nameof(address));
+            throw new ArgumentException($"{address.Type} is not a bit operand.", nameof(address));
         }
 
         CheckIndex(address.Index, array.Length, address.Type);
@@ -180,7 +214,7 @@ public sealed class PlcMemory
     {
         if (!_numbers.TryGetValue(address.Type, out var array))
         {
-            throw new ArgumentException($"{address.Type} nie jest rejestrem całkowitym.", nameof(address));
+            throw new ArgumentException($"{address.Type} is not an integer register.", nameof(address));
         }
 
         CheckIndex(address.Index, array.Length, address.Type);
@@ -190,7 +224,8 @@ public sealed class PlcMemory
     private static int CheckIndex(int index, int length, OperandType type) =>
         (uint)index < (uint)length
             ? index
-            : throw new ArgumentOutOfRangeException(nameof(index), index, $"{type}: dozwolony zakres 0..{length - 1}.");
+            : throw new ArgumentOutOfRangeException(
+                nameof(index), index, TextFormat.Format(CoreText.Memory_IndexOutOfRange, type, length - 1));
 
     private static long Normalize(OperandType type, long value) => type switch
     {

@@ -43,6 +43,18 @@ public sealed class PcomServerTests
     }
 
     [Fact]
+    public async Task Server_IdentifiesWithControllerModel()
+    {
+        await using var fixture = await ServerFixture.StartAsync();
+        using var client = await fixture.ConnectAsync();
+        fixture.Server.SetControllerModel("V350-35-R34");
+
+        var response = await ExchangeAsync(client, PcomAsciiCodec.BuildRequest("00", "ID", string.Empty));
+
+        Assert.Equal(PcomAsciiCodec.BuildResponse("00", "ID", "35R34 B00401400B"), response);
+    }
+
+    [Fact]
     public async Task Server_WritesAndReadsMemory_UnderMemoryLock()
     {
         await using var fixture = await ServerFixture.StartAsync();
@@ -107,6 +119,45 @@ public sealed class PcomServerTests
     }
 
     [Fact]
+    public async Task Server_AcceptsEveryTransactionIdInOneConnection()
+    {
+        await using var fixture = await ServerFixture.StartAsync();
+        using var client = await fixture.ConnectAsync();
+        var stream = client.GetStream();
+        var payload = Encoding.ASCII.GetBytes(PcomAsciiCodec.BuildRequest("00", "ID", string.Empty));
+        var expected = Encoding.ASCII.GetBytes(PcomAsciiCodec.BuildResponse("00", "ID", "virtual"));
+        using var cts = new CancellationTokenSource(Timeout);
+
+        // Bytes 0x0A, 0x0D, 0x20 and 0x2F in both identifier positions look like LF, CR, space and "/".
+        var ids = Enumerable.Range(0, 256).Concat([0x0A0A, 0x0D0A, 0x0D0D, 0x0D2F, 0x2020, 0x2F0D, 0x6565]);
+        foreach (var id in ids)
+        {
+            byte[] prefix = [(byte)(id & 0xFF), (byte)(id >> 8), 0x65, 0x00];
+            await stream.WriteAsync(prefix.Concat(new byte[] { (byte)payload.Length, 0x00 }).Concat(payload).ToArray(), cts.Token);
+            var reply = new byte[6 + expected.Length];
+            await stream.ReadExactlyAsync(reply, cts.Token);
+
+            Assert.Equal(prefix, reply[..4]);
+            Assert.Equal(expected, reply[6..]);
+        }
+    }
+
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    [InlineData("  \r\n ")]
+    [InlineData("/0\r")]
+    public async Task Server_SkipsSeparatorsBeforeRawFrame(string prefix)
+    {
+        await using var fixture = await ServerFixture.StartAsync();
+        using var client = await fixture.ConnectAsync();
+
+        var reply = await ExchangeAsync(client, prefix + PcomAsciiCodec.BuildRequest("00", "ID", string.Empty));
+
+        Assert.Equal(PcomAsciiCodec.BuildResponse("00", "ID", "virtual"), reply);
+    }
+
+    [Fact]
     public async Task Server_ClosesConnection_WhenFrameExceedsLimit()
     {
         await using var fixture = await ServerFixture.StartAsync();
@@ -120,7 +171,7 @@ public sealed class PcomServerTests
         }
         catch (IOException)
         {
-            // Serwer mógł zamknąć połączenie, zanim klient skończył wysyłać.
+            // The server may have closed the connection before the client finished sending.
         }
 
         Assert.True(await IsClosedAsync(stream, cts.Token));
@@ -197,7 +248,7 @@ public sealed class PcomServerTests
         while (true)
         {
             var read = await stream.ReadAsync(one, cts.Token);
-            Assert.True(read > 0, "Serwer zamknął połączenie przed końcem odpowiedzi.");
+            Assert.True(read > 0, "The server closed the connection before the end of the response.");
             received.Add(one[0]);
             if (one[0] == (byte)'\r')
             {
@@ -248,7 +299,7 @@ public sealed class PcomServerTests
             var client = new TcpClient();
             try
             {
-                var endpoint = Server.LocalEndPoint ?? throw new InvalidOperationException("Serwer nie nasłuchuje.");
+                var endpoint = Server.LocalEndPoint ?? throw new InvalidOperationException("The server is not listening.");
                 using var cts = new CancellationTokenSource(Timeout);
                 await client.ConnectAsync(IPAddress.Loopback, endpoint.Port, cts.Token);
                 return client;

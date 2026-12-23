@@ -4,11 +4,11 @@ using System.Windows;
 
 namespace VisionSimulator.App.Services;
 
-/// <summary>Dziennik zdarzeń dla interfejsu: ostatnie wpisy, najnowsze na górze.</summary>
+/// <summary>Event log for the user interface: the latest entries, newest on top.</summary>
 /// <remarks>
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// <see cref="Add"/> można wołać z dowolnego wątku (PCOM, pętla skanu); kolekcja jest modyfikowana wyłącznie
-/// na wątku UI przez Dispatcher, więc <see cref="Entries"/> wolno wiązać w XAML.
+/// [WARNINGS AND CONSEQUENCES]
+/// <see cref="Add"/> may be called from any thread (PCOM, scan loop); the collection is modified only on the UI thread
+/// through the Dispatcher, so <see cref="Entries"/> may be bound in XAML.
 /// </remarks>
 public sealed class SimulatorLog
 {
@@ -28,8 +28,8 @@ public sealed class SimulatorLog
             return;
         }
 
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Brak oczekiwania na UI: wątek skanu i wątki PCOM nie mogą być blokowane przez zajęty interfejs.
+        // [ERROR HANDLING AND EDGE CASES]
+        // No waiting for the UI: the scan thread and PCOM threads must not be blocked by a busy interface.
         dispatcher.InvokeAsync(() => Insert(line));
     }
 

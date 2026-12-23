@@ -3,20 +3,20 @@ using VisionSimulator.Core.Memory;
 
 namespace VisionSimulator.Core.Profile;
 
-/// <summary>Etap skanu symulujący obiekt według profilu: wartości początkowe, sprzężenia bitowe i analogi.</summary>
+/// <summary>Scan stage that simulates the plant according to the profile: initial values, bit feedbacks and analogs.</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Etap rejestrowany jako pierwszy w skanie: wejścia obiektu wyliczane są z wyjść poprzedniego skanu (jak w
-/// rzeczywistej maszynie), a wymuszenia z <see cref="ForceTable"/> nakładane po nim mają pierwszeństwo.
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// <see cref="Load"/> i <see cref="Unload"/> można wołać z wątku UI w trakcie pracy — model jest podmieniany
-/// atomowo, a stan przebiegów (liczniki opóźnień, wartości analogów) tworzony od nowa.
+/// [ARCHITECTURE AND ADR]
+/// The stage is registered first in the scan: plant inputs are computed from the outputs of the previous scan (as in
+/// a real machine), and forces from <see cref="ForceTable"/> applied after it take precedence.
+/// [WARNINGS AND CONSEQUENCES]
+/// <see cref="Load"/> and <see cref="Unload"/> may be called from the UI thread during operation; the model is swapped
+/// atomically, and the run state (delay counters, analog values) is created anew.
 /// </remarks>
 public sealed class PlantSimulationStep : IScanStep
 {
     private PlantRuntime? _runtime;
 
-    /// <summary>Aktualnie załadowany model albo null.</summary>
+    /// <summary>The currently loaded model, or null.</summary>
     public PlantModel? Model => Volatile.Read(ref _runtime)?.Model;
 
     public void Load(PlantModel model)
@@ -51,6 +51,14 @@ public sealed class PlantSimulationStep : IScanStep
                 Array.Clear(_analogInitialized);
                 foreach (var initial in Model.InitialValues)
                 {
+                    // [INTENT AND RATIONALE]
+                    // After a power failure the controller has values from retained memory; the profile then sets only
+                    // the operands that the failure cleared (e.g. inputs).
+                    if (context.MemoryRetained && initial.Address.Type.IsBatteryBacked())
+                    {
+                        continue;
+                    }
+
                     Write(memory, initial.Address, initial.Value);
                 }
             }
@@ -69,8 +77,8 @@ public sealed class PlantSimulationStep : IScanStep
 
         private static void UpdateFeedback(PlcMemory memory, DigitalFeedback link, ref TimeSpan pending, TimeSpan elapsed)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Model wczytany w trakcie pracy mógł być walidowany względem innego układu — adres spoza pamięci pomijamy.
+            // [ERROR HANDLING AND EDGE CASES]
+            // A model loaded during operation may have been validated against another layout; an address outside memory is skipped.
             if (!memory.Contains(link.Source) || !memory.Contains(link.Target))
             {
                 return;
@@ -100,10 +108,10 @@ public sealed class PlantSimulationStep : IScanStep
                 return;
             }
 
-            // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-            // Stan trzymany jako double, bo zaokrąglanie do rejestru całkowitego przy krótkim skanie zatrzymałoby
-            // przebieg (przyrost < 0,5 na skan). Gdy ktoś zapisał rejestr z zewnątrz (UI, PCOM, LAD), przebieg
-            // startuje od tej wartości. Inercja I rzędu w postaci dyskretnej, dokładnej dla dowolnego dt:
+            // [ALGORITHM AND MATH]
+            // The state is kept as double, because rounding to an integer register with a short scan would stop
+            // the response (increment < 0.5 per scan). When someone wrote the register from outside (UI, PCOM, LAD), the
+            // response starts from that value. First-order lag in discrete form, exact for any dt:
             // y ← y + (z − y)·(1 − e^(−dt/τ)).
             var current = Read(memory, link.Target);
             if (!_analogInitialized[index] || current != _analogWritten[index])
@@ -159,8 +167,8 @@ public sealed class PlantSimulationStep : IScanStep
             }
             else
             {
-                // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-                // Nasycenie do zakresu typu zamiast zawinięcia bitów (MI 40000 → 32767, a nie −25536).
+                // [ERROR HANDLING AND EDGE CASES]
+                // Saturation to the type range instead of bit wrap-around (MI 40000 → 32767, not −25536).
                 var (min, max) = RangeOf(address.Type);
                 memory.SetNumber(address, (long)Math.Round(Math.Clamp(value, min, max), MidpointRounding.AwayFromZero));
             }

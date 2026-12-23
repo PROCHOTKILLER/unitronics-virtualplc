@@ -1,35 +1,37 @@
 using System.Data.OleDb;
+using VisionSimulator.Core.Localization;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Project;
 
-/// <summary>Dostęp do baz Jet 4.0 wewnątrz plików VisiLogic (sekcja <c>VisiLogicDatabase</c>).</summary>
+/// <summary>Access to the Jet 4.0 databases inside VisiLogic files (the <c>VisiLogicDatabase</c> section).</summary>
 public sealed class VisiLogicDatabaseOptions
 {
     public const string SectionName = "VisiLogicDatabase";
     public const string JetProvider = "Microsoft.Jet.OLEDB.4.0";
     public const string AceProvider = "Microsoft.ACE.OLEDB.16.0";
 
-    // [ARCHITEKTURA I ADR]
-    // Stałe hasło dostawcy: VisiLogic zabezpiecza nim bazy Jet w każdej instalacji, więc nie jest sekretem
-    // konkretnego projektu (decyzja użytkownika 2026-11-25). Konfiguracja może je nadpisać.
+    // [ARCHITECTURE AND ADR]
+    // Fixed vendor password: VisiLogic protects Jet databases with it in every installation, so it is not a secret
+    // of a particular project (user decision 2026-11-25). Configuration can override it.
     public const string DefaultPassword = "UniOpenSesame";
 
-    /// <summary>Nadpisanie hasła (appsettings.Local.json / VisiLogicDatabase__Password); puste = <see cref="DefaultPassword"/>.</summary>
+    /// <summary>Password override (appsettings.Local.json / VisiLogicDatabase__Password); empty = <see cref="DefaultPassword"/>.</summary>
     public string? Password { get; set; }
 
     public bool IsPasswordOverridden => !string.IsNullOrEmpty(Password);
 
     public string EffectivePassword => IsPasswordOverridden ? Password! : DefaultPassword;
 
-    /// <summary>Nazwa providera OLE DB; pusta = wybór według architektury procesu (x86 → Jet 4.0, x64 → ACE 16.0).</summary>
+    /// <summary>OLE DB provider name; empty = chosen by process architecture (x86 → Jet 4.0, x64 → ACE 16.0).</summary>
     public string? Provider { get; set; }
 
     public string ResolveProvider() => ResolveProvider(Provider, Environment.Is64BitProcess);
 
-    // [ARCHITEKTURA I ADR]
-    // Jet 4.0 jest wbudowany w Windows, ale tylko jako 32-bit. W x64 ten sam format .mdb/.udb czyta ACE
-    // (Microsoft Access Database Engine 2016 Redistributable x64), który trzeba doinstalować na stacji.
-    // Nazwa providera jest konfigurowalna (np. ACE.OLEDB.12.0), aby nie wymuszać konkretnej wersji ACE.
+    // [ARCHITECTURE AND ADR]
+    // Jet 4.0 is built into Windows, but only as 32-bit. In x64 the same .mdb/.udb format is read by ACE
+    // (Microsoft Access Database Engine 2016 Redistributable x64), which must be installed on the station.
+    // The provider name is configurable (e.g. ACE.OLEDB.12.0), so that no particular ACE version is forced.
     public static string ResolveProvider(string? configured, bool is64BitProcess)
     {
         if (string.IsNullOrWhiteSpace(configured))
@@ -40,8 +42,7 @@ public sealed class VisiLogicDatabaseOptions
         var provider = configured.Trim();
         if (is64BitProcess && provider.StartsWith("Microsoft.Jet.", StringComparison.OrdinalIgnoreCase))
         {
-            throw new PlatformNotSupportedException(
-                $"Provider '{provider}' istnieje tylko w procesie x86. Użyj wersji x86 programu albo providera ACE.");
+            throw new PlatformNotSupportedException(TextFormat.Format(CoreText.Provider_X86Only, provider));
         }
 
         return provider;
@@ -58,13 +59,13 @@ public sealed class VisiLogicDatabaseOptions
         };
         builder["Mode"] = readOnly ? "Share Deny None" : "Share Exclusive";
 
-        // Jet i ACE używają tej samej nazwy właściwości hasła bazy.
+        // Jet and ACE use the same property name for the database password.
         builder["Jet OLEDB:Database Password"] = EffectivePassword;
 
         return new OleDbConnection(builder.ConnectionString);
     }
 
-    /// <summary>Tworzy i otwiera połączenie; brak providera zamienia na czytelny <see cref="PlatformNotSupportedException"/>.</summary>
+    /// <summary>Creates and opens a connection; turns a missing provider into a readable <see cref="PlatformNotSupportedException"/>.</summary>
     public OleDbConnection OpenConnection(string databasePath, bool readOnly = true)
     {
         var connection = CreateConnection(databasePath, readOnly);
@@ -75,14 +76,13 @@ public sealed class VisiLogicDatabaseOptions
         }
         catch (InvalidOperationException ex)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // OleDbConnection.Open() rzuca InvalidOperationException, gdy provider nie jest zarejestrowany
-            // dla architektury procesu (typowo: x64 bez zainstalowanego ACE).
+            // [ERROR HANDLING AND EDGE CASES]
+            // OleDbConnection.Open() throws InvalidOperationException when the provider is not registered
+            // for the process architecture (typically: x64 without ACE installed).
             connection.Dispose();
             var architecture = Environment.Is64BitProcess ? "x64" : "x86";
             throw new PlatformNotSupportedException(
-                $"Provider '{ResolveProvider()}' nie jest zainstalowany dla procesu {architecture}. " +
-                "Zainstaluj Microsoft Access Database Engine 2016 Redistributable (x64) albo uruchom wersję x86 programu.",
+                TextFormat.Format(CoreText.Provider_NotInstalled, ResolveProvider(), architecture),
                 ex);
         }
         catch

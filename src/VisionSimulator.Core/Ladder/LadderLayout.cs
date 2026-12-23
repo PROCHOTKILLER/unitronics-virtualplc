@@ -1,10 +1,12 @@
 using System.Globalization;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Memory;
 using VisionSimulator.Core.Project;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Ladder;
 
-/// <summary>Kształt elementu drabinki w widoku.</summary>
+/// <summary>Shape of a ladder element in the view.</summary>
 public enum LadderShape
 {
     HorizontalWire,
@@ -16,12 +18,12 @@ public enum LadderShape
     Return,
 }
 
-/// <summary>Operand elementu w widoku: tekst (adres, stała, ekran, podprogram), adres pamięci i opis z projektu.</summary>
+/// <summary>Operand of an element in the view: text (address, constant, display, subroutine), memory address and project description.</summary>
 public sealed record LadderOperandLayout(string Text, OperandAddress? Address, string Description);
 
 /// <summary>
-/// Element drabinki w siatce VisiLogic: pozycja (X, Y), szerokość w polach siatki, wysokość przewodu pionowego,
-/// mnemonik i operandy.
+/// Ladder element in the VisiLogic grid: position (X, Y), width in grid fields, height of a vertical wire,
+/// mnemonic and operands.
 /// </summary>
 public sealed record LadderElementLayout(
     int Index,
@@ -35,7 +37,7 @@ public sealed record LadderElementLayout(
     int Height,
     IReadOnlyList<LadderOperandLayout> Operands);
 
-/// <summary>Szczebel w widoku; <see cref="Number"/> liczony od 1 w obrębie podprogramu.</summary>
+/// <summary>A rung in the view; <see cref="Number"/> is counted from 1 within the subroutine.</summary>
 public sealed record LadderRungLayout(
     int Number,
     string Comment,
@@ -43,11 +45,11 @@ public sealed record LadderRungLayout(
     bool Is2D,
     IReadOnlyList<LadderElementLayout> Elements)
 {
-    /// <summary>Szerokość szczebla w polach siatki (prawa krawędź najdalszego elementu).</summary>
+    /// <summary>Rung width in grid fields (right edge of the farthest element).</summary>
     public int Width { get; } = Elements.Count == 0 ? 0 : Elements.Max(e => e.X + e.Width);
 }
 
-/// <summary>Podprogram w widoku; <see cref="Index"/> to pozycja w projekcie (identyfikator może być zdublowany).</summary>
+/// <summary>A subroutine in the view; <see cref="Index"/> is the position in the project (the identifier may be duplicated).</summary>
 public sealed record LadderSubroutineLayout(
     int Index,
     int Id,
@@ -55,25 +57,25 @@ public sealed record LadderSubroutineLayout(
     bool IsEntryPoint,
     IReadOnlyList<LadderRungLayout> Rungs)
 {
-    public string DisplayName => IsEntryPoint ? $"{Name} (FuncID {Id}, wykonywany w skanie)" : $"{Name} (FuncID {Id})";
+    public string DisplayName => IsEntryPoint ? TextFormat.Format(CoreText.Layout_SubroutineInScan, Name, Id) : $"{Name} (FuncID {Id})";
 }
 
-/// <summary>Niezmienny układ całego programu LAD dla widoku drabinki.</summary>
+/// <summary>Immutable layout of the whole LAD program for the ladder view.</summary>
 public sealed record LadderLayout(IReadOnlyList<LadderSubroutineLayout> Subroutines)
 {
     private Lazy<Dictionary<OperandAddress, LadderOperandUsage[]>>? _usages;
 
     public static LadderLayout Empty { get; } = new([]);
 
-    /// <summary>Wszystkie operandy pamięci użyte w drabince (bez powtórzeń).</summary>
+    /// <summary>All memory operands used in the ladder (without duplicates).</summary>
     public IEnumerable<OperandAddress> UsedAddresses => Usages.Keys;
 
-    /// <summary>Miejsca użycia adresu w drabince: podprogram, numer szczebla i mnemonik elementu.</summary>
+    /// <summary>Places where an address is used in the ladder: subroutine, rung number and element mnemonic.</summary>
     public IReadOnlyList<LadderOperandUsage> FindUsages(OperandAddress address) =>
         Usages.TryGetValue(address, out var usages) ? usages : [];
 
-    // [OPTYMALIZACJA WYDAJNOŚCI (PERFORMANCE)]
-    // Indeks budowany leniwie przy pierwszym zapytaniu (Lazy jest bezpieczny wątkowo); układ jest niezmienny.
+    // [PERFORMANCE]
+    // The index is built lazily on the first query (Lazy is thread safe); the layout is immutable.
     private Dictionary<OperandAddress, LadderOperandUsage[]> Usages =>
         (_usages ??= new Lazy<Dictionary<OperandAddress, LadderOperandUsage[]>>(BuildUsages)).Value;
 
@@ -113,20 +115,20 @@ public sealed record LadderLayout(IReadOnlyList<LadderSubroutineLayout> Subrouti
     }
 }
 
-/// <summary>Użycie operandu w drabince.</summary>
+/// <summary>Use of an operand in the ladder.</summary>
 public sealed record LadderOperandUsage(string SubroutineName, int RungNumber, string Mnemonic)
 {
-    public override string ToString() => $"{SubroutineName}, szczebel {RungNumber} ({Mnemonic})";
+    public override string ToString() => TextFormat.Format(CoreText.Layout_UsagePlace, SubroutineName, RungNumber, Mnemonic);
 }
 
-/// <summary>Stan elementu po ostatnim wykonaniu: zasilenie wejścia i wyjścia, wynik warunku i wartości operandów.</summary>
+/// <summary>Element state after the last execution: input and output power, condition result and operand values.</summary>
 public sealed record LadderElementState(bool Input, bool Output, bool Conducts, IReadOnlyList<string> Values);
 
-/// <summary>Stan szczebla; <see cref="Executed"/> = rozwiązany w ostatnim skanie.</summary>
+/// <summary>Rung state; <see cref="Executed"/> = solved in the last scan.</summary>
 public sealed record LadderRungState(bool Executed, IReadOnlyList<LadderElementState> Elements)
 {
-    // [INTENCJA I POWÓD DZIAŁANIA]
-    // Porównanie treści (rekord porównuje listy przez referencję): widok przerysowuje szczebel tylko przy zmianie.
+    // [INTENT AND RATIONALE]
+    // Content comparison (a record compares lists by reference): the view redraws a rung only when it changes.
     public bool ContentEquals(LadderRungState? other)
     {
         if (other is null || other.Executed != Executed || other.Elements.Count != Elements.Count)
@@ -148,10 +150,10 @@ public sealed record LadderRungState(bool Executed, IReadOnlyList<LadderElementS
     }
 }
 
-/// <summary>Migawka stanu jednego podprogramu.</summary>
+/// <summary>State snapshot of one subroutine.</summary>
 public sealed record LadderSubroutineState(LadderSubroutineLayout Subroutine, IReadOnlyList<LadderRungState> Rungs);
 
-/// <summary>Buduje <see cref="LadderLayout"/> z projektu i jego skompilowanej postaci (elementy 1:1).</summary>
+/// <summary>Builds <see cref="LadderLayout"/> from the project and its compiled form (elements 1:1).</summary>
 internal static class LadderLayoutBuilder
 {
     private const int MaxSpan = 512;
@@ -182,13 +184,24 @@ internal static class LadderLayoutBuilder
             subroutineNames.TryAdd(subroutine.Id, subroutine.Name);
         }
 
-        var context = new NameContext(descriptions, displays, subroutineNames);
         var count = Math.Min(project.Subroutines.Count, program.Ordered.Length);
         var result = new LadderSubroutineLayout[count];
         for (var s = 0; s < count; s++)
         {
             var source = project.Subroutines[s];
             var compiled = program.Ordered[s];
+
+            // A jump is local to the subroutine, so labels are resolved within it.
+            var labels = new Dictionary<int, string>();
+            for (var r = 0; r < source.Rungs.Count; r++)
+            {
+                var label = source.Rungs[r].Label;
+                labels.TryAdd(
+                    source.Rungs[r].StripId,
+                    label.Length > 0 ? label : TextFormat.Format(CoreText.Layout_Rung, r + 1));
+            }
+
+            var context = new NameContext(descriptions, displays, subroutineNames, labels);
             var rungs = new LadderRungLayout[Math.Min(source.Rungs.Count, compiled.Rungs.Length)];
             for (var r = 0; r < rungs.Length; r++)
             {
@@ -229,13 +242,14 @@ internal static class LadderLayoutBuilder
                 {
                     LadderShape.HorizontalWire => Math.Max(1, dx),
                     LadderShape.VerticalWire => 0,
-                    _ => dx > 0 ? dx : defaultWidth,
+                    // Width from compilation: the same one that determined the output node (RET has no output).
+                    _ => compiled.Elements[i].Width > 0 ? compiled.Elements[i].Width : (dx > 0 ? dx : defaultWidth),
                 };
             }
             else
             {
-                // [ARCHITEKTURA I ADR]
-                // Szczebel bez współrzędnych rysujemy jako szereg w jednym wierszu, w kolejności elementów.
+                // [ARCHITECTURE AND ADR]
+                // A rung without coordinates is drawn as a series in one row, in element order.
                 x = cursor;
                 y = 0;
                 width = defaultWidth;
@@ -274,7 +288,8 @@ internal static class LadderLayoutBuilder
     private sealed class NameContext(
         Dictionary<OperandAddress, string> descriptions,
         Dictionary<int, string> displays,
-        Dictionary<int, string> subroutines)
+        Dictionary<int, string> subroutines,
+        Dictionary<int, string> labels)
     {
         public LadderOperandLayout Describe(ElementOperand operand)
         {
@@ -285,21 +300,31 @@ internal static class LadderLayoutBuilder
                     return new LadderOperandLayout(memory.ToString(), memory, descriptions.GetValueOrDefault(memory, string.Empty));
                 case ElementOperandKind.Constant:
                     return new LadderOperandLayout(
-                        (operand.ConstantValue ?? 0).ToString(CultureInfo.InvariantCulture),
+                        operand.FloatValue is { } real
+                            ? real.ToString("0.######", CultureInfo.InvariantCulture)
+                            : (operand.ConstantValue ?? 0).ToString(CultureInfo.InvariantCulture),
                         null,
-                        "stała");
+                        CoreText.Layout_Constant);
+                case ElementOperandKind.Label:
+                    return new LadderOperandLayout(
+                        labels.GetValueOrDefault(operand.Address, "StripID " + address),
+                        null,
+                        CoreText.Layout_JumpLabel);
                 case ElementOperandKind.HmiPage:
-                    return new LadderOperandLayout("Ekran " + address, null, displays.GetValueOrDefault(operand.Address, string.Empty));
+                    return new LadderOperandLayout(
+                        TextFormat.Format(CoreText.Layout_Display, address),
+                        null,
+                        displays.GetValueOrDefault(operand.Address, string.Empty));
                 case ElementOperandKind.Subroutine:
                     return new LadderOperandLayout(
                         subroutines.GetValueOrDefault(operand.Address, "FuncID " + address),
                         null,
-                        "podprogram");
+                        CoreText.Layout_Subroutine);
                 default:
                     return new LadderOperandLayout(
                         "?" + operand.TypeCode.ToString(CultureInfo.InvariantCulture) + ":" + address,
                         null,
-                        "nierozpoznany kod typu operandu");
+                        CoreText.Layout_UnknownOperandCode);
             }
         }
     }

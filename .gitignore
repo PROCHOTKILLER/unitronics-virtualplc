@@ -7,18 +7,18 @@ obj/
 TestResults/
 publish/
 
-## Konfiguracja lokalna (stałe dostępu do baz VisiLogic, ścieżki stacji)
+## Local configuration (VisiLogic database access, workstation paths)
 appsettings.Local.json
 
-## Instalatory zewnętrzne (Access Database Engine x64, ok. 80 MB) — kopiowane ręcznie na stację
+## Third-party installers (Access Database Engine x64, about 80 MB), copied to the workstation by hand
 redist/
 
-## Stan symulatora i logi
+## Simulator state and logs
 rom.bin
 ram.bin
 *.log
 
-## Pliki wykonywalne (dystrybucja przez GitHub Releases) i pliki systemowe
+## Executables (distributed through GitHub Releases) and system files
 *.exe
 *.pdb
 Thumbs.db

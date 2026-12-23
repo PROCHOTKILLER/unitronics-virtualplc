@@ -89,13 +89,13 @@ public sealed class ScanLoopTests
         var deadline = DateTime.UtcNow + Timeout;
         while (!condition())
         {
-            Assert.True(DateTime.UtcNow < deadline, "Warunek nie został spełniony w limicie czasu.");
+            Assert.True(DateTime.UtcNow < deadline, "The condition was not met within the time limit.");
             await Task.Delay(5);
         }
     }
 
     private sealed class ThrowingStep : IScanStep
     {
-        public void Execute(PlcMemory memory, ScanContext context) => throw new InvalidOperationException("awaria testowa");
+        public void Execute(PlcMemory memory, ScanContext context) => throw new InvalidOperationException("test failure");
     }
 }

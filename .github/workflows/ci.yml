@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  push:
+    branches: [main, test]
+  pull_request:
+    branches: [main, test]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    # WPF and net10.0-windows tests need a Windows runner.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: "10.0.x"
+
+      # The solution file name differs between branches (test/main), so the single .slnx in the root is picked up implicitly.
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --no-restore -c Release
+
+      - name: Test
+        run: dotnet test --no-build -c Release
+
+  package:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/test'
+    needs: build-and-test
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [win-x64, win-x86]
+    env:
+      OUT_DIR: publish/virtualplc-${{ matrix.rid }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Publish
+        run: dotnet publish src/VisionSimulator.App -c Release -r ${{ matrix.rid }} --self-contained true -o ${{ env.OUT_DIR }}
+
+      - name: Smoke test (file name, version, main window)
+        shell: pwsh
+        run: |
+          $expected = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          $exe = Join-Path (Get-Location) "$env:OUT_DIR/virtualplc.exe"
+          if (-not (Test-Path $exe)) { throw 'virtualplc.exe not found' }
+          $version = (Get-Item $exe).VersionInfo.ProductVersion
+          if ($version -ne $expected -and -not $version.StartsWith("$expected+")) { throw "Version $version differs from $expected" }
+          $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(60)
+            do {
+              Start-Sleep -Seconds 1
+              $process.Refresh()
+              if ($process.HasExited) { throw "virtualplc.exe exited with code $($process.ExitCode)" }
+            } while ($process.MainWindowHandle -eq [IntPtr]::Zero -and (Get-Date) -lt $deadline)
+            if ($process.MainWindowHandle -eq [IntPtr]::Zero) { throw 'Main window did not open within 60 s' }
+            # An unhandled startup error would close the process or show a dialog; the title identifies the real main window.
+            Start-Sleep -Seconds 3
+            $process.Refresh()
+            if ($process.HasExited) { throw "virtualplc.exe exited with code $($process.ExitCode)" }
+            Write-Host "virtualplc $version (${{ matrix.rid }}): window '$($process.MainWindowTitle)'"
+            if ($process.MainWindowTitle -notlike '*Simulator*') { throw "Unexpected window title: $($process.MainWindowTitle)" }
+          }
+          finally {
+            if (-not $process.HasExited) { $process.Kill() }
+          }
+
+      # The texts of German and Polish come from satellite assemblies bundled into the single file. A missing assembly
+      # does not fail the build, the program only falls back to English, so the published executable is checked.
+      - name: Language test (en, de, pl from the published executable)
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          $exe = Join-Path (Get-Location) "$env:OUT_DIR/virtualplc.exe"
+          $expected = [ordered]@{ en = "Load project`u{2026}"; de = "Projekt laden`u{2026}"; pl = "Wczytaj projekt`u{2026}" }
+          foreach ($language in $expected.Keys) {
+            $process = Start-Process -FilePath $exe -ArgumentList '--lang', $language -WorkingDirectory (Split-Path $exe) -PassThru
+            try {
+              $condition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $expected[$language])
+              $button = $null
+              $deadline = (Get-Date).AddSeconds(60)
+              while (-not $button -and (Get-Date) -lt $deadline) {
+                Start-Sleep -Seconds 1
+                $process.Refresh()
+                if ($process.HasExited) { throw "virtualplc.exe --lang $language exited with code $($process.ExitCode)" }
+                if ($process.MainWindowHandle -eq [IntPtr]::Zero) { continue }
+                $window = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+                $button = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+              }
+              if (-not $button) { throw "Text '$($expected[$language])' not found with --lang $language" }
+              Write-Host "--lang ${language}: '$($button.Current.Name)'"
+            }
+            finally {
+              if (-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }
+            }
+          }
+
+      - name: Stamp build
+        shell: pwsh
+        run: Set-Content -Path "$env:OUT_DIR/BUILD.txt" -Value "test-$($env:GITHUB_SHA.Substring(0,7))-run-$($env:GITHUB_RUN_NUMBER)" -Encoding ascii
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: virtualplc-${{ matrix.rid }}
+          path: ${{ env.OUT_DIR }}
+          retention-days: 14

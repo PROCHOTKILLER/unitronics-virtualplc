@@ -1,6 +1,6 @@
 <Project>
 
-  <!-- Centralne wersje pakietów NuGet: aktualizacja w jednym miejscu (Menedżer pakietów NuGet w VS). -->
+  <!-- Central NuGet package versions: updated in one place (NuGet Package Manager in Visual Studio). -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>

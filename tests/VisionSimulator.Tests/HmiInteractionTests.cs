@@ -7,7 +7,7 @@ namespace VisionSimulator.Tests;
 
 public sealed class HmiInteractionTests
 {
-    // Kody typów operandów VisiLogic (VisiLogicOperandCodes): 1 = MB, 3 = MI, 30 = ekran HMI.
+    // VisiLogic operand type codes (VisiLogicOperandCodes): 1 = MB, 3 = MI, 30 = HMI display.
     private const int CodeMb = 1;
     private const int CodeMi = 3;
 
@@ -15,7 +15,7 @@ public sealed class HmiInteractionTests
 
     private static ScanContext Scan(long number) => new(TimeSpan.FromMilliseconds(25), number, number == 1);
 
-    private static HmiDisplay Display(int id, params HmiJump[] jumps) => new(id, $"Ekran {id}", 0, [], jumps);
+    private static HmiDisplay Display(int id, params HmiJump[] jumps) => new(id, $"Display {id}", 0, [], jumps);
 
     private static HmiJump JumpToDisplay(int from, int order, int bit, int target) =>
         new(from, order, CodeMb, bit, HmiJump.DisplayTargetCode, target);
@@ -30,7 +30,7 @@ public sealed class HmiInteractionTests
         Assert.Equal(-120, memory.GetNumber(address));
 
         Assert.False(HmiValueEntry.TryWrite(memory, address, "40000", out var error));
-        Assert.Contains("Zakres", error);
+        Assert.Contains("Range of", error);
         Assert.Equal(-120, memory.GetNumber(address));
 
         Assert.False(HmiValueEntry.TryWrite(memory, address, "12.5", out _));
@@ -65,7 +65,7 @@ public sealed class HmiInteractionTests
         step.Load([Display(1, JumpToDisplay(1, 1, 20, 2)), Display(2)]);
         hmi.ShowDisplay(1);
 
-        // Bit już ustawiony przy wejściu na ekran nie powoduje skoku.
+        // A bit that is already set when the display is entered does not cause a jump.
         memory.SetBit(bit, true);
         step.Execute(memory, Scan(1));
         step.Execute(memory, Scan(2));
@@ -101,6 +101,29 @@ public sealed class HmiInteractionTests
         memory.SetNumber(register, 3);
         memory.SetBit(bit, true);
         step.Execute(memory, Scan(4));
+        Assert.Equal(3, hmi.CurrentDisplayId);
+    }
+
+    [Fact]
+    public void JumpStep_RegisterTargetIsControllerNumber()
+    {
+        var memory = NewMemory();
+        var hmi = new HmiState();
+        var step = new HmiJumpStep(hmi);
+        HmiDisplay[] displays =
+        [
+            Display(1, new HmiJump(1, 1, CodeMb, 21, CodeMi, 7)) with { ControllerNumber = 2 },
+            Display(3) with { ControllerNumber = 179 },
+        ];
+        hmi.LoadDisplays(displays);
+        step.Load(displays);
+        hmi.ShowDisplay(1);
+        step.Execute(memory, Scan(1));
+
+        memory.SetNumber(new OperandAddress(OperandType.MI, 7), 179);
+        memory.SetBit(new OperandAddress(OperandType.MB, 21), true);
+        step.Execute(memory, Scan(2));
+
         Assert.Equal(3, hmi.CurrentDisplayId);
     }
 

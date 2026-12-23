@@ -21,7 +21,7 @@ public sealed class SimulatorProfileTests
     {
         var profile = SimulatorProfileLoader.Parse("""
             {
-              // komentarz
+              // comment
               "Name": "test",
               "MODEL": "v350",
             }
@@ -64,7 +64,7 @@ public sealed class SimulatorProfileTests
                 { "address": "MI 20", "value": 1 },
                 { "address": "MB 0", "value": 2 },
                 { "address": "T 0", "value": 1 },
-                { "address": "bzdura", "value": 1 }
+                { "address": "nonsense", "value": 1 }
               ],
               "digitalFeedback": [
                 { "source": "O 0", "target": "MI 0" },
@@ -86,9 +86,9 @@ public sealed class SimulatorProfileTests
         Assert.Contains("initialValues[3].address", ex.Message);
         Assert.Contains("digitalFeedback[0].target", ex.Message);
         Assert.Contains("digitalFeedback[1].onDelayMs", ex.Message);
-        Assert.Contains("analogFollowers[0]: wymagane jest dokładnie jedno źródło", ex.Message);
+        Assert.Contains("analogFollowers[0]: exactly one source is required", ex.Message);
         Assert.Contains("analogFollowers[1].target", ex.Message);
-        Assert.Contains("analogFollowers[2]: wymagane min ≤ max", ex.Message);
+        Assert.Contains("analogFollowers[2]: min ≤ max is required", ex.Message);
     }
 
     [Fact]
@@ -128,6 +128,24 @@ public sealed class SimulatorProfileTests
         engine.Run();
         engine.Scan(Scan25);
         Assert.Equal(42, engine.Memory.GetNumber(mi5));
+    }
+
+    [Fact]
+    public void InitialValues_AfterPowerCycle_SkipRetainedOperands()
+    {
+        var (engine, _) = Build("""
+            { "initialValues": [ { "address": "MI 5", "value": 42 }, { "address": "I 1", "value": 1 } ] }
+            """);
+        var register = OperandAddress.Parse("MI 5");
+        engine.Scan(Scan25);
+        engine.Memory.SetNumber(register, 7);
+
+        engine.PowerCycle();
+        engine.Run();
+        engine.Scan(Scan25);
+
+        Assert.Equal(7, engine.Memory.GetNumber(register));
+        Assert.True(engine.Memory.GetBit(OperandAddress.Parse("I 1")));
     }
 
     [Fact]
@@ -184,8 +202,8 @@ public sealed class SimulatorProfileTests
     [Fact]
     public void AnalogFollower_SmallStepsAccumulateInIntegerRegister()
     {
-        // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-        // Przy τ = 10 s i skanie 25 ms przyrost na skan od 0 do 10 wynosi ok. 0,025 — bez stanu w double rejestr stałby na 0.
+        // [ALGORITHM AND MATH]
+        // With τ = 10 s and a 25 ms scan, the step per scan from 0 to 10 is about 0.025; without a double state the register would stay at 0.
         var (engine, _) = Build("""
             { "analogFollowers": [ { "target": "MI 0", "sourceBit": "O 1", "onValue": 10, "timeConstantMs": 10000 } ] }
             """);

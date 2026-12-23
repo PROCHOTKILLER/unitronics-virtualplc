@@ -2,7 +2,7 @@ using VisionSimulator.Core.Memory;
 
 namespace VisionSimulator.Core.Profile;
 
-/// <summary>Zwalidowany profil: adresy sparsowane i sprawdzone względem układu pamięci.</summary>
+/// <summary>Validated profile: addresses parsed and checked against the memory layout.</summary>
 public sealed record PlantModel(
     string Name,
     PlcMemoryLayout Layout,
@@ -10,7 +10,7 @@ public sealed record PlantModel(
     IReadOnlyList<DigitalFeedback> DigitalFeedback,
     IReadOnlyList<AnalogFollower> AnalogFollowers)
 {
-    /// <summary>Czy profil zawiera jakąkolwiek symulację obiektu lub wartości początkowe.</summary>
+    /// <summary>Whether the profile contains any plant simulation or initial values.</summary>
     public bool HasBehaviour => InitialValues.Count > 0 || DigitalFeedback.Count > 0 || AnalogFollowers.Count > 0;
 }
 
@@ -18,7 +18,7 @@ public sealed record InitialValue(OperandAddress Address, double Value);
 
 public sealed record DigitalFeedback(OperandAddress Source, OperandAddress Target, TimeSpan OnDelay, TimeSpan OffDelay, bool Invert);
 
-/// <summary>Skompilowany element analogowy; dokładnie jedno z <see cref="SourceBit"/> / <see cref="SourceRegister"/> jest ustawione.</summary>
+/// <summary>Compiled analog element; exactly one of <see cref="SourceBit"/> / <see cref="SourceRegister"/> is set.</summary>
 public sealed record AnalogFollower(
     OperandAddress Target,
     OperandAddress? SourceBit,

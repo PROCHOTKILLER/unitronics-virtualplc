@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+
+  <data name="Language_Unsupported" xml:space="preserve"><value>Język: nieobsługiwana wartość '{0}' ({1}), użyto '{2}'. Dostępne: {3}.</value></data>
+
+  <data name="Toolbar_LoadProject" xml:space="preserve"><value>Wczytaj projekt…</value></data>
+  <data name="Toolbar_ExportSchema" xml:space="preserve"><value>Eksport schematu…</value></data>
+  <data name="Toolbar_ExportSchemaTip" xml:space="preserve"><value>Zapisuje nazwy tabel, kolumn, typy i liczby wierszy bazy projektu (bez wartości) do pliku .md</value></data>
+  <data name="Toolbar_LoadProfile" xml:space="preserve"><value>Wczytaj profil…</value></data>
+  <data name="Toolbar_LoadProfileTip" xml:space="preserve"><value>Profil JSON: wartości początkowe i symulacja obiektu (sprzężenia bitowe, analogi). Układ pamięci tylko przy starcie (Simulation:ProfilePath)</value></data>
+  <data name="Toolbar_UnloadProfile" xml:space="preserve"><value>Wyłącz profil</value></data>
+  <data name="Toolbar_InstallAce" xml:space="preserve"><value>Zainstaluj ACE…</value></data>
+  <data name="Toolbar_InstallAceTip" xml:space="preserve"><value>Instaluje Microsoft Access Database Engine 2016 (x64) z katalogu redist obok programu (wymaga zgody administratora)</value></data>
+  <data name="Toolbar_ResetTip" xml:space="preserve"><value>Zeruje całą pamięć razem z podtrzymywaną i zatrzymuje sterownik (jak „Initialize &amp; Reset”)</value></data>
+  <data name="Toolbar_PowerTip" xml:space="preserve"><value>Wyłącza i włącza zasilanie sterownika: MB, MI, ML, DW, MF, timery i liczniki zostają, pozostałe operandy są zerowane, a pierwszy skan ma SB 2</value></data>
+  <data name="Toolbar_PowerOn" xml:space="preserve"><value>Włącz zasilanie</value></data>
+  <data name="Toolbar_PowerOff" xml:space="preserve"><value>Zanik zasilania</value></data>
+
+  <data name="Status_State" xml:space="preserve"><value>Stan: {0}</value></data>
+  <data name="Status_PowerOff" xml:space="preserve"><value>Zasilanie wyłączone</value></data>
+  <data name="Status_Scan" xml:space="preserve"><value>Skan: {0:N0}</value></data>
+  <data name="Status_Anomalies" xml:space="preserve"><value>Anomalie LAD: {0:N0}</value></data>
+  <data name="Status_ModbusTip" xml:space="preserve"><value>Serwer Modbus TCP dla zewnętrznej symulacji obiektu (np. Factory I/O). Adresy punktów: zakładka „Wejścia / wyjścia”, kolumna „Modbus”.</value></data>
+
+  <data name="Tab_Hmi" xml:space="preserve"><value>Panel HMI</value></data>
+  <data name="Tab_Io" xml:space="preserve"><value>Wejścia / wyjścia</value></data>
+  <data name="Tab_Ladder" xml:space="preserve"><value>Drabinka</value></data>
+  <data name="Tab_Operands" xml:space="preserve"><value>Tabela operandów</value></data>
+  <data name="Tab_Forces" xml:space="preserve"><value>Tabela wymuszeń</value></data>
+  <data name="Tab_Project" xml:space="preserve"><value>Projekt</value></data>
+  <data name="Tab_ProjectIssues" xml:space="preserve"><value>Projekt (braki: {0:N0})</value></data>
+  <data name="Tab_Log" xml:space="preserve"><value>Dziennik</value></data>
+
+  <data name="Common_Search" xml:space="preserve"><value>Szukaj:</value></data>
+  <data name="Common_All" xml:space="preserve"><value>Wszystkie</value></data>
+  <data name="Common_UsedOnly" xml:space="preserve"><value>Tylko używane w LAD/HMI</value></data>
+  <data name="Common_ClearFilter" xml:space="preserve"><value>Wyczyść filtr</value></data>
+  <data name="Common_Address" xml:space="preserve"><value>Adres</value></data>
+  <data name="Common_Description" xml:space="preserve"><value>Opis</value></data>
+  <data name="Common_Actions" xml:space="preserve"><value>Akcje</value></data>
+  <data name="Common_Toggle" xml:space="preserve"><value>Przełącz</value></data>
+  <data name="Common_Release" xml:space="preserve"><value>Zwolnij</value></data>
+  <data name="Common_ForceOn" xml:space="preserve"><value>Wymuś 1</value></data>
+  <data name="Common_ForceOff" xml:space="preserve"><value>Wymuś 0</value></data>
+  <data name="Common_Forced" xml:space="preserve"><value>Wymuszono {0} = {1}.</value></data>
+  <data name="Common_Released" xml:space="preserve"><value>Zwolniono {0}.</value></data>
+  <data name="Common_None" xml:space="preserve"><value>brak</value></data>
+
+  <data name="Hmi_Display" xml:space="preserve"><value>Ekran:</value></data>
+  <data name="Hmi_DisplayNumber" xml:space="preserve"><value>Ekran {0}</value></data>
+  <data name="Hmi_StoppedHint" xml:space="preserve"><value>Sterownik w STOP: dotyk ustawia bity, ale drabinka i skoki ekranów działają dopiero po RUN.</value></data>
+  <data name="Hmi_NoProject" xml:space="preserve"><value>Wczytaj projekt, aby zobaczyć ekrany</value></data>
+  <data name="Hmi_ScreenTip" xml:space="preserve"><value>Przycisk: kliknij. Zmienna liczbowa: dwuklik (z niebieską ramką: kliknięcie) otwiera wpis wartości.</value></data>
+  <data name="Hmi_TouchPrompt" xml:space="preserve"><value>Dotyk: kliknij element ekranu.</value></data>
+  <data name="Hmi_JumpsNone" xml:space="preserve"><value>Skoki ekranów (HMIJumps): brak — nawigacja przez drabinkę (bit MB z przycisku → skok do ekranu, tylko w RUN).</value></data>
+  <data name="Hmi_JumpsCount" xml:space="preserve"><value>Skoki ekranów (HMIJumps): {0} — działają w RUN, na zbocze bitu.</value></data>
+  <data name="Hmi_TouchSet" xml:space="preserve"><value>Dotyk: element {0} → {1} = 1 | {2}{3}</value></data>
+  <data name="Hmi_TouchOutsideMemory" xml:space="preserve"><value>Dotyk: element {0} → {1} poza układem pamięci (zignorowano).</value></data>
+  <data name="Hmi_LadderNotLoaded" xml:space="preserve"><value>drabinka niewczytana</value></data>
+  <data name="Hmi_BitNotInLadder" xml:space="preserve"><value>bit nie występuje w drabince</value></data>
+  <data name="Hmi_InLadder" xml:space="preserve"><value>w drabince: {0}</value></data>
+  <data name="Hmi_InLadderMore" xml:space="preserve"><value>w drabince: {0} i {1} więcej</value></data>
+  <data name="Hmi_ButtonWithoutOperand" xml:space="preserve"><value>Dotyk: przycisk {0} „{1}” nie ma operandu dotyku w projekcie.</value></data>
+  <data name="Hmi_NotTouchable" xml:space="preserve"><value>Dotyk: element {0} ({1}) nie jest dotykowy.</value></data>
+  <data name="Hmi_ValueEntryTitle" xml:space="preserve"><value>{0} (element {1})</value></data>
+  <data name="Hmi_ValueEntered" xml:space="preserve"><value>Wpis: {0} = {1}{2}</value></data>
+  <data name="Hmi_TextEntryTitle" xml:space="preserve"><value>Tekst, do {0} znaków (element {1})</value></data>
+  <data name="Hmi_TextEntered" xml:space="preserve"><value>Wpis tekstu: element {0} = „{1}”{2}</value></data>
+  <data name="Hmi_TrendNextCurve" xml:space="preserve"><value>Trend: następna krzywa na wierzchu ({0}){1}</value></data>
+  <data name="Hmi_TrendCannotSwitch" xml:space="preserve"><value>Trend: nie można przełączyć krzywej ({0}).</value></data>
+  <data name="Hmi_TouchPowerOff" xml:space="preserve"><value>Dotyk: zasilanie sterownika wyłączone.</value></data>
+  <data name="Hmi_StopSuffix" xml:space="preserve"><value> | sterownik w STOP — drabinka i skoki ekranów nie reagują</value></data>
+  <data name="Entry_WindowTitle" xml:space="preserve"><value>Wpis wartości</value></data>
+
+  <data name="Io_SearchTip" xml:space="preserve"><value>Adres (np. I 3) albo fragment opisu lub sygnału</value></data>
+  <data name="Io_ModuleLabel" xml:space="preserve"><value>Moduł:</value></data>
+  <data name="Io_ReleaseAll" xml:space="preserve"><value>Zwolnij wszystkie wejścia</value></data>
+  <data name="Io_NormallyClosed" xml:space="preserve"><value>Wejścia NC = 1</value></data>
+  <data name="Io_NormallyClosedTip" xml:space="preserve"><value>Ustawia 1 na wejściach zaznaczonych jako „NC” (styk rozwierny, np. STOP lub termik)</value></data>
+  <data name="Io_StoppedHint" xml:space="preserve"><value>Sterownik w STOP: stan wejść zapisuje się od razu, ale program odczyta go po RUN; wymuszenia wyjść też zadziałają po RUN.</value></data>
+  <data name="Io_ColumnModule" xml:space="preserve"><value>Moduł</value></data>
+  <data name="Io_ColumnSignal" xml:space="preserve"><value>Sygnał</value></data>
+  <data name="Io_ColumnState" xml:space="preserve"><value>Stan</value></data>
+  <data name="Io_ColumnMode" xml:space="preserve"><value>Tryb</value></data>
+  <data name="Io_ColumnControl" xml:space="preserve"><value>Sterowanie</value></data>
+  <data name="Io_Manual" xml:space="preserve"><value>ręcznie</value></data>
+  <data name="Io_NcTip" xml:space="preserve"><value>Styk rozwierny: w spoczynku 1. Zaznaczenie jest pamiętane razem z projektem.</value></data>
+  <data name="Io_Hold" xml:space="preserve"><value>Przytrzymaj</value></data>
+  <data name="Io_HoldTip" xml:space="preserve"><value>Odwraca stan wejścia na czas trzymania (działa też dla styku NC)</value></data>
+  <data name="Io_Set" xml:space="preserve"><value>Ustaw</value></data>
+  <data name="Io_ResolutionTip" xml:space="preserve"><value>Rozdzielczość wejścia w bitach — domyślnie według modelu modułu</value></data>
+  <data name="Io_ReleaseForce" xml:space="preserve"><value>Zwolnij wymuszenie</value></data>
+  <data name="Io_NoProject" xml:space="preserve"><value>Wczytaj projekt, aby zobaczyć wejścia i wyjścia.</value></data>
+  <data name="Io_NoPoints" xml:space="preserve"><value>Projekt nie ma wejść ani wyjść w pamięci sterownika.</value></data>
+  <data name="Io_Summary" xml:space="preserve"><value>Punkty I/O: {0:N0} | pokazane: {1:N0} | ustawione ręcznie: {2:N0} | wymuszone: {3:N0}</value></data>
+  <data name="Io_NormallyClosedSet" xml:space="preserve"><value>Wejścia NC ustawione na 1: {0:N0}.</value></data>
+  <data name="Io_NoNormallyClosed" xml:space="preserve"><value>Żadne wejście nie jest oznaczone jako NC. Zaznacz „NC” przy wejściach ze stykiem rozwiernym (np. STOP, termik).</value></data>
+  <data name="Io_SkippedAddresses" xml:space="preserve"><value>Pominięte adresy spoza układu pamięci sterownika: {0:N0}.</value></data>
+  <data name="Io_SetManually" xml:space="preserve"><value>{0} = {1} (ustawione ręcznie)</value></data>
+  <data name="Io_Held" xml:space="preserve"><value>{0}: przytrzymane</value></data>
+  <data name="Io_ButtonReleased" xml:space="preserve"><value>{0}: zwolniony przycisk</value></data>
+  <data name="Io_MarkedNormallyClosed" xml:space="preserve"><value>{0}: styk NC, w spoczynku 1</value></data>
+  <data name="Io_AllReleased" xml:space="preserve"><value>Zwolniono wszystkie wejścia.</value></data>
+  <data name="Io_ForceReleased" xml:space="preserve"><value>Zwolniono wymuszenie {0}.</value></data>
+  <data name="Io_Unused" xml:space="preserve"><value>Nieużywany w drabince i na ekranach.</value></data>
+  <data name="Io_BackToNormal" xml:space="preserve"><value>{0}: zwykłe wejście, zwolnione</value></data>
+  <data name="Io_ForcedState" xml:space="preserve"><value>WYMUSZONE = {0}</value></data>
+
+  <data name="Ladder_SubroutineLabel" xml:space="preserve"><value>Podprogram:</value></data>
+  <data name="Ladder_RungTip" xml:space="preserve"><value>Najedź na element, aby zobaczyć operandy z opisami, wartości oraz zasilenie wejścia i wyjścia.</value></data>
+  <data name="Ladder_RungHeader" xml:space="preserve"><value>Szczebel {0}{1}{2}</value></data>
+  <data name="Ladder_NotExecuted" xml:space="preserve"><value>nie wykonany w ostatnim skanie</value></data>
+  <data name="Ladder_NoProgram" xml:space="preserve"><value>Brak wczytanego programu LAD.</value></data>
+  <data name="Ladder_Summary" xml:space="preserve"><value>{0}: szczeble {1:N0}, elementy {2:N0}. Zielony = zasilony, szary = bez zasilenia; wartości operandów na niebiesko.</value></data>
+  <data name="Ladder_ElementTitle" xml:space="preserve"><value>{0} (typ {1}, ID {2})</value></data>
+  <data name="Ladder_RungNotExecuted" xml:space="preserve"><value>Szczebel nie był wykonany w ostatnim skanie.</value></data>
+  <data name="Ladder_PowerState" xml:space="preserve"><value>Wejście: {0}, wyjście: {1}</value></data>
+  <data name="Ladder_Condition" xml:space="preserve"><value>, warunek: {0}</value></data>
+  <data name="Ladder_ConditionMet" xml:space="preserve"><value>spełniony</value></data>
+  <data name="Ladder_ConditionNotMet" xml:space="preserve"><value>niespełniony</value></data>
+  <data name="Ladder_Powered" xml:space="preserve"><value>zasilone</value></data>
+  <data name="Ladder_NotPowered" xml:space="preserve"><value>brak</value></data>
+
+  <data name="Operand_SearchTip" xml:space="preserve"><value>Adres (np. MB 10) albo fragment opisu</value></data>
+  <data name="Operand_TypeLabel" xml:space="preserve"><value>Typ:</value></data>
+  <data name="Operand_ColumnValue" xml:space="preserve"><value>Wartość</value></data>
+  <data name="Operand_ColumnUsage" xml:space="preserve"><value>Użycie</value></data>
+  <data name="Operand_ColumnForce" xml:space="preserve"><value>Wymuszenie</value></data>
+  <data name="Operand_Force" xml:space="preserve"><value>Wymuś</value></data>
+  <data name="Operand_ForceTip" xml:space="preserve"><value>Wymusza bieżącą wartość; zmiana i zwolnienie w zakładce „Tabela wymuszeń”</value></data>
+  <data name="Operand_Write" xml:space="preserve"><value>Zapisz</value></data>
+  <data name="Operand_NoProject" xml:space="preserve"><value>Wczytaj projekt, aby zobaczyć operandy.</value></data>
+  <data name="Operand_NoOperands" xml:space="preserve"><value>Projekt nie ma operandów w pamięci sterownika.</value></data>
+  <data name="Operand_Summary" xml:space="preserve"><value>Operandy projektu: {0:N0} | pokazane: {1:N0}</value></data>
+  <data name="Operand_BitForced" xml:space="preserve"><value>Bit jest wymuszony — skan przywróci wartość wymuszenia.</value></data>
+  <data name="Operand_Forced" xml:space="preserve"><value>Wymuszono {0} = {1} — zmień lub zwolnij w zakładce „Tabela wymuszeń”.</value></data>
+  <data name="Operand_ForcedState" xml:space="preserve"><value>WYMUSZONY = {0}</value></data>
+  <data name="Operand_UsageDisplays" xml:space="preserve"><value>HMI: ekrany {0}</value></data>
+  <data name="Operand_Unused" xml:space="preserve"><value>Operand tylko w tabeli operandów projektu (nieużywany w drabince i na ekranach).</value></data>
+
+  <data name="Force_AddressLabel" xml:space="preserve"><value>Adres bitu:</value></data>
+  <data name="Force_AddressTip" xml:space="preserve"><value>I, O, MB, SB lub XB, np. I 3</value></data>
+  <data name="Force_ReleaseAll" xml:space="preserve"><value>Zwolnij wszystkie</value></data>
+  <data name="Force_StoppedHint" xml:space="preserve"><value>Sterownik w STOP: wymuszenia zadziałają w pamięci dopiero po RUN.</value></data>
+  <data name="Force_ColumnMemory" xml:space="preserve"><value>Stan w pamięci</value></data>
+  <data name="Force_None" xml:space="preserve"><value>Brak wymuszeń.</value></data>
+  <data name="Force_Count" xml:space="preserve"><value>Wymuszone bity: {0:N0}</value></data>
+  <data name="Force_AllReleased" xml:space="preserve"><value>Zwolniono wszystkie wymuszenia.</value></data>
+  <data name="Force_InvalidAddress" xml:space="preserve"><value>Niepoprawny adres. Przykłady: I 3, O 12, MB 10, SB 2.</value></data>
+  <data name="Force_NotBit" xml:space="preserve"><value>{0} nie jest bitem — wymuszać można I, O, MB, SB i XB. Rejestr zapisz w zakładce „Tabela operandów”.</value></data>
+  <data name="Force_OutsideMemory" xml:space="preserve"><value>Adres {0} jest poza układem pamięci sterownika.</value></data>
+
+  <data name="Project_Subroutines" xml:space="preserve"><value>Podprogramy</value></data>
+  <data name="Project_ColumnName" xml:space="preserve"><value>Nazwa</value></data>
+  <data name="Project_ColumnRungs" xml:space="preserve"><value>Rungi</value></data>
+  <data name="Project_ColumnElements" xml:space="preserve"><value>Elementy</value></data>
+  <data name="Project_Warnings" xml:space="preserve"><value>Ostrzeżenia</value></data>
+  <data name="Project_Issues" xml:space="preserve"><value>Lista braków</value></data>
+  <data name="Project_ColumnCategory" xml:space="preserve"><value>Rodzaj</value></data>
+  <data name="Project_ColumnLocation" xml:space="preserve"><value>Miejsce</value></data>
+  <data name="Project_ColumnIssue" xml:space="preserve"><value>Brak</value></data>
+  <data name="Project_ColumnCount" xml:space="preserve"><value>Szt.</value></data>
+  <data name="Project_ColumnEffect" xml:space="preserve"><value>Skutek</value></data>
+  <data name="Project_Show" xml:space="preserve"><value>Pokaż</value></data>
+  <data name="Project_ShowTip" xml:space="preserve"><value>Otwiera zakładkę „Drabinka” na tym szczeblu</value></data>
+  <data name="Project_NotLoaded" xml:space="preserve"><value>Brak wczytanego projektu.</value></data>
+  <data name="Project_IssuesPrompt" xml:space="preserve"><value>Wczytaj projekt, aby sprawdzić, czego symulator w nim nie obsługuje.</value></data>
+  <data name="Project_IssuesNone" xml:space="preserve"><value>Symulator obsługuje wszystkie elementy drabinki i ekranów tego projektu.</value></data>
+  <data name="Project_IssuesFound" xml:space="preserve"><value>Te miejsca zadziałają w symulatorze inaczej niż w sterowniku.</value></data>
+  <data name="Project_IssuesLogged" xml:space="preserve"><value>Projekt: miejsca, które symulator obsługuje inaczej niż sterownik: {0} (zakładka „Projekt”).</value></data>
+  <data name="Project_IssueNotShown" xml:space="preserve"><value>Lista braków: program LAD nie jest wczytany, nie można pokazać miejsca „{0}”.</value></data>
+  <data name="Project_Loading" xml:space="preserve"><value>Wczytywanie: {0}…</value></data>
+  <data name="Project_WithRetainedMemory" xml:space="preserve"><value>z pamięcią podtrzymywaną z ostatniej sesji</value></data>
+  <data name="Project_WithClearedMemory" xml:space="preserve"><value>z wyzerowaną pamięcią (zimny start)</value></data>
+  <data name="Project_Loaded" xml:space="preserve"><value>Projekt: wczytano '{0}' {1}.</value></data>
+  <data name="Project_LoadError" xml:space="preserve"><value>Błąd wczytywania '{0}': {1}{2}</value></data>
+  <data name="Project_HintPassword" xml:space="preserve"><value> — hasło bazy jest nadpisane w konfiguracji (appsettings.Local.json lub VisiLogicDatabase__Password); usuń nadpisanie, aby użyć domyślnego hasła VisiLogic.</value></data>
+  <data name="Project_HintAce" xml:space="preserve"><value> — użyj przycisku „Zainstaluj ACE…”.</value></data>
+  <data name="Project_SchemaSaved" xml:space="preserve"><value>Zapisano schemat bazy: {0}</value></data>
+  <data name="Project_SchemaError" xml:space="preserve"><value>Błąd zapisu schematu '{0}': {1}</value></data>
+  <data name="Project_LadderError" xml:space="preserve"><value>Nie wczytano programu LAD: {0}</value></data>
+  <data name="Project_Summary" xml:space="preserve"><value>{0} | sterownik: {1} | moduły: {2} | podprogramy: {3:N0}, rungi: {4:N0}, elementy LAD: {5:N0} | operandy z opisem: {6:N0} | ekrany HMI: {7:N0}</value></data>
+
+  <data name="Profile_NotConfigured" xml:space="preserve"><value>Profil: brak (Simulation:ProfilePath) — układ V350 bez symulacji obiektu.</value></data>
+  <data name="Profile_Loaded" xml:space="preserve"><value>Profil: wczytano '{0}'. {1}</value></data>
+  <data name="Profile_StartupError" xml:space="preserve"><value>Profil: nie wczytano '{0}' — układ V350 bez symulacji obiektu. {1}</value></data>
+  <data name="Profile_Error" xml:space="preserve"><value>Profil: nie wczytano '{0}': {1}</value></data>
+  <data name="Profile_Unnamed" xml:space="preserve"><value>bez nazwy</value></data>
+  <data name="Profile_Description" xml:space="preserve"><value>{0} | {1} | wartości początkowe: {2}, sprzężenia bitowe: {3}, analogi: {4}</value></data>
+  <data name="Profile_LayoutDiffers" xml:space="preserve"><value> | Układ pamięci z profilu różni się od działającego — wpisz ścieżkę do Simulation:ProfilePath i uruchom program ponownie.</value></data>
+  <data name="Profile_InitialAfterReset" xml:space="preserve"><value> | Wartości początkowe zostaną zapisane po RESET.</value></data>
+  <data name="Profile_Unloaded" xml:space="preserve"><value>Profil: symulacja obiektu wyłączona.</value></data>
+  <data name="Profile_Layout" xml:space="preserve"><value>układ pamięci: {0}</value></data>
+  <data name="Profile_LayoutDefault" xml:space="preserve"><value> (domyślny)</value></data>
+  <data name="Profile_LayoutFrom" xml:space="preserve"><value> (z {0})</value></data>
+  <data name="Profile_SummaryLoaded" xml:space="preserve"><value>Profil: {0}{1} | {2}</value></data>
+  <data name="Profile_SummaryOff" xml:space="preserve"><value>Profil: symulacja obiektu wyłączona | {0}</value></data>
+
+  <data name="Ace_InstallerMissing" xml:space="preserve"><value>Brak instalatora {0}. Pobierz Microsoft Access Database Engine 2016 Redistributable (x64) i zapisz plik {1} w katalogu '{2}' obok programu.</value></data>
+  <data name="Ace_Installed" xml:space="preserve"><value>Zainstalowano Access Database Engine (x64).</value></data>
+  <data name="Ace_InstalledReboot" xml:space="preserve"><value>Zainstalowano Access Database Engine (x64); instalator wymaga ponownego uruchomienia Windows.</value></data>
+  <data name="Ace_Failed" xml:space="preserve"><value>Instalator Access Database Engine zakończył się błędem (kod {0}).</value></data>
+  <data name="Ace_Cancelled" xml:space="preserve"><value>Instalacja Access Database Engine anulowana w oknie UAC.</value></data>
+  <data name="Ace_Error" xml:space="preserve"><value>Nie zainstalowano Access Database Engine: {0}</value></data>
+  <data name="Runtime_ProviderMissing" xml:space="preserve"><value> | provider niezainstalowany</value></data>
+  <data name="Runtime_PasswordConfigured" xml:space="preserve"><value>hasło: z konfiguracji</value></data>
+  <data name="Runtime_PasswordDefault" xml:space="preserve"><value>hasło: domyślne VisiLogic</value></data>
+
+  <data name="Power_Off" xml:space="preserve"><value>Zasilanie: wyłączone. MB, MI, ML, DW, MF, T i C podtrzymane, pozostałe operandy wyzerowane.</value></data>
+  <data name="Power_OnRun" xml:space="preserve"><value>Zasilanie: włączone, pierwszy skan z SB 2 i zachowaną pamięcią.</value></data>
+  <data name="Power_OnStop" xml:space="preserve"><value>Zasilanie: włączone, sterownik w STOP jak przed zanikiem.</value></data>
+  <data name="Pcom_CommandSkipped" xml:space="preserve"><value>PCOM: pominięto polecenie {0} — zasilanie sterownika wyłączone.</value></data>
+  <data name="Pcom_CommandExecuted" xml:space="preserve"><value>PCOM: wykonano polecenie {0}.</value></data>
+  <data name="Server_Disabled" xml:space="preserve"><value>{0}: wyłączony</value></data>
+  <data name="Server_Failed" xml:space="preserve"><value>{0}: błąd</value></data>
+  <data name="Server_Running" xml:space="preserve"><value>{0}: {1} | klienci: {2}</value></data>
+  <data name="Server_Stopped" xml:space="preserve"><value>{0}: zatrzymany</value></data>
+  <data name="Server_DisabledLog" xml:space="preserve"><value>{0}: wyłączony w konfiguracji ({1}:Enabled = false).</value></data>
+  <data name="Server_NotStarted" xml:space="preserve"><value>{0}: nie uruchomiono serwera — {1}</value></data>
+  <data name="Scan_Faulted" xml:space="preserve"><value>Skan: awaria — {0}</value></data>
+
+  <data name="Retain_Restored" xml:space="preserve"><value>Pamięć: odtworzono wartości zapisane {0} (RESET zeruje pamięć).</value></data>
+  <data name="Retain_Skipped" xml:space="preserve"><value>Pamięć: pominięto {0} adresów spoza układu {1}.</value></data>
+  <data name="Retain_FileRejected" xml:space="preserve"><value>Pamięć: plik pominięty, sterownik startuje z wyzerowaną pamięcią — {0}</value></data>
+  <data name="Retain_FileUnreadable" xml:space="preserve"><value>Pamięć: nie odczytano pliku, wartości tej sesji nie będą zapisane — {0}</value></data>
+  <data name="Retain_NotSaved" xml:space="preserve"><value>Pamięć: nie zapisano pliku — {0}</value></data>
+  <data name="Retain_CopyNotKept" xml:space="preserve"><value>Pamięć: nie zachowano kopii odrzuconego pliku — {0}</value></data>
+
+  <data name="Dialog_LoadProfile" xml:space="preserve"><value>Wczytaj profil symulacji</value></data>
+  <data name="Dialog_ProfileFilter" xml:space="preserve"><value>Profil JSON (*.json)|*.json|Wszystkie pliki (*.*)|*.*</value></data>
+  <data name="Dialog_ExportSchema" xml:space="preserve"><value>Eksport schematu bazy projektu</value></data>
+  <data name="Dialog_MarkdownFilter" xml:space="preserve"><value>Markdown (*.md)|*.md|Wszystkie pliki (*.*)|*.*</value></data>
+  <data name="Dialog_LoadProject" xml:space="preserve"><value>Wczytaj projekt VisiLogic</value></data>
+  <data name="Dialog_ProjectFilter" xml:space="preserve"><value>Projekty VisiLogic (*.vlp;*.vlx;*.udb)|*.vlp;*.vlx;*.udb|Wszystkie pliki (*.*)|*.*</value></data>
+</root>

@@ -4,22 +4,22 @@ using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Core.Hmi;
 
-/// <summary>Krok skanu: warunki skoku ekranu z tabeli HMIJumps dla aktualnie wyświetlanego ekranu.</summary>
+/// <summary>Scan step: display jump conditions from the HMIJumps table for the currently shown display.</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Krok jest rejestrowany na końcu skanu, więc widzi bity po drabince i wymuszeniach. Tabela skoków jest
-/// niezmienna i podmieniana atomowo (<see cref="Load"/> z wątku UI); stan zboczy należy wyłącznie do wątku skanu.
-/// [ZADANIA DO WYKONANIA (TODO)]
-/// Semantyka warunku (zbocze narastające bitu) do potwierdzenia na sterowniku. Na V350 tabela jest zwykle pusta —
-/// nawigację realizuje wtedy drabinka (instrukcja skoku do ekranu).
+/// [ARCHITECTURE AND ADR]
+/// The step is registered at the end of the scan, so it sees the bits after the ladder and the forces. The jump table is
+/// immutable and replaced atomically (<see cref="Load"/> from the UI thread); the edge state belongs only to the scan thread.
+/// [TODO]
+/// The condition semantics (rising edge of the bit) still has to be confirmed on a controller. On V350 the table is usually
+/// empty; the ladder then does the navigation (the instruction that jumps to a display).
 /// </remarks>
 public sealed class HmiJumpStep : IScanStep
 {
     private readonly HmiState _hmi;
     private JumpTable? _table;
 
-    // [OSTRZEŻENIA I KONSEKWENCJE]
-    // Pola poniżej zmienia tylko wątek skanu (Execute).
+    // [WARNINGS AND CONSEQUENCES]
+    // Only the scan thread (Execute) changes the fields below.
     private JumpTable? _armedTable;
     private int _armedDisplayId = int.MinValue;
     private bool[] _previous = [];
@@ -30,10 +30,10 @@ public sealed class HmiJumpStep : IScanStep
         _hmi = hmi;
     }
 
-    /// <summary>Liczba skoków ekranów we wczytanym projekcie.</summary>
+    /// <summary>Number of display jumps in the loaded project.</summary>
     public int JumpCount => Volatile.Read(ref _table)?.Count ?? 0;
 
-    /// <summary>Wczytuje warunki skoku wszystkich ekranów projektu.</summary>
+    /// <summary>Loads the jump conditions of all project displays.</summary>
     public void Load(IReadOnlyList<HmiDisplay> displays)
     {
         ArgumentNullException.ThrowIfNull(displays);
@@ -68,9 +68,9 @@ public sealed class HmiJumpStep : IScanStep
             return;
         }
 
-        // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-        // Po wejściu na ekran (lub po wczytaniu projektu) zapamiętujemy bieżące stany bitów bez skoku. Skok wykonuje
-        // dopiero zbocze 0 → 1, więc bit trzymany po poprzednim skoku nie przerzuca od razu na kolejny ekran.
+        // [ALGORITHM AND MATH]
+        // On entering a display (or after a project is loaded) the current bit states are stored without jumping. Only a
+        // 0 → 1 edge makes the jump, so a bit still held after the previous jump does not switch to another display at once.
         if (!ReferenceEquals(table, _armedTable) || displayId != _armedDisplayId || _previous.Length != jumps.Length)
         {
             _armedTable = table;
@@ -108,13 +108,13 @@ public sealed class HmiJumpStep : IScanStep
         && memory.Contains(address)
         && memory.GetBit(address);
 
-    private static bool TryResolveTarget(PlcMemory memory, HmiJump jump, JumpTable table, out int target)
+    private bool TryResolveTarget(PlcMemory memory, HmiJump jump, JumpTable table, out int target)
     {
         target = jump.TargetAddress;
         if (jump.TargetTypeCode != HmiJump.DisplayTargetCode)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Cel w rejestrze: numer ekranu czytany z pamięci; rejestr spoza pamięci lub typ bitowy = brak skoku.
+            // [ERROR HANDLING AND EDGE CASES]
+            // Target in a register: the display number is read from memory; a register outside memory or a bit type means no jump.
             if (!VisiLogicOperandCodes.TryGetOperandType(jump.TargetTypeCode, out var type) || type.IsBit())
             {
                 return false;
@@ -132,11 +132,16 @@ public sealed class HmiJumpStep : IScanStep
                 return false;
             }
 
-            target = (int)value;
+            // [INTENT AND RATIONALE]
+            // The register holds the controller display number (as in SI 252), and the jump table holds project identifiers.
+            if (!_hmi.TryFindByNumber((int)value, out target))
+            {
+                return false;
+            }
         }
 
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Skok do nieistniejącego ekranu jest pomijany, żeby panel nie został pusty.
+        // [ERROR HANDLING AND EDGE CASES]
+        // A jump to a display that does not exist is skipped, so that the panel does not end up empty.
         return table.DisplayIds.Contains(target);
     }
 
