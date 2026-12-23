@@ -4,7 +4,7 @@ using static VisionSimulator.Tests.LadderTestKit;
 
 namespace VisionSimulator.Tests;
 
-/// <summary>Testy operacji bitowych, przesunięć i konwersji bity ↔ rejestry.</summary>
+/// <summary>Tests of bit operations, shifts and bits ↔ registers conversion.</summary>
 public sealed class BitwiseInstructionTests
 {
     private static ElementOperand Mb(int index) => Mem(OperandType.MB, index);

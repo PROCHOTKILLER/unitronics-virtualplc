@@ -4,7 +4,7 @@ using static VisionSimulator.Tests.LadderTestKit;
 
 namespace VisionSimulator.Tests;
 
-/// <summary>Szerokości bloków w siatce 2D: elementy stykające się bez przewodu muszą dostać zasilenie.</summary>
+/// <summary>Block widths in the 2D grid: elements that touch without a wire must receive power.</summary>
 public sealed class BlockWidthTests
 {
     private const int Coil = 204;

@@ -1,23 +1,23 @@
 namespace VisionSimulator.Core.Engine;
 
-/// <summary>Zegar czasu rzeczywistego (RTC) sterownika: czas komputera plus przesunięcie ustawione przez klienta.</summary>
+/// <summary>The controller real-time clock (RTC): computer time plus an offset set by a client.</summary>
 /// <remarks>
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// RESET i zanik zasilania nie zmieniają zegara (w sterowniku podtrzymuje go bateria). Przesunięcie istnieje tylko
-/// w pamięci procesu i znika po zamknięciu programu. Odczyt i zapis są bezpieczne wątkowo.
+/// [WARNINGS AND CONSEQUENCES]
+/// RESET and power failure do not change the clock (in the controller a battery keeps it running). The offset exists only
+/// in the process memory and is lost when the program is closed. Reading and writing are thread-safe.
 /// </remarks>
 public sealed class PlcClock(TimeProvider timeProvider)
 {
     private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     private long _offsetTicks;
 
-    /// <summary>Bieżący czas sterownika.</summary>
+    /// <summary>Current controller time.</summary>
     public DateTime Now => _timeProvider.GetLocalNow().DateTime + TimeSpan.FromTicks(Interlocked.Read(ref _offsetTicks));
 
-    /// <summary>Ustawia zegar sterownika jako przesunięcie względem czasu komputera; zegara komputera nie zmienia.</summary>
+    /// <summary>Sets the controller clock as an offset from the computer time; the computer clock is not changed.</summary>
     public void Set(DateTime value) =>
         Interlocked.Exchange(ref _offsetTicks, value.Ticks - _timeProvider.GetLocalNow().DateTime.Ticks);
 
-    /// <summary>Dzień tygodnia w numeracji sterownika: 1 = niedziela, 7 = sobota.</summary>
+    /// <summary>Day of week in the controller numbering: 1 = Sunday, 7 = Saturday.</summary>
     public static int DayOfWeek(DateTime value) => (int)value.DayOfWeek + 1;
 }

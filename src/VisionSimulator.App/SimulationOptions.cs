@@ -1,33 +1,39 @@
 namespace VisionSimulator.App;
 
-/// <summary>Ustawienia pętli symulacji (sekcja <c>Simulation</c> w appsettings.json).</summary>
+/// <summary>Settings of the simulation loop (section <c>Simulation</c> in appsettings.json).</summary>
 public sealed class SimulationOptions
 {
     public const string SectionName = "Simulation";
 
+    /// <summary>
+    /// Interface language: <c>en</c>, <c>de</c> or <c>pl</c>. Empty = language of the system, English for any other one.
+    /// The <c>--lang</c> argument and the <c>VIRTUALPLC_LANG</c> variable have priority.
+    /// </summary>
+    public string? Language { get; set; }
+
     public int ScanIntervalMs { get; set; } = 25;
 
     /// <summary>
-    /// Profil projektu JSON wczytywany przy starcie (ścieżka bezwzględna albo względna do katalogu programu).
-    /// Pusty = model V350 bez symulacji obiektu. Układ pamięci z profilu działa tylko przy starcie.
+    /// Project profile JSON loaded at startup (absolute path or relative to the program folder).
+    /// Empty = V350 model without plant simulation. The memory layout of the profile is applied only at startup.
     /// </summary>
     public string? ProfilePath { get; set; }
 
     /// <summary>
-    /// Projekt VisiLogic (.vlp lub .udb) wczytywany przy starcie (ścieżka bezwzględna albo względna do katalogu
-    /// programu). Pusty = program startuje bez projektu.
+    /// VisiLogic project (.vlp or .udb) loaded at startup (absolute path or relative to the program folder).
+    /// Empty = the program starts without a project.
     /// </summary>
     public string? ProjectPath { get; set; }
 
-    /// <summary>Przejście w RUN po udanym wczytaniu <see cref="ProjectPath"/>. Bez projektu nie ma znaczenia.</summary>
+    /// <summary>Switches to RUN after <see cref="ProjectPath"/> has loaded successfully. No effect without a project.</summary>
     public bool RunOnStart { get; set; }
 
-    /// <summary>Zapis pamięci podtrzymywanej (MB, MI, ML, DW, MF, T, C) do pliku i odtwarzanie jej z projektem.</summary>
+    /// <summary>Saves the retained memory (MB, MI, ML, DW, MF, T, C) to a file and restores it with the project.</summary>
     public bool RetainMemory { get; set; } = true;
 
     /// <summary>
-    /// Katalog plików pamięci (ścieżka bezwzględna albo względna do katalogu programu).
-    /// Pusty = <c>%LOCALAPPDATA%\virtualplc\memory</c>.
+    /// Folder of the memory files (absolute path or relative to the program folder).
+    /// Empty = <c>%LOCALAPPDATA%\virtualplc\memory</c>.
     /// </summary>
     public string? RetainedMemoryPath { get; set; }
 }

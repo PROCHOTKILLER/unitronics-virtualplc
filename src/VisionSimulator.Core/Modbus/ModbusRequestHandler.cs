@@ -4,7 +4,7 @@ using VisionSimulator.Core.Memory;
 
 namespace VisionSimulator.Core.Modbus;
 
-/// <summary>Kod wyjątku Modbus zwracany klientowi.</summary>
+/// <summary>Modbus exception code returned to the client.</summary>
 public enum ModbusExceptionCode
 {
     None = 0,
@@ -13,12 +13,12 @@ public enum ModbusExceptionCode
     IllegalDataValue = 3,
 }
 
-/// <summary>Wykonuje żądania Modbus (PDU) na wejściach i wyjściach sterownika.</summary>
+/// <summary>Executes Modbus requests (PDU) on the controller inputs and outputs.</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Mapa odpowiada zaciskom: cewki = wejścia I, wejścia dyskretne = wyjścia O, rejestry holding = wejścia analogowe,
-/// rejestry input = wyjścia analogowe. Klient zapisuje tylko to, co w szafie podaje obiekt, więc nie ma dostępu
-/// do wyjść ani do pamięci programu.
+/// [ARCHITECTURE AND ADR]
+/// The map matches the terminals: coils = I inputs, discrete inputs = O outputs, holding registers = analog inputs,
+/// input registers = analog outputs. A client writes only what the plant supplies in the cabinet, so it has no access
+/// to outputs or to program memory.
 /// </remarks>
 public sealed class ModbusRequestHandler
 {
@@ -43,14 +43,14 @@ public sealed class ModbusRequestHandler
         _fullScale = fullScale;
     }
 
-    /// <summary>Zwraca PDU odpowiedzi (także wyjątku) na niepuste PDU żądania.</summary>
-    /// <param name="request">PDU żądania: kod funkcji i dane.</param>
-    /// <param name="owner">Identyfikator połączenia, do którego należą zapisywane wejścia.</param>
+    /// <summary>Returns the response PDU (also an exception) for a non-empty request PDU.</summary>
+    /// <param name="request">Request PDU: function code and data.</param>
+    /// <param name="owner">Identifier of the connection that owns the written inputs.</param>
     public byte[] Handle(ReadOnlySpan<byte> request, int owner)
     {
         if (request.IsEmpty)
         {
-            throw new ArgumentException("PDU nie może być puste.", nameof(request));
+            throw new ArgumentException("The PDU must not be empty.", nameof(request));
         }
 
         var function = request[0];
@@ -58,9 +58,9 @@ public sealed class ModbusRequestHandler
         byte[]? response;
         ModbusExceptionCode error;
 
-        // [ARCHITEKTURA I ADR]
-        // Całe żądanie idzie pod jedną blokadą, więc klient czyta stan z jednego skanu, a program nie zobaczy
-        // połowy zapisanych czujników.
+        // [ARCHITECTURE AND ADR]
+        // The whole request runs under one lock, so the client reads the state from one scan, and the program does not see
+        // half of the written sensors.
         lock (_memory.SyncRoot)
         {
             error = function switch
@@ -247,8 +247,8 @@ public sealed class ModbusRequestHandler
         return ModbusExceptionCode.None;
     }
 
-    // [INTENCJA I POWÓD DZIAŁANIA]
-    // W STOP sterownik wyłącza wyjścia fizyczne, choć bity O zostają w pamięci — symulowany obiekt musi stanąć.
+    // [INTENT AND RATIONALE]
+    // In STOP the controller switches off the physical outputs, although the O bits stay in memory; the simulated plant must stop.
     private bool ReadOutputBit(int index) =>
         _engine.State == PlcRunState.Run && _memory.GetBit(new OperandAddress(OperandType.O, index));
 

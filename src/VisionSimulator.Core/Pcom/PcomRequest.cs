@@ -1,4 +1,4 @@
 namespace VisionSimulator.Core.Pcom;
 
-/// <summary>Rozpoznana ramka żądania PCOM ASCII: identyfikator jednostki, polecenie i dane (bez sumy kontrolnej).</summary>
+/// <summary>Recognized PCOM ASCII request frame: unit identifier, command and data (without the checksum).</summary>
 public readonly record struct PcomRequest(string UnitId, string Command, string Data);

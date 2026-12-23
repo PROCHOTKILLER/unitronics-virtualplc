@@ -3,10 +3,10 @@ using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Core.Hmi;
 
-/// <summary>Rodzaj elementu ekranu HMI rozpoznany po surowych polach projektu.</summary>
+/// <summary>Kind of an HMI display element, recognized from the raw project fields.</summary>
 public enum HmiElementKind
 {
-    /// <summary>Typ nierozpoznany; rysowany jako zwykły tekst.</summary>
+    /// <summary>Unrecognized type; drawn as plain text.</summary>
     Unknown,
     TouchButton,
     BitIndicator,
@@ -14,13 +14,13 @@ public enum HmiElementKind
     BinaryIndicator,
     NumericVariable,
 
-    /// <summary>Zmienna rejestrowa pokazująca tekst z listy zamiast liczby.</summary>
+    /// <summary>Register variable that shows a text from a list instead of a number.</summary>
     TextList,
 
-    /// <summary>Tekst ASCII czytany z wektora rejestrów; operand zmiennej jest bitem odświeżenia.</summary>
+    /// <summary>ASCII text read from a register vector; the variable operand is the refresh bit.</summary>
     AsciiText,
 
-    /// <summary>Wykres trendu; operand zmiennej to rejestr z numerem krzywej na wierzchu.</summary>
+    /// <summary>Trend graph; the variable operand is the register with the number of the front curve.</summary>
     Trend,
     Frame,
     StaticText,
@@ -40,7 +40,7 @@ public static class HmiElementKindResolver
     private const int VarTypeAscii = 15;
     private const int VarTypeTrend = 23;
 
-    /// <summary>Czy symulator odtwarza ten rodzaj elementu w całości; pozostałe rysuje w uproszczeniu.</summary>
+    /// <summary>Whether the simulator reproduces this element kind completely; the others are drawn in a simplified form.</summary>
     public static bool IsFullySupported(HmiElement element)
     {
         ArgumentNullException.ThrowIfNull(element);
@@ -53,19 +53,19 @@ public static class HmiElementKindResolver
         };
     }
 
-    /// <summary>Czy element pokazuje operand zmiennej (pozostałe rodzaje mają w tym polu wartość domyślną).</summary>
+    /// <summary>Whether the element shows the variable operand (other kinds have a default value in this field).</summary>
     public static bool HasVariable(HmiElement element)
     {
         ArgumentNullException.ThrowIfNull(element);
         return element.Type is TypeVariable or TypeBitIndicator;
     }
 
-    /// <summary>Klasyfikuje element wyłącznie wg pól <c>Type</c>, <c>VarType</c> i typu operandu zmiennej.</summary>
+    /// <summary>Classifies an element only by the <c>Type</c> and <c>VarType</c> fields and the variable operand type.</summary>
     /// <remarks>
-    /// [ARCHITEKTURA I ADR]
-    /// Kolejność: przycisk, wskaźnik bitu, zmienna (bargraf, tekst ASCII, trend, wskaźnik binarny, lista tekstów, liczba), ramka,
-    /// tekst. Tekst ASCII ma operand bitowy (bit odświeżenia), więc musi być rozpoznany przed wskaźnikiem binarnym. Brak reguł
-    /// zależnych od tekstu elementu lub numeru adresu — zachowania specyficzne dla projektu należą do profilu (etap 5).
+    /// [ARCHITECTURE AND ADR]
+    /// Order: button, bit indicator, variable (bargraph, ASCII text, trend, binary indicator, text list, number), frame, text.
+    /// ASCII text has a bit operand (the refresh bit), so it must be recognized before the binary indicator. There are no rules
+    /// that depend on the element text or the address number; project-specific behavior belongs in the profile (stage 5).
     /// </remarks>
     public static HmiElementKind Resolve(HmiElement element)
     {

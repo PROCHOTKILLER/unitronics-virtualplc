@@ -4,17 +4,17 @@ using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Core.Hmi;
 
-/// <summary>Przelicza bargrafy i trendy z projektu na dane do narysowania.</summary>
+/// <summary>Converts bargraphs and trends from the project into data to draw.</summary>
 internal static class HmiGraphBuilder
 {
     private const int DirectionDown = 2;
     private const int DirectionRight = 3;
 
-    /// <summary>Kolory diod bargrafu dla podanej wartości.</summary>
+    /// <summary>Colors of the bargraph segments for the given value.</summary>
     /// <remarks>
-    /// [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    /// Zakres jest dzielony na równe części, po jednej na diodę. Dioda świeci, gdy wartość przekroczyła jej początek, więc
-    /// już niewielka wartość powyżej minimum zapala pierwszą. Kolory bierze ze strefy, w której leży jej początek.
+    /// [ALGORITHM AND MATH]
+    /// The range is divided into equal parts, one per segment. A segment is lit when the value has passed its start, so even a
+    /// small value above the minimum lights the first one. A segment takes its colors from the zone that contains its start.
     /// </remarks>
     public static HmiBargraphView BuildBargraph(HmiBargraphSettings settings, decimal value, HmiPalette palette, uint onArgb, uint offArgb)
     {
@@ -43,12 +43,12 @@ internal static class HmiGraphBuilder
         return new HmiBargraphView(direction, new EquatableCollection<uint>(segments));
     }
 
-    /// <summary>Numer krzywej na wierzchu (od 1) odczytany z rejestru elementu.</summary>
+    /// <summary>Number of the front curve (from 1) read from the element register.</summary>
     public static int FrontCurve(long? selected, int curveCount) =>
         selected is { } number && number >= 1 && number <= curveCount ? (int)number : 1;
 
     /// <summary>
-    /// Buduje wykres trendu. Wywołujący musi trzymać <c>lock (memory.SyncRoot)</c>.
+    /// Builds the trend graph. The caller must hold <c>lock (memory.SyncRoot)</c>.
     /// </summary>
     public static HmiTrendView BuildTrend(
         HmiTrendSettings settings, int frontCurve, PlcMemory memory, HmiPalette palette, TrendRecorder? recorder)
@@ -56,8 +56,8 @@ internal static class HmiGraphBuilder
         var window = recorder?.Read(settings.TrendId, settings.PointCount);
         var lines = new List<HmiTrendLine>(settings.Curves.Count);
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Krzywa na wierzchu musi być narysowana ostatnia, a kolejność pozostałych nie zmienia się przy przełączaniu.
+        // [INTENT AND RATIONALE]
+        // The front curve must be drawn last, and the order of the others does not change when switching.
         HmiTrendLine? frontLine = null;
         for (var n = 0; n < settings.Curves.Count; n++)
         {
@@ -123,8 +123,8 @@ internal static class HmiGraphBuilder
             return points;
         }
 
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Zakres osi może pochodzić z rejestrów i być chwilowo pusty; krzywej nie da się wtedy narysować.
+        // [ERROR HANDLING AND EDGE CASES]
+        // The axis range may come from registers and be empty for a moment; the curve cannot be drawn then.
         var curve = window.Trend.Curves[index];
         if (HmiLimitReader.Read(memory, curve.Minimum) is not { } minimum
             || HmiLimitReader.Read(memory, curve.Maximum) is not { } maximum

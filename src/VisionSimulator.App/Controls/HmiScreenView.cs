@@ -7,13 +7,14 @@ using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.App.Controls;
 
-/// <summary>Rysuje migawkę ekranu HMI i przekazuje dotyk jako polecenia.</summary>
+/// <summary>Draws a snapshot of an HMI display and passes touches on as commands.</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Kontrolka ma rozmiar logiczny równy rozdzielczości panelu z migawki; skalowanie (także przy DPI 125/150%) zapewnia otaczający <c>Viewbox</c>.
-/// Dotyk trafia do <see cref="PressCommand"/> / <see cref="ReleaseCommand"/>, wpis wartości do <see cref="EditCommand"/>
-/// (zmienna z klawiaturą i trend: kliknięcie, pozostałe zmienne liczbowe: dwuklik), a kliknięcie elementu bez funkcji do
-/// <see cref="ProbeCommand"/> (diagnostyka). Parametrem jest <see cref="HmiRenderItem"/>; kontrolka nie zna pamięci sterownika.
+/// [ARCHITECTURE AND ADR]
+/// The control has a logical size equal to the panel resolution from the snapshot; scaling (also at 125/150% DPI) is done
+/// by the surrounding <c>Viewbox</c>. A touch goes to <see cref="PressCommand"/> / <see cref="ReleaseCommand"/>, a value
+/// entry to <see cref="EditCommand"/> (variable with keypad and trend: click, other numeric variables: double-click), and
+/// a click on an element without a function to <see cref="ProbeCommand"/> (diagnostics). The parameter is
+/// <see cref="HmiRenderItem"/>; the control does not know the controller memory.
 /// </remarks>
 public sealed class HmiScreenView : FrameworkElement
 {
@@ -100,9 +101,9 @@ public sealed class HmiScreenView : FrameworkElement
 
     private static HmiScreenSize SizeOf(HmiScreen? screen) => screen?.Size ?? HmiScreenSize.Default;
 
-    // [OPTYMALIZACJA WYDAJNOŚCI (PERFORMANCE)]
-    // Migawka zmienia się przy każdej zmianie wartości na ekranie, a rozmiar tylko przy zmianie projektu; układ okna
-    // liczony jest ponownie wyłącznie w tym drugim przypadku.
+    // [PERFORMANCE]
+    // The snapshot changes with every value change on the display, but the size changes only when the project changes;
+    // the window layout is recalculated only in the second case.
     private static void OnScreenChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (SizeOf((HmiScreen?)e.OldValue) != SizeOf((HmiScreen?)e.NewValue))
@@ -149,8 +150,8 @@ public sealed class HmiScreenView : FrameworkElement
         if (HitItem(point, static i => IsEditable(i)) is { } edit
             && (edit.IsKeypadEntry || edit.Kind == HmiElementKind.Trend || e.ClickCount >= 2))
         {
-            // [OSTRZEŻENIA I KONSEKWENCJE]
-            // Okno modalne otwieramy po zakończeniu obsługi zdarzenia myszy, żeby nie przejęło niedokończonego kliknięcia.
+            // [WARNINGS AND CONSEQUENCES]
+            // The modal window is opened after the mouse event is handled, so that it does not take over an unfinished click.
             Dispatcher.InvokeAsync(() => Execute(EditCommand, edit));
             e.Handled = true;
             return;
@@ -205,7 +206,7 @@ public sealed class HmiScreenView : FrameworkElement
         }
     }
 
-    /// <summary>Najwyższy (ostatni na liście) element spełniający warunek pod punktem.</summary>
+    /// <summary>The topmost (last in the list) element under the point that matches the predicate.</summary>
     private HmiRenderItem? HitItem(Point point, Func<HmiRenderItem, bool> predicate)
     {
         var items = Screen?.Items;
@@ -255,8 +256,9 @@ public sealed class HmiScreenView : FrameworkElement
             case HmiElementKind.BinaryIndicator:
                 if (item.HasStateStyle)
                 {
-                    // [INTENCJA I POWÓD DZIAŁANIA]
-                    // Projekt podaje kolory każdego stanu, więc ekran ma wyglądać jak na sterowniku, bez własnych oznaczeń.
+                    // [INTENT AND RATIONALE]
+                    // The project gives the colors of every state, so the display must look as on the controller, without
+                    // our own markings.
                     border = HmiColor.Transparent;
                 }
                 else if (item.IsActive)
@@ -323,9 +325,9 @@ public sealed class HmiScreenView : FrameworkElement
         DrawText(dc, item, rect, fill, pixelsPerDip);
     }
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Długość słupka dzieli się na równe odcinki całkowitej liczby pikseli: dioda i stały odstęp. Reszta z dzielenia
-    // zostaje na końcu w kolorze obudowy, dlatego wszystkie diody mają jednakowy rozmiar.
+    // [ALGORITHM AND MATH]
+    // The bar length is divided into equal sections of a whole number of pixels: an LED and a fixed gap. The remainder of
+    // the division stays at the end in the housing color, so all LEDs have the same size.
     private void DrawSegments(DrawingContext dc, HmiBargraphView bargraph, Rect rect)
     {
         var count = bargraph.SegmentArgb.Count;
@@ -355,9 +357,9 @@ public sealed class HmiScreenView : FrameworkElement
         dc.Pop();
     }
 
-    // [INTENCJA I POWÓD DZIAŁANIA]
-    // Nad wykresem jest nazwa krzywej na wierzchu i stan zapisu, po lewej granice jej osi. Punkty mają odstęp
-    // z projektu, więc wykres zapełnia się od lewej w tym samym tempie co na panelu.
+    // [INTENT AND RATIONALE]
+    // Above the chart are the name of the front curve and the recording state, on the left the limits of its axis. Points
+    // use the spacing from the project, so the chart fills from the left at the same rate as on the panel.
     private void DrawTrend(DrawingContext dc, HmiTrendView trend, Rect rect, double pixelsPerDip)
     {
         dc.PushClip(new RectangleGeometry(rect));
@@ -427,8 +429,8 @@ public sealed class HmiScreenView : FrameworkElement
         Point? previous = null;
         for (var n = 0; n < line.Points.Count; n++)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Brak próbki przerywa linię; punkty po obu stronach przerwy nie są łączone.
+            // [ERROR HANDLING AND EDGE CASES]
+            // A missing sample breaks the line; the points on both sides of the gap are not connected.
             if (line.Points[n] is not { } level)
             {
                 previous = null;
@@ -465,15 +467,16 @@ public sealed class HmiScreenView : FrameworkElement
             return;
         }
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Tekst ma kolor z projektu, także gdy jest słabo czytelny: ekran ma pokazać to, co pokaże sterownik. Wyjątkiem
-        // jest bargraf, na którym wartość dopisuje symulator, a słupek ma ten sam kolor co tekst.
+        // [INTENT AND RATIONALE]
+        // Text has the color from the project, also when it is hard to read: the display must show what the controller
+        // shows. The exception is the bar graph, where the simulator adds the value and the bar has the same color as the
+        // text.
         var foreground = item.Kind == HmiElementKind.Bargraph
             ? ReadableOn(OpaqueOr(fill, BargraphSurfaceArgb), item.ForegroundArgb)
             : item.ForegroundArgb;
 
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Projekt bez tabeli czcionek: rozmiar dobierany do wysokości elementu.
+        // [ERROR HANDLING AND EDGE CASES]
+        // A project without a font table: the size is chosen to fit the element height.
         var typeface = item.Font is { } font
             ? TypefaceFor(font)
             : item.Kind == HmiElementKind.TouchButton ? DefaultButtonTypeface : DefaultTypeface;
@@ -490,10 +493,10 @@ public sealed class HmiScreenView : FrameworkElement
             BrushFor(foreground),
             pixelsPerDip);
 
-        // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-        // Krój Windows ma nieco inne szerokości znaków i interlinię niż czcionka sterownika, więc tekst, który na panelu
-        // mieści się w elemencie, tu może wystawać o kilka pikseli. Pomniejszamy go proporcjonalnie, najwyżej do 75%;
-        // dłuższy tekst jest łamany i skracany.
+        // [ALGORITHM AND MATH]
+        // A Windows typeface has slightly different character widths and line spacing than the controller font, so text
+        // that fits in the element on the panel may stick out by a few pixels here. It is scaled down proportionally, to
+        // 75% at most; longer text is wrapped and trimmed.
         var scale = Math.Min(textWidth / Math.Max(1, formatted.Width), textHeight / Math.Max(1, formatted.Height));
         if (item.Font is not null && scale < 1)
         {
@@ -521,9 +524,9 @@ public sealed class HmiScreenView : FrameworkElement
     {
         if (!_typefaces.TryGetValue(font, out var typeface))
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // „MS Sans Serif” to czcionka bitmapowa, której WPF nie obsługuje; jej odpowiednikiem konturowym jest
-            // „Microsoft Sans Serif”. Gdy kroju nie ma w systemie, używany jest kolejny z listy.
+            // [ERROR HANDLING AND EDGE CASES]
+            // "MS Sans Serif" is a bitmap font that WPF does not support; its outline equivalent is "Microsoft Sans Serif".
+            // When a typeface is not installed in the system, the next one in the list is used.
             var family = font.Family.Equals("MS Sans Serif", StringComparison.OrdinalIgnoreCase) ? "Microsoft Sans Serif" : font.Family;
             typeface = CreateTypeface(
                 family.Length == 0 ? FallbackFamily : $"{family}, {FallbackFamily}",
@@ -563,9 +566,9 @@ public sealed class HmiScreenView : FrameworkElement
     private static double Luminance(uint argb) =>
         (0.299 * ((argb >> 16) & 0xFF) + 0.587 * ((argb >> 8) & 0xFF) + 0.114 * (argb & 0xFF)) / 255.0;
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Jeśli kolor tekstu i tło mają podobną jasność (różnica poniżej 0,35), tekst przyjmuje biały albo czarny
-    // zależnie od jasności tła.
+    // [ALGORITHM AND MATH]
+    // If the text color and the background have similar luminance (difference below 0.35), the text becomes white or
+    // black depending on the background luminance.
     private static uint ReadableOn(uint backgroundArgb, uint foregroundArgb)
     {
         var background = Luminance(backgroundArgb);

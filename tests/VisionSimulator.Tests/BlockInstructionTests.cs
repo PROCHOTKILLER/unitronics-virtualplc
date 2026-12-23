@@ -4,7 +4,7 @@ using static VisionSimulator.Tests.LadderTestKit;
 
 namespace VisionSimulator.Tests;
 
-/// <summary>Testy bloków pracujących na zakresach operandów.</summary>
+/// <summary>Tests of blocks that work on operand ranges.</summary>
 public sealed class BlockInstructionTests
 {
     private static ElementOperand Mb(int index) => Mem(OperandType.MB, index);
@@ -201,6 +201,6 @@ public sealed class BlockInstructionTests
 
         h.Scan();
 
-        Assert.Contains("kompletu", h.Interpreter.LastAnomaly);
+        Assert.Contains("incomplete set of operands", h.Interpreter.LastAnomaly);
     }
 }

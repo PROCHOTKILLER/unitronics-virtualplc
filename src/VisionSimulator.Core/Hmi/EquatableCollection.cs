@@ -2,11 +2,11 @@ using System.Collections;
 
 namespace VisionSimulator.Core.Hmi;
 
-/// <summary>Niezmienna lista porównywana według zawartości.</summary>
+/// <summary>An immutable list compared by content.</summary>
 /// <remarks>
-/// [OPTYMALIZACJA WYDAJNOŚCI (PERFORMANCE)]
-/// Widok przerysowuje ekran tylko wtedy, gdy migawka się zmieniła. Rekord ze zwykłą listą byłby zawsze „inny”, bo listy
-/// porównują się przez referencję.
+/// [PERFORMANCE]
+/// The view redraws the display only when the snapshot has changed. A record with a plain list would always be "different",
+/// because lists are compared by reference.
 /// </remarks>
 public sealed class EquatableCollection<T> : IReadOnlyList<T>, IEquatable<EquatableCollection<T>>
 {

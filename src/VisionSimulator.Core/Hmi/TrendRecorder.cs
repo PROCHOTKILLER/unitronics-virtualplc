@@ -4,29 +4,29 @@ using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Core.Hmi;
 
-/// <summary>Ostatnie próbki trendu, od najstarszej do najnowszej; kolejność krzywych jak w <see cref="HmiTrend.Curves"/>.</summary>
-/// <param name="Trend">Definicja trendu.</param>
-/// <param name="IsRunning">Czy trend zbiera próbki.</param>
-/// <param name="Samples">Próbki: pierwszy wymiar to próbka, drugi krzywa; null = rejestr krzywej poza pamięcią.</param>
+/// <summary>Latest trend samples, from the oldest to the newest; curve order as in <see cref="HmiTrend.Curves"/>.</summary>
+/// <param name="Trend">Trend definition.</param>
+/// <param name="IsRunning">Whether the trend is collecting samples.</param>
+/// <param name="Samples">Samples: first dimension is the sample, second the curve; null = curve register outside memory.</param>
 public sealed record TrendWindow(HmiTrend Trend, bool IsRunning, IReadOnlyList<long?[]> Samples);
 
-/// <summary>Krok skanu: zapisuje próbki rejestrów do historii trendów.</summary>
+/// <summary>Scan step: writes register samples to the trend history.</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Próbki zbiera cykl skanu, a nie widok, więc historia powstaje także wtedy, gdy ekran z wykresem nie jest wyświetlany.
-/// Bit Run/Stop trendu: przejście 0→1 kasuje historię i zaczyna zapis, przejście 1→0 zatrzymuje wykres.
+/// [ARCHITECTURE AND ADR]
+/// The scan cycle collects the samples, not the view, so the history is built also when the display with the graph is not
+/// shown. Trend Run/Stop bit: a 0→1 transition clears the history and starts recording, a 1→0 transition stops the graph.
 /// </remarks>
 public sealed class TrendRecorder : IScanStep
 {
-    /// <summary>Górna granica historii jednego trendu, niezależnie od wartości w pliku projektu.</summary>
+    /// <summary>Upper limit of the history of one trend, regardless of the value in the project file.</summary>
     public const int MaxHistoryPoints = 10_000;
 
-    /// <summary>Historia używana, gdy projekt nie podaje liczby próbek.</summary>
+    /// <summary>History length used when the project gives no number of samples.</summary>
     public const int DefaultHistoryPoints = 960;
 
     private Track[] _tracks = [];
 
-    /// <summary>Podmienia trendy po wczytaniu projektu; dotychczasowa historia przepada.</summary>
+    /// <summary>Replaces the trends after a project is loaded; the previous history is lost.</summary>
     public void Load(IReadOnlyList<HmiTrend> trends)
     {
         ArgumentNullException.ThrowIfNull(trends);
@@ -44,8 +44,8 @@ public sealed class TrendRecorder : IScanStep
     }
 
     /// <summary>
-    /// Zwraca najwyżej <paramref name="count"/> ostatnich próbek albo null dla nieznanego trendu.
-    /// Wywołujący musi trzymać <c>lock (memory.SyncRoot)</c>, bo historię dopisuje wątek skanu.
+    /// Returns at most <paramref name="count"/> latest samples, or null for an unknown trend.
+    /// The caller must hold <c>lock (memory.SyncRoot)</c>, because the scan thread appends to the history.
     /// </summary>
     public TrendWindow? Read(int trendId, int count)
     {
@@ -69,9 +69,9 @@ public sealed class TrendRecorder : IScanStep
             IsRunning = ReadRunBit(memory);
             if (!IsRunning)
             {
-                // [INTENCJA I POWÓD DZIAŁANIA]
-                // Zatrzymany trend zachowuje wykres, ale zimny start sterownika nie może pokazywać próbek sprzed niego.
-                // Po zaniku zasilania bit Run/Stop i próbki pochodzą z pamięci podtrzymywanej, więc wykres trwa dalej.
+                // [INTENT AND RATIONALE]
+                // A stopped trend keeps its graph, but after a controller cold start it must not show samples from before it.
+                // After a power failure the Run/Stop bit and the samples come from retained memory, so the graph continues.
                 if (context.IsColdStart)
                 {
                     _samples.Clear();
@@ -94,8 +94,8 @@ public sealed class TrendRecorder : IScanStep
                 return;
             }
 
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Po dłuższej przerwie skanu zapisujemy jedną próbkę, bo wartości z czasu przerwy nie istnieją.
+            // [ERROR HANDLING AND EDGE CASES]
+            // After a longer scan break one sample is written, because values from the time of the break do not exist.
             _elapsed = Trend.SamplingInterval > TimeSpan.Zero
                 ? TimeSpan.FromTicks(_elapsed.Ticks % Trend.SamplingInterval.Ticks)
                 : TimeSpan.Zero;

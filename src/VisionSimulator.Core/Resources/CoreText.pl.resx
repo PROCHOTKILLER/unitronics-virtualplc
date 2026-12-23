@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+
+  <data name="Issue_CategoryLadderElement" xml:space="preserve"><value>Element LAD</value></data>
+  <data name="Issue_CategoryLadderOperand" xml:space="preserve"><value>Operand LAD</value></data>
+  <data name="Issue_CategoryMissingTarget" xml:space="preserve"><value>Brak celu</value></data>
+  <data name="Issue_CategoryHmiElement" xml:space="preserve"><value>Element HMI</value></data>
+  <data name="Issue_CategoryHmiOperand" xml:space="preserve"><value>Operand HMI</value></data>
+  <data name="Issue_EffectSkippedElement" xml:space="preserve"><value>Pomijany: przepuszcza zasilenie szczebla i nic nie zapisuje.</value></data>
+  <data name="Issue_EffectUnknownOperand" xml:space="preserve"><value>Odczyt daje 0, a zapis jest pomijany.</value></data>
+  <data name="Issue_EffectOutsideMemory" xml:space="preserve"><value>Element z tym operandem nie działa, a warunek nie przewodzi.</value></data>
+  <data name="Issue_EffectHmiOperand" xml:space="preserve"><value>Wartość jest niewidoczna albo pokazana jako „?”, a wpis i dotyk nie działają.</value></data>
+  <data name="Issue_FormulaUnreadable" xml:space="preserve"><value>formuła, której nie udało się odczytać: {0}</value></data>
+  <data name="Issue_EffectFormulaUnreadable" xml:space="preserve"><value>Blok nie działa i nie zapisuje wyniku.</value></data>
+  <data name="Issue_SubroutineTarget" xml:space="preserve"><value>podprogram o numerze {0}</value></data>
+  <data name="Issue_EffectCallSkipped" xml:space="preserve"><value>Wywołanie jest pomijane.</value></data>
+  <data name="Issue_EffectDisplayStays" xml:space="preserve"><value>Panel zostaje na bieżącym ekranie.</value></data>
+  <data name="Issue_EffectTouchDisabled" xml:space="preserve"><value>Dotyk elementu nie działa.</value></data>
+  <data name="Issue_EffectAlwaysVisible" xml:space="preserve"><value>Element jest zawsze widoczny.</value></data>
+  <data name="Issue_EffectJumpDisabled" xml:space="preserve"><value>Skok ekranu nie działa.</value></data>
+  <data name="Issue_DisplayLocation" xml:space="preserve"><value>Ekran {0}: {1}</value></data>
+  <data name="Issue_OperandUnknownType" xml:space="preserve"><value>operand nieznanego typu (kod {0}, adres {1})</value></data>
+  <data name="Issue_OperandOutsideMemory" xml:space="preserve"><value>{0} poza pamięcią układu {1}</value></data>
+  <data name="Issue_JumpWithoutDisplay" xml:space="preserve"><value>skok bez wskazanego ekranu</value></data>
+  <data name="Issue_DisplayWithId" xml:space="preserve"><value>ekran o identyfikatorze {0}</value></data>
+
+  <data name="Unsupported_Block" xml:space="preserve"><value>blok {0}</value></data>
+  <data name="Unsupported_DrawBlock" xml:space="preserve"><value>blok rysowania na ekranie</value></data>
+  <data name="Unsupported_Email" xml:space="preserve"><value>e-mail</value></data>
+  <data name="Unsupported_ElementNumber" xml:space="preserve"><value>element nr {0}</value></data>
+  <data name="Unsupported_ElementType" xml:space="preserve"><value>element typu {0}</value></data>
+  <data name="Unsupported_HmiLine" xml:space="preserve"><value>linia</value></data>
+  <data name="Unsupported_HmiImage" xml:space="preserve"><value>obraz</value></data>
+  <data name="Unsupported_HmiBitImage" xml:space="preserve"><value>obraz zależny od bitu</value></data>
+  <data name="Unsupported_HmiImageList" xml:space="preserve"><value>lista obrazów</value></data>
+  <data name="Unsupported_HmiClock" xml:space="preserve"><value>zegar sterownika (RTC)</value></data>
+  <data name="Unsupported_HmiTimer" xml:space="preserve"><value>wartość timera</value></data>
+  <data name="Unsupported_HmiPassword" xml:space="preserve"><value>pole hasła</value></data>
+  <data name="Unsupported_HmiCounter" xml:space="preserve"><value>wartość licznika</value></data>
+  <data name="Unsupported_HmiUtc" xml:space="preserve"><value>czas UTC</value></data>
+  <data name="Unsupported_HmiSdTrend" xml:space="preserve"><value>trend z karty SD</value></data>
+  <data name="Unsupported_HmiVariableType" xml:space="preserve"><value>zmienna typu {0}</value></data>
+  <data name="Unsupported_EffectBackgroundOnly" xml:space="preserve"><value>Widoczne jest najwyżej tło i tekst elementu.</value></data>
+  <data name="Unsupported_EffectBitState" xml:space="preserve"><value>Zamiast obrazu widać stan bitu.</value></data>
+  <data name="Unsupported_EffectImageNumber" xml:space="preserve"><value>Zamiast obrazu widać numer z rejestru.</value></data>
+  <data name="Unsupported_EffectDateAsNumber" xml:space="preserve"><value>Zamiast daty lub godziny widać zwykłą liczbę.</value></data>
+  <data name="Unsupported_EffectTimerFormat" xml:space="preserve"><value>Czas jest pokazany bez formatu z projektu.</value></data>
+  <data name="Unsupported_EffectPasswordVisible" xml:space="preserve"><value>Działa jak pole liczbowe, więc wpisane cyfry są widoczne.</value></data>
+  <data name="Unsupported_EffectCounterFormat" xml:space="preserve"><value>Liczba jest pokazana bez formatu z projektu.</value></data>
+  <data name="Unsupported_EffectTrendAsValue" xml:space="preserve"><value>Zamiast wykresu widać zwykłą wartość.</value></data>
+  <data name="Unsupported_EffectSimplified" xml:space="preserve"><value>Pokazana w uproszczeniu jako liczba albo stan bitu.</value></data>
+
+  <data name="Entry_TextOutsideMemory" xml:space="preserve"><value>Wektor tekstu jest poza układem pamięci.</value></data>
+  <data name="Entry_TextCharacter" xml:space="preserve"><value>Tekst zawiera znak, którego nie ma w stronie kodowej sterownika (CP1250).</value></data>
+  <data name="Entry_TextTooLong" xml:space="preserve"><value>Za długi tekst: {0} znaków, dozwolone {1}.</value></data>
+  <data name="Entry_NotNumericRegister" xml:space="preserve"><value>{0} nie jest rejestrem liczbowym.</value></data>
+  <data name="Entry_OutsideMemory" xml:space="preserve"><value>{0} jest poza układem pamięci.</value></data>
+  <data name="Entry_InvalidNumber" xml:space="preserve"><value>Niepoprawna liczba (np. 12.5).</value></data>
+  <data name="Entry_InvalidInteger" xml:space="preserve"><value>Niepoprawna liczba całkowita.</value></data>
+  <data name="Entry_Limit" xml:space="preserve"><value>Limit wpisu: {0}..{1}.</value></data>
+  <data name="Entry_Range" xml:space="preserve"><value>Zakres {0}: {1}..{2}.</value></data>
+  <data name="Entry_TooManyDecimals" xml:space="preserve"><value>Za dużo cyfr po kropce (dozwolone: {0}).</value></data>
+
+  <data name="Memory_InvalidAddress" xml:space="preserve"><value>Niepoprawny adres operandu: '{0}'.</value></data>
+  <data name="Memory_IndexOutOfRange" xml:space="preserve"><value>{0}: dozwolony zakres 0..{1}.</value></data>
+  <data name="Memory_FileInvalid" xml:space="preserve"><value>Niepoprawny plik pamięci: {0}</value></data>
+  <data name="Memory_FileEmpty" xml:space="preserve"><value>Plik pamięci jest pusty.</value></data>
+  <data name="Memory_FileVersion" xml:space="preserve"><value>Nieobsługiwana wersja pliku pamięci: {0}.</value></data>
+  <data name="Memory_FileTooLarge" xml:space="preserve"><value>Plik pamięci przekracza dozwolony rozmiar.</value></data>
+
+  <data name="Net_BindAddressInvalid" xml:space="preserve"><value>{0} '{1}' nie jest adresem IP.</value></data>
+  <data name="Net_OptionOutOfRange" xml:space="preserve"><value>{0} {1} poza zakresem 0..{2}.</value></data>
+  <data name="Net_AlreadyRunning" xml:space="preserve"><value>Serwer {0} już działa.</value></data>
+  <data name="Net_Listening" xml:space="preserve"><value>nasłuch na {0}.</value></data>
+  <data name="Net_Stopped" xml:space="preserve"><value>serwer zatrzymany.</value></data>
+  <data name="Net_AcceptError" xml:space="preserve"><value>błąd accept: {0}.</value></data>
+  <data name="Net_ClientLimit" xml:space="preserve"><value>odrzucono połączenie — limit klientów ({0}).</value></data>
+  <data name="Net_Connected" xml:space="preserve"><value>połączono {0}.</value></data>
+  <data name="Net_Disconnected" xml:space="preserve"><value>rozłączono {0}.</value></data>
+  <data name="Net_UnexpectedError" xml:space="preserve"><value>{0} — nieoczekiwany błąd: {1}</value></data>
+  <data name="Net_IdleTimeout" xml:space="preserve"><value>brak ramki przez {0} s.</value></data>
+  <data name="Modbus_ControlReleased" xml:space="preserve"><value>Modbus: klient zakończył sterowanie, wejścia ustawione na 0: {0}.</value></data>
+  <data name="Modbus_HeaderInterrupted" xml:space="preserve"><value>połączenie zerwane w trakcie nagłówka ramki.</value></data>
+  <data name="Modbus_HeaderInvalid" xml:space="preserve"><value>niepoprawny nagłówek Modbus TCP (protokół {0}, długość {1}).</value></data>
+  <data name="Modbus_ReasonFunction" xml:space="preserve"><value>nieobsługiwana funkcja</value></data>
+  <data name="Modbus_ReasonAddress" xml:space="preserve"><value>adres poza zakresem</value></data>
+  <data name="Modbus_ReasonData" xml:space="preserve"><value>niepoprawne dane</value></data>
+  <data name="Modbus_RequestRejected" xml:space="preserve"><value>Modbus: odrzucono żądanie (funkcja {0}{1}) — {2}.</value></data>
+  <data name="Modbus_RequestRange" xml:space="preserve"><value>, adres {0}</value></data>
+  <data name="Pcom_FrameInterrupted" xml:space="preserve"><value>Połączenie zamknięte w trakcie ramki PCOM.</value></data>
+  <data name="Pcom_BinaryUnsupported" xml:space="preserve"><value>Protokół binarny PCOM (0x66) nie jest obsługiwany przez symulator.</value></data>
+  <data name="Pcom_FrameTooLong" xml:space="preserve"><value>Ramka PCOM przekracza limit {0} bajtów.</value></data>
+  <data name="Pcom_LengthOutOfRange" xml:space="preserve"><value>Długość ramki PCOM/TCP {0} poza zakresem 1..{1}.</value></data>
+
+  <data name="Profile_FileMissing" xml:space="preserve"><value>Brak pliku profilu: {0}</value></data>
+  <data name="Profile_FileTooLarge" xml:space="preserve"><value>Plik profilu przekracza {0} bajtów.</value></data>
+  <data name="Profile_Empty" xml:space="preserve"><value>Profil JSON jest pusty (null).</value></data>
+  <data name="Profile_InvalidJson" xml:space="preserve"><value>Niepoprawny JSON profilu: {0}</value></data>
+  <data name="Profile_Errors" xml:space="preserve"><value>Błędy profilu:</value></data>
+  <data name="Profile_EmptyEntry" xml:space="preserve"><value>{0}: pusty wpis.</value></data>
+  <data name="Profile_TimerInitialValue" xml:space="preserve"><value>{0}.address: timery i liczniki nie mają wartości początkowej w profilu ({1}).</value></data>
+  <data name="Profile_NotFinite" xml:space="preserve"><value>{0}: wartość musi być skończoną liczbą.</value></data>
+  <data name="Profile_BitValue" xml:space="preserve"><value>{0}.value: operand bitowy {1} przyjmuje tylko 0 lub 1.</value></data>
+  <data name="Profile_OneSource" xml:space="preserve"><value>{0}: wymagane jest dokładnie jedno źródło — sourceBit albo sourceRegister.</value></data>
+  <data name="Profile_MinMax" xml:space="preserve"><value>{0}: wymagane min ≤ max.</value></data>
+  <data name="Profile_UnknownModel" xml:space="preserve"><value>model: nieznany model '{0}'. Dostępne: {1}.</value></data>
+  <data name="Profile_Range" xml:space="preserve"><value>{0}: dozwolony zakres 0..{1}.</value></data>
+  <data name="Profile_RangeMs" xml:space="preserve"><value>{0}: dozwolony zakres 0..{1} ms.</value></data>
+  <data name="Profile_InvalidAddress" xml:space="preserve"><value>{0}: niepoprawny adres operandu '{1}' (przykład: "MI 10").</value></data>
+  <data name="Profile_OutsideMemory" xml:space="preserve"><value>{0}: adres {1} poza układem pamięci (0..{2}).</value></data>
+  <data name="Profile_NotBit" xml:space="preserve"><value>{0}: {1} nie jest operandem bitowym.</value></data>
+  <data name="Profile_NotRegister" xml:space="preserve"><value>{0}: {1} nie jest rejestrem (dozwolone MI/SI/XI/ML/SL/XL/DW/SDW/XDW/MF).</value></data>
+
+  <data name="Ladder_AnomalyLocation" xml:space="preserve"><value>Element {0}: {1}</value></data>
+  <data name="Ladder_DivisionByZero" xml:space="preserve"><value>dzielenie przez zero</value></data>
+  <data name="Ladder_NegativeShift" xml:space="preserve"><value>przesunięcie o ujemną liczbę bitów</value></data>
+  <data name="Ladder_BitsNeedTargetRegister" xml:space="preserve"><value>konwersja bitów wymaga rejestru docelowego</value></data>
+  <data name="Ladder_BitsNeedSourceRegister" xml:space="preserve"><value>konwersja na bity wymaga rejestru źródłowego</value></data>
+  <data name="Ladder_BitsNeedBitOperands" xml:space="preserve"><value>konwersja wymaga operandów bitowych</value></data>
+  <data name="Ladder_ByteShiftNeedsWord" xml:space="preserve"><value>przesunięcie bajtów wymaga rejestru 16-bitowego</value></data>
+  <data name="Ladder_ByteSwapGroups" xml:space="preserve"><value>zamiana bajtów obsługuje grupy 2 lub 4 bajtów</value></data>
+  <data name="Ladder_InvertNeedsBit" xml:space="preserve"><value>negacja z offsetem wymaga operandu bitowego</value></data>
+  <data name="Ladder_NegativePreset" xml:space="preserve"><value>ujemna nastawa timera</value></data>
+  <data name="Ladder_PresetNeedsTimer" xml:space="preserve"><value>nastawa wymaga operandu timera</value></data>
+  <data name="Ladder_TimerOutOfRange" xml:space="preserve"><value>numer timera poza zakresem pamięci</value></data>
+  <data name="Ladder_JumpWithoutLabel" xml:space="preserve"><value>skok bez wskazanej etykiety</value></data>
+  <data name="Ladder_JumpUnknownLabel" xml:space="preserve"><value>skok do nieistniejącej etykiety</value></data>
+  <data name="Ladder_JumpLimit" xml:space="preserve"><value>przekroczono limit skoków w skanie</value></data>
+  <data name="Ladder_DisplayUnknownNumber" xml:space="preserve"><value>skok do ekranu o nieznanym numerze</value></data>
+  <data name="Ladder_DisplayWithoutNumber" xml:space="preserve"><value>skok do ekranu bez numeru ekranu</value></data>
+  <data name="Ladder_DisplayNotInProject" xml:space="preserve"><value>skok do ekranu, którego nie ma w projekcie</value></data>
+  <data name="Ladder_LinearizationX1X2" xml:space="preserve"><value>linearyzacja z X1 równym X2</value></data>
+  <data name="Ladder_CallDepth" xml:space="preserve"><value>przekroczono maksymalne zagnieżdżenie wywołań podprogramów</value></data>
+  <data name="Ladder_CallUnknownSubroutine" xml:space="preserve"><value>wywołanie nieistniejącego podprogramu</value></data>
+  <data name="Ladder_OperandInvalid" xml:space="preserve"><value>operand poza zakresem pamięci lub niewłaściwego typu</value></data>
+  <data name="Ladder_WriteNotMemory" xml:space="preserve"><value>zapis do operandu, który nie jest pamięcią</value></data>
+  <data name="Ladder_ResultOutOfRange" xml:space="preserve"><value>wynik poza zakresem liczb</value></data>
+  <data name="Ladder_BcdOutOfRange" xml:space="preserve"><value>liczba poza zakresem kodu BCD</value></data>
+  <data name="Ladder_ByteNeedsRegister" xml:space="preserve"><value>operacja bajtowa wymaga rejestru</value></data>
+  <data name="Ladder_VectorOffsetOutOfRange" xml:space="preserve"><value>offset wektora poza zakresem pamięci</value></data>
+  <data name="Ladder_IncompleteOperands" xml:space="preserve"><value>blok bez kompletu operandów</value></data>
+
+  <data name="Formula_DivisionByZero" xml:space="preserve"><value>dzielenie przez zero w formule</value></data>
+  <data name="Formula_NotFinite" xml:space="preserve"><value>wynik formuły nie jest skończoną liczbą</value></data>
+  <data name="Formula_NoParameters" xml:space="preserve"><value>brak parametrów formuły lub nieznany ich format</value></data>
+  <data name="Formula_InconsistentLengths" xml:space="preserve"><value>niespójne długości w parametrach formuły</value></data>
+  <data name="Formula_NameCount" xml:space="preserve"><value>liczba nazw w formule różni się od liczby operandów</value></data>
+  <data name="Formula_TooLong" xml:space="preserve"><value>tekst formuły jest za długi</value></data>
+  <data name="Formula_NotInteger" xml:space="preserve"><value>formuły nie można policzyć na liczbach całkowitych</value></data>
+  <data name="Formula_TooFewOperands" xml:space="preserve"><value>za mało operandów formuły</value></data>
+  <data name="Formula_UnexpectedCharacter" xml:space="preserve"><value>nieoczekiwany znak w formule</value></data>
+  <data name="Formula_TooDeep" xml:space="preserve"><value>zbyt głęboko zagnieżdżona formuła</value></data>
+  <data name="Formula_UnexpectedEnd" xml:space="preserve"><value>formuła kończy się przedwcześnie</value></data>
+  <data name="Formula_MissingParenthesis" xml:space="preserve"><value>brak nawiasu zamykającego w formule</value></data>
+  <data name="Formula_InvalidNumber" xml:space="preserve"><value>błędna liczba w formule</value></data>
+  <data name="Formula_UnknownFunction" xml:space="preserve"><value>nieznana funkcja w formule</value></data>
+  <data name="Formula_PowerArguments" xml:space="preserve"><value>funkcja Power wymaga dwóch argumentów</value></data>
+  <data name="Formula_InvalidArguments" xml:space="preserve"><value>błędna lista argumentów funkcji w formule</value></data>
+  <data name="Formula_Unreadable" xml:space="preserve"><value>formuły nie udało się odczytać z projektu</value></data>
+  <data name="Formula_ResultOutOfRange" xml:space="preserve"><value>wynik formuły poza zakresem rejestru zmiennoprzecinkowego</value></data>
+
+  <data name="Layout_SubroutineInScan" xml:space="preserve"><value>{0} (FuncID {1}, wykonywany w skanie)</value></data>
+  <data name="Layout_UsagePlace" xml:space="preserve"><value>{0}, szczebel {1} ({2})</value></data>
+  <data name="Layout_Rung" xml:space="preserve"><value>szczebel {0}</value></data>
+  <data name="Layout_Constant" xml:space="preserve"><value>stała</value></data>
+  <data name="Layout_JumpLabel" xml:space="preserve"><value>etykieta skoku</value></data>
+  <data name="Layout_Display" xml:space="preserve"><value>Ekran {0}</value></data>
+  <data name="Layout_Subroutine" xml:space="preserve"><value>podprogram</value></data>
+  <data name="Layout_UnknownOperandCode" xml:space="preserve"><value>nierozpoznany kod typu operandu</value></data>
+
+  <data name="Compiler_DuplicateSubroutine" xml:space="preserve"><value>Zdublowany identyfikator podprogramu {0} ('{1}') — wywołania wskażą pierwszy.</value></data>
+  <data name="Compiler_UnknownOperandCodes" xml:space="preserve"><value>Operandy o nierozpoznanych kodach typu ({0}) są odczytywane jako 0, a zapis do nich jest pomijany.</value></data>
+  <data name="Compiler_UnsupportedTypes" xml:space="preserve"><value>Nieobsługiwane typy elementów ({0}): wykonywane jako no-op, przepuszczają moc w szeregu.</value></data>
+  <data name="Compiler_ClampedSpans" xml:space="preserve"><value>Rozpiętość {0} elementów przekraczała {1} pól siatki i została ograniczona.</value></data>
+  <data name="Compiler_NoSubroutines" xml:space="preserve"><value>Projekt nie zawiera podprogramów LAD.</value></data>
+  <data name="Compiler_MainByName" xml:space="preserve"><value>Program główny: podprogram '{0}' (FuncID {1}) wskazany nazwą.</value></data>
+  <data name="Compiler_MainByLegacyId" xml:space="preserve"><value>Program główny: FuncID {0} ('{1}') — brak podprogramu o nazwie '{2}'.</value></data>
+  <data name="Compiler_MainFirst" xml:space="preserve"><value>Program główny: pierwszy podprogram '{0}' (FuncID {1}) — brak '{2}' i FuncID {3}.</value></data>
+  <data name="Compiler_MainCallsOthers" xml:space="preserve"><value>Program główny wywołuje podprogramy: w skanie wykonywany jest tylko on.</value></data>
+  <data name="Compiler_AllInOrder" xml:space="preserve"><value>Program główny nie wywołuje podprogramów: w skanie wykonywane są po kolei wszystkie podprogramy ({0}).</value></data>
+
+  <data name="Io_Unconfigured" xml:space="preserve"><value>Poza konfiguracją sprzętu</value></data>
+  <data name="Io_CentralUnit" xml:space="preserve"><value>Jednostka centralna: {0}</value></data>
+  <data name="Io_RailModule" xml:space="preserve"><value>Szyna {0}, moduł {1}: {2}</value></data>
+  <data name="Io_Module" xml:space="preserve"><value>Moduł {0}: {1}</value></data>
+  <data name="Io_DigitalInput" xml:space="preserve"><value>wejście cyfrowe</value></data>
+  <data name="Io_DigitalOutput" xml:space="preserve"><value>wyjście cyfrowe</value></data>
+  <data name="Io_AnalogInput" xml:space="preserve"><value>wejście analogowe</value></data>
+  <data name="Io_AnalogOutput" xml:space="preserve"><value>wyjście analogowe</value></data>
+  <data name="Io_ThermocoupleJ" xml:space="preserve"><value>termopara J</value></data>
+  <data name="Io_Temperature" xml:space="preserve"><value>temperatura</value></data>
+  <data name="Io_HighSpeedCounter" xml:space="preserve"><value>licznik szybki</value></data>
+  <data name="Io_LoadCell" xml:space="preserve"><value>tensometr</value></data>
+  <data name="Io_Signal" xml:space="preserve"><value>sygnał</value></data>
+  <data name="Io_WithCode" xml:space="preserve"><value>{0} (kod {1})</value></data>
+  <data name="Io_SkippedFunction" xml:space="preserve"><value>{0}: funkcja {1}/{2}</value></data>
+  <data name="Io_SkippedFunctionOperand" xml:space="preserve"><value>{0}: funkcja {1}/{2} z operandem {3}</value></data>
+
+  <data name="Provider_InstallerMissing" xml:space="preserve"><value>Nie znaleziono instalatora Access Database Engine.</value></data>
+  <data name="Provider_InstallerNotStarted" xml:space="preserve"><value>Nie udało się uruchomić instalatora Access Database Engine.</value></data>
+  <data name="Provider_InstallerUnsigned" xml:space="preserve"><value>Instalator '{0}' nie ma ważnego podpisu cyfrowego (WinVerifyTrust 0x{1:X8}).</value></data>
+  <data name="Provider_InstallerPublisher" xml:space="preserve"><value>Instalator '{0}' jest podpisany przez '{1}', oczekiwano '{2}'.</value></data>
+  <data name="Provider_X86Only" xml:space="preserve"><value>Provider '{0}' istnieje tylko w procesie x86. Użyj wersji x86 programu albo providera ACE.</value></data>
+  <data name="Provider_NotInstalled" xml:space="preserve"><value>Provider '{0}' nie jest zainstalowany dla procesu {1}. Zainstaluj Microsoft Access Database Engine 2016 Redistributable (x64) albo uruchom wersję x86 programu.</value></data>
+
+  <data name="Project_NotVisiLogic" xml:space="preserve"><value>'{0}' nie jest projektem VisiLogic (ani ZIP, ani baza Jet).</value></data>
+  <data name="Project_NoDatabase" xml:space="preserve"><value>Archiwum .vlp nie zawiera bazy *.udb.</value></data>
+  <data name="Project_DatabaseTooLarge" xml:space="preserve"><value>Baza w archiwum ma {0} B, limit to {1} B.</value></data>
+  <data name="Project_FileMissing" xml:space="preserve"><value>Nie znaleziono pliku projektu.</value></data>
+  <data name="Project_DatabaseSchema" xml:space="preserve"><value>schemat bazy</value></data>
+  <data name="Project_UnsupportedTables" xml:space="preserve"><value>Tabele nieobsługiwane przez symulator ({0}): {1}.</value></data>
+  <data name="Project_SkippedIo" xml:space="preserve"><value>Funkcje I/O bez podglądu w panelu wejść i wyjść ({0}): {1}.</value></data>
+  <data name="Project_UnresolvedConstants" xml:space="preserve"><value>LdrElmsOprs: {0} stałych bez wartości w LdrOperands.</value></data>
+  <data name="Project_UnknownOperandCodes" xml:space="preserve"><value>LdrElmsOprs: nieznane kody typów operandów: {0}.</value></data>
+  <data name="Project_Orphans" xml:space="preserve"><value>LAD: {0} rungów bez podprogramu, {1} elementów bez rungu (pominięte).</value></data>
+
+  <data name="Report_Title" xml:space="preserve"><value># Schemat bazy VisiLogic: {0}</value></data>
+  <data name="Report_Created" xml:space="preserve"><value>- Utworzono: {0:yyyy-MM-dd HH:mm:ss} UTC</value></data>
+  <data name="Report_Environment" xml:space="preserve"><value>- Środowisko: {0}</value></data>
+  <data name="Report_Controller" xml:space="preserve"><value>- Sterownik: {0}</value></data>
+  <data name="Report_TableCount" xml:space="preserve"><value>- Tabele: {0} (czytane przez symulator: {1})</value></data>
+  <data name="Report_Tables" xml:space="preserve"><value>## Tabele</value></data>
+  <data name="Report_TableHeader" xml:space="preserve"><value>| Tabela | Wiersze | Kolumny | Czytana |</value></data>
+  <data name="Report_Yes" xml:space="preserve"><value>tak</value></data>
+  <data name="Report_No" xml:space="preserve"><value>nie</value></data>
+  <data name="Report_UnreadColumns" xml:space="preserve"><value>## Kolumny tabel nieobsługiwanych</value></data>
+  <data name="Report_Warnings" xml:space="preserve"><value>## Ostrzeżenia odczytu</value></data>
+  <data name="Report_None" xml:space="preserve"><value>Brak.</value></data>
+</root>

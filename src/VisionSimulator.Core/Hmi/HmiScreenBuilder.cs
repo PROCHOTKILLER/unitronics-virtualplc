@@ -4,17 +4,17 @@ using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Core.Hmi;
 
-/// <summary>Buduje migawkę ekranu HMI z definicji projektu i bieżącej pamięci sterownika.</summary>
+/// <summary>Builds an HMI display snapshot from the project definition and the current controller memory.</summary>
 /// <remarks>
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// Wywołujący musi trzymać <c>lock (memory.SyncRoot)</c> na czas budowy; migawka jest niezmienna i może być
-/// wyświetlana już poza blokadą.
+/// [WARNINGS AND CONSEQUENCES]
+/// The caller must hold <c>lock (memory.SyncRoot)</c> while it is built; the snapshot is immutable and can be shown outside
+/// the lock.
 /// </remarks>
 public static class HmiScreenBuilder
 {
     public const string UnknownValueText = "?";
 
-    /// <summary>Wartość HatchStyle ramki bez wypełnienia (sam obrys).</summary>
+    /// <summary>HatchStyle value of a frame without fill (outline only).</summary>
     private const int HatchStyleNoFill = 99;
 
     private const double BargraphFullScale = 100.0;
@@ -24,12 +24,12 @@ public static class HmiScreenBuilder
     private const uint NumericFill = 0xFFFFFFFF;
     private const uint BargraphFill = 0xFFB8C2CE;
 
-    /// <param name="display">Definicja ekranu.</param>
-    /// <param name="memory">Pamięć sterownika.</param>
-    /// <param name="palette">Paleta projektu; brak oznacza kolory zapisane wprost.</param>
-    /// <param name="screenSize">Rozdzielczość panelu; brak oznacza <see cref="HmiScreenSize.Default"/>.</param>
-    /// <param name="fonts">Czcionki projektu według numeru (FontCRC); brak oznacza czcionkę domyślną widoku.</param>
-    /// <param name="trends">Historia trendów; brak oznacza wykresy bez krzywych.</param>
+    /// <param name="display">Display definition.</param>
+    /// <param name="memory">Controller memory.</param>
+    /// <param name="palette">Project palette; none means colors stored directly.</param>
+    /// <param name="screenSize">Panel resolution; none means <see cref="HmiScreenSize.Default"/>.</param>
+    /// <param name="fonts">Project fonts by number (FontCRC); none means the default font of the view.</param>
+    /// <param name="trends">Trend history; none means graphs without curves.</param>
     public static HmiScreen Build(
         HmiDisplay display,
         PlcMemory memory,
@@ -60,9 +60,9 @@ public static class HmiScreenBuilder
             size);
     }
 
-    // [INTENCJA I POWÓD DZIAŁANIA]
-    // Bit ukrywania z projektu: stan 1 chowa element razem z jego dotykiem i wpisem wartości, stan 0 go pokazuje.
-    // Operand niebitowy, nieznany lub spoza pamięci nie ma stanu, więc element pozostaje widoczny.
+    // [INTENT AND RATIONALE]
+    // Hide bit from the project: state 1 hides the element together with its touch and value entry, state 0 shows it.
+    // A non-bit, unknown or out-of-memory operand has no state, so the element stays visible.
     private static bool IsHidden(HmiElement element, PlcMemory memory) =>
         element.VisibleOperandAddress >= 0
         && VisiLogicOperandCodes.TryGetOperandType(element.VisibleOperandType, out var type)
@@ -86,9 +86,9 @@ public static class HmiScreenBuilder
             operand = new OperandAddress(operandType, element.VarOperandAddress);
         }
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Dotyk ma każdy element z adresem dotyku (nie tylko przycisk): VisiLogic pozwala przypisać bit dotyku
-        // także wskaźnikom i ramkom. Typ operandu pochodzi z HMI_Operands; dotyk obsługuje tylko operandy bitowe.
+        // [INTENT AND RATIONALE]
+        // Every element with a touch address has touch (not only a button): VisiLogic also allows assigning a touch bit to
+        // indicators and frames. The operand type comes from HMI_Operands; touch handles only bit operands.
         OperandAddress? touch = null;
         if (element.TouchOperandAddress >= 0
             && VisiLogicOperandCodes.TryGetOperandType(element.TouchOperandType, out var touchType)
@@ -97,9 +97,9 @@ public static class HmiScreenBuilder
             touch = new OperandAddress(touchType, element.TouchOperandAddress);
         }
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Wpis wartości tylko do zmiennej z rejestrem w pamięci (liczba, pozycja listy tekstów lub numer krzywej trendu
-        // przełączanej dotykiem); liczniki i timery pomijamy, bo ich wartość bieżącą nadpisuje skan.
+        // [INTENT AND RATIONALE]
+        // Value entry only for a variable with a register in memory (a number, a text list position or the number of a trend
+        // curve switched by touch); counters and timers are skipped, because the scan overwrites their current value.
         var isEditableKind = kind is HmiElementKind.NumericVariable or HmiElementKind.TextList
                              || (kind == HmiElementKind.Trend && element.Style?.Trend is { CyclicTouch: true });
         OperandAddress? edit = isEditableKind && operand is { } editable && IsWritableRegister(memory, editable) ? editable : null;
@@ -151,8 +151,8 @@ public static class HmiScreenBuilder
                 }
                 else
                 {
-                    // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-                    // Wartość spoza listy pokazujemy jako „?”: projekt nie ma dla niej tekstu.
+                    // [ERROR HANDLING AND EDGE CASES]
+                    // A value outside the list is shown as "?": the project has no text for it.
                     state = StateAt(element, memory.GetNumber(listAddress));
                     text = state?.Text ?? UnknownValueText;
                 }
@@ -161,8 +161,8 @@ public static class HmiScreenBuilder
             case HmiElementKind.NumericVariable:
                 text = operand is { } numberAddress ? FormatValue(memory, numberAddress, decimals) : UnknownValueText;
 
-                // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-                // Jednostka przy „?” sugerowałaby odczytaną wartość, więc dopisek dostaje tylko prawdziwa liczba.
+                // [ERROR HANDLING AND EDGE CASES]
+                // A unit next to "?" would suggest that a value was read, so only a real number gets the suffix.
                 if (text != UnknownValueText)
                 {
                     text += element.Style?.Postfix;
@@ -199,8 +199,8 @@ public static class HmiScreenBuilder
                 }
                 else
                 {
-                    // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-                    // Projekt bez odczytanych właściwości bargrafu: skala 0..100 z wartością wypisaną na pasku.
+                    // [ERROR HANDLING AND EDGE CASES]
+                    // Project without bargraph properties read: a 0..100 scale with the value written on the bar.
                     text = operand is { } valueAddress ? FormatValue(memory, valueAddress) : UnknownValueText;
                     ratio = Math.Clamp(value / BargraphFullScale, 0.0, 1.0);
                 }
@@ -208,9 +208,9 @@ public static class HmiScreenBuilder
                 break;
         }
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Zmienne trzymają kolor tekstu we właściwościach stylu, a stany i wykres mają własne kolory; kolory elementu
-        // obowiązują dopiero wtedy, gdy projekt nie zapisał bardziej szczegółowych.
+        // [INTENT AND RATIONALE]
+        // Variables keep the text color in the style properties, and states and graphs have their own colors; the element
+        // colors apply only when the project did not store more specific ones.
         var foreCode = state?.ColorFore ?? element.Style?.ColorFore ?? element.ColorFore;
         var backCode = state?.ColorBack ?? element.Style?.Trend?.ColorBack ?? element.ColorBack;
         var hasNoFill = backCode < 0 || (kind == HmiElementKind.Frame && element.HatchStyle == HatchStyleNoFill);
@@ -242,13 +242,13 @@ public static class HmiScreenBuilder
             trend);
     }
 
-    /// <summary>Czy pod adresem jest rejestr w pamięci, do którego ekran może zapisać liczbę.</summary>
+    /// <summary>Whether the address holds a register in memory that the display can write a number to.</summary>
     internal static bool IsWritableRegister(PlcMemory memory, OperandAddress address) =>
         !address.Type.IsBit() && !address.Type.IsTimerOrCounter() && memory.Contains(address);
 
-    // [INTENCJA I POWÓD DZIAŁANIA]
-    // Zmienne trzymają numer czcionki we właściwościach stylu, a kolumna FontNumber bywa u nich zerem; teksty i przyciski
-    // mają go tylko w kolumnie. Numer spoza tabeli czcionek oznacza czcionkę domyślną widoku.
+    // [INTENT AND RATIONALE]
+    // Variables keep the font number in the style properties, and their FontNumber column is sometimes zero; texts and buttons
+    // have it only in the column. A number outside the font table means the default font of the view.
     private static HmiFont? FindFont(HmiElement element, IReadOnlyDictionary<int, HmiFont>? fonts)
     {
         if (fonts is null)
@@ -261,8 +261,8 @@ public static class HmiScreenBuilder
             : fonts.GetValueOrDefault(element.FontNumber);
     }
 
-    // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-    // Projekt bez kolumny Alignment: teksty statyczne od lewej, pozostałe elementy pośrodku.
+    // [ERROR HANDLING AND EDGE CASES]
+    // Project without the Alignment column: static texts aligned left, other elements centered.
     private static HmiTextAlignment ResolveAlignment(HmiElement element, HmiElementKind kind)
     {
         if (element.Alignment is >= (int)HmiTextAlignment.TopLeft and <= (int)HmiTextAlignment.BottomRight)
@@ -301,18 +301,18 @@ public static class HmiScreenBuilder
         address.Type.IsBit() && memory.Contains(address) && memory.GetBit(address);
 
     /// <summary>
-    /// Tekst wartości operandu (liczby w <c>InvariantCulture</c>, bity jako 0/1, adres spoza pamięci jako „?”).
-    /// Wywołujący musi trzymać <c>lock (memory.SyncRoot)</c>.
+    /// Text of an operand value (numbers in <c>InvariantCulture</c>, bits as 0/1, an address outside memory as "?").
+    /// The caller must hold <c>lock (memory.SyncRoot)</c>.
     /// </summary>
-    /// <param name="memory">Pamięć sterownika.</param>
-    /// <param name="address">Adres operandu.</param>
-    /// <param name="decimals">Miejsca po kropce rejestru całkowitego; dla bitów, timerów, liczników i MF bez znaczenia.</param>
+    /// <param name="memory">Controller memory.</param>
+    /// <param name="address">Operand address.</param>
+    /// <param name="decimals">Decimal places of an integer register; ignored for bits, timers, counters and MF.</param>
     public static string FormatValue(PlcMemory memory, OperandAddress address, int decimals = 0)
     {
         ArgumentNullException.ThrowIfNull(memory);
 
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Operand spoza układu pamięci pokazujemy jako „?”, bez wyjątku.
+        // [ERROR HANDLING AND EDGE CASES]
+        // An operand outside the memory layout is shown as "?", without an exception.
         if (!memory.Contains(address))
         {
             return UnknownValueText;
@@ -331,8 +331,8 @@ public static class HmiScreenBuilder
         return HmiNumberFormat.Format(memory.GetNumber(address), address.Type.IsTimerOrCounter() ? 0 : decimals);
     }
 
-    // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-    // Adres spoza pamięci i nieskończona liczba MF dają zero: bargraf ma być pusty, a nie przerwać budowę ekranu.
+    // [ERROR HANDLING AND EDGE CASES]
+    // An address outside memory and an infinite MF number give zero: the bargraph is empty and the display build is not stopped.
     private static double ReadAnalog(PlcMemory memory, OperandAddress address)
     {
         if (!memory.Contains(address))

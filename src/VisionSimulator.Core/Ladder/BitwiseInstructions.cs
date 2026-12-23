@@ -1,9 +1,10 @@
 using VisionSimulator.Core.Memory;
+using VisionSimulator.Core.Resources;
 using static VisionSimulator.Core.Ladder.VectorInstructions;
 
 namespace VisionSimulator.Core.Ladder;
 
-/// <summary>Operacje bitowe: AND (402), XOR (404), przesunięcia SHR/SHL (1200/1201) oraz konwersje bity ↔ rejestry (1206/1207).</summary>
+/// <summary>Bit operations: AND (402), XOR (404), shifts SHR/SHL (1200/1201) and bit ↔ register conversions (1206/1207).</summary>
 internal static class BitwiseInstructions
 {
     public static IEnumerable<InstructionDefinition> Definitions()
@@ -28,9 +29,9 @@ internal static class BitwiseInstructions
             execution.WriteLong(element, operands[2], operation(execution.ReadLong(operands[0]), execution.ReadLong(operands[1])));
         });
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Przesunięcie logiczne na surowych bitach słowa 16- lub 32-bitowego (szerokość z typu źródła, dla stałej z typu
-    // celu). Czwarty operand dostaje ostatni wysunięty bit; dla 0 bitów i przesunięcia ponad szerokość jest to 0.
+    // [ALGORITHM AND MATH]
+    // Logical shift on the raw bits of a 16-bit or 32-bit word (width from the source type, for a constant from the
+    // target type). The fourth operand receives the last bit shifted out; for 0 bits and a shift beyond the width it is 0.
     private static InstructionDefinition Shift(int opcode, string name, bool left) =>
         new(opcode, name, InstructionRole.Action, InstructionRegistry.ValueBlockWidth, Action: (element, execution, power) =>
         {
@@ -45,7 +46,7 @@ internal static class BitwiseInstructions
             var shift = execution.ReadLong(operands[1]);
             if (shift < 0)
             {
-                execution.ReportAnomaly(element, "przesunięcie o ujemną liczbę bitów");
+                execution.ReportAnomaly(element, CoreText.Ladder_NegativeShift);
                 return;
             }
 
@@ -80,7 +81,7 @@ internal static class BitwiseInstructions
             execution.WriteBit(element, operands[3], carry);
         });
 
-    // Operandy: 0 = pierwszy bit, 1 = pierwszy rejestr, 2 = liczba bitów. LSB pierwszy.
+    // Operands: 0 = first bit, 1 = first register, 2 = number of bits. LSB first.
     private static void BitsToNumbers(CompiledElement element, LadderExecution execution, bool power)
     {
         if (!power || !HasOperands(element, execution, 3))
@@ -99,7 +100,7 @@ internal static class BitwiseInstructions
         var width = target.IsMemory ? RegisterBytes.Size(target.Address.Type) * 8 : 0;
         if (width == 0)
         {
-            execution.ReportAnomaly(element, "konwersja bitów wymaga rejestru docelowego");
+            execution.ReportAnomaly(element, CoreText.Ladder_BitsNeedTargetRegister);
             return;
         }
 
@@ -124,7 +125,7 @@ internal static class BitwiseInstructions
         }
     }
 
-    // Operandy: 0 = pierwszy rejestr albo stała (jedna wartość 32-bitowa), 1 = pierwszy bit, 2 = liczba bitów.
+    // Operands: 0 = first register or a constant (one 32-bit value), 1 = first bit, 2 = number of bits.
     private static void NumbersToBits(CompiledElement element, LadderExecution execution, bool power)
     {
         if (!power || !HasOperands(element, execution, 3))
@@ -148,7 +149,7 @@ internal static class BitwiseInstructions
             width = RegisterBytes.Size(source.Address.Type) * 8;
             if (width == 0)
             {
-                execution.ReportAnomaly(element, "konwersja na bity wymaga rejestru źródłowego");
+                execution.ReportAnomaly(element, CoreText.Ladder_BitsNeedSourceRegister);
                 return;
             }
 
@@ -180,7 +181,7 @@ internal static class BitwiseInstructions
         if (start.IsMemory && !start.Address.Type.IsBit())
         {
             first = default;
-            execution.ReportAnomaly(element, "konwersja wymaga operandów bitowych");
+            execution.ReportAnomaly(element, CoreText.Ladder_BitsNeedBitOperands);
             return false;
         }
 

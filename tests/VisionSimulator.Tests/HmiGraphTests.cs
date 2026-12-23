@@ -5,10 +5,10 @@ using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Tests;
 
-/// <summary>Testy bargrafu, wykresu trendu i zapisu próbek na danych syntetycznych.</summary>
+/// <summary>Tests of the bar graph, trend chart and sample recording on synthetic data.</summary>
 public sealed class HmiGraphTests
 {
-    // Kody typów operandów VisiLogic (VisiLogicOperandCodes): 1 = MB, 3 = MI, 37 = stała.
+    // VisiLogic operand type codes (VisiLogicOperandCodes): 1 = MB, 3 = MI, 37 = constant.
     private const int CodeMb = 1;
     private const int CodeMi = 3;
     private const int CodeConstant = 37;
@@ -17,7 +17,7 @@ public sealed class HmiGraphTests
     private const int HideBit = 30;
     private const int FrontRegister = 20;
 
-    // Paleta testowa: 0 = czerwony, 1 = zielony, 2 = niebieski, 3 = biały (wpis: B, G, R, numer).
+    // Test palette: 0 = red, 1 = green, 2 = blue, 3 = white (entry: B, G, R, number).
     private const uint Red = 0xFFFF0000;
     private const uint Green = 0xFF00FF00;
     private const uint Blue = 0xFF0000FF;
@@ -51,7 +51,7 @@ public sealed class HmiGraphTests
         var element = new HmiElement(
             1, 5, varType, "", 0, 0, 100, 60, 0, 3, CodeMi, operand, HmiElement.DefaultTouchOperandType, -1, -1, true, 0, style);
         var palette = HmiPalette.Parse([0, 0, 255, 0, 0, 255, 0, 1, 255, 0, 0, 2, 255, 255, 255, 3]);
-        return HmiScreenBuilder.Build(new HmiDisplay(1, "Ekran", 0, [element], []), memory, palette, trends: trends).Items[0];
+        return HmiScreenBuilder.Build(new HmiDisplay(1, "Display", 0, [element], []), memory, palette, trends: trends).Items[0];
     }
 
     private static TrendRecorder NewRecorder()

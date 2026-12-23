@@ -4,7 +4,7 @@ using static VisionSimulator.Tests.LadderTestKit;
 
 namespace VisionSimulator.Tests;
 
-/// <summary>Testy bloków matematycznych i konwersji BCD.</summary>
+/// <summary>Tests of math blocks and BCD conversion.</summary>
 public sealed class MathInstructionTests
 {
     private static ElementOperand Mi(int index) => Mem(OperandType.MI, index);

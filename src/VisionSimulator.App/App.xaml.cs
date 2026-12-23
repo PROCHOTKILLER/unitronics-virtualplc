@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using Microsoft.Extensions.Configuration;
@@ -10,11 +11,13 @@ using VisionSimulator.App.ViewModels;
 using VisionSimulator.Core.Engine;
 using VisionSimulator.Core.Hmi;
 using VisionSimulator.Core.Ladder;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Memory;
 using VisionSimulator.Core.Modbus;
 using VisionSimulator.Core.Pcom;
 using VisionSimulator.Core.Profile;
 using VisionSimulator.Core.Project;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.App;
 
@@ -24,15 +27,18 @@ public partial class App : Application
 
     private IHost? _host;
 
-    protected override async void OnStartup(StartupEventArgs e)
+    // [WARNINGS AND CONSEQUENCES]
+    // This method must stay synchronous. The UI culture set inside an async method is restored to the previous one when
+    // the method returns to its caller, so the UI thread would keep the system language. Asynchronous work is in RunAsync.
+    protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
-        // [ARCHITEKTURA I ADR]
-        // Generic Host daje DI, konfigurację i logowanie. Kolejność źródeł (późniejsze wygrywa): appsettings.json ->
-        // appsettings.Local.json -> zmienne środowiskowe -> argumenty wiersza poleceń (dodane ponownie na końcu, bo
-        // host czyta je przed appsettings.Local.json). ContentRoot = katalog exe, aby konfiguracja działała
-        // niezależnie od katalogu startowego.
+        // [ARCHITECTURE AND ADR]
+        // Generic Host provides DI, configuration and logging. Source order (the later one wins): appsettings.json ->
+        // appsettings.Local.json -> environment variables -> command-line arguments (added again at the end, because
+        // the host reads them before appsettings.Local.json). ContentRoot = exe folder, so the configuration works
+        // regardless of the startup folder.
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
         {
             Args = e.Args,
@@ -47,22 +53,24 @@ public partial class App : Application
         builder.Services.Configure<VisiLogicDatabaseOptions>(builder.Configuration.GetSection(VisiLogicDatabaseOptions.SectionName));
         builder.Services.Configure<SimulationOptions>(builder.Configuration.GetSection(SimulationOptions.SectionName));
 
-        // [ARCHITEKTURA I ADR]
-        // Układ pamięci pochodzi z profilu projektu (Simulation:ProfilePath), więc profil jest wczytywany przed Build().
-        // Błędny profil nie blokuje startu — StartupProfile wraca do V350, a przyczyna trafia do dziennika.
         var simulation = builder.Configuration.GetSection(SimulationOptions.SectionName).Get<SimulationOptions>() ?? new SimulationOptions();
+        var languageMessages = ApplyLanguage(e.Args, simulation.Language);
+
+        // [ARCHITECTURE AND ADR]
+        // The memory layout comes from the project profile (Simulation:ProfilePath), so the profile is loaded before Build().
+        // A wrong profile does not block the start: StartupProfile falls back to V350 and the reason goes to the log.
         var startupProfile = StartupProfile.Resolve(simulation.ProfilePath, AppContext.BaseDirectory);
         builder.Services.AddSingleton(startupProfile);
         builder.Services.AddSingleton(startupProfile.Layout);
         builder.Services.AddSingleton<PlcMemory>();
 
-        // [ARCHITEKTURA I ADR]
-        // Kolejność rejestracji IScanStep = kolejność wykonania w skanie (PlcEngine pobiera GetServices<IScanStep>()):
-        // symulacja obiektu (wejścia z wyjść poprzedniego skanu) -> wejścia od klientów Modbus -> wirtualne wejścia
-        // użytkownika -> wymuszenia wejść -> bity systemowe -> zegar (SI 30–38) -> numer ekranu HMI (SI 252/251) -> drabinka ->
-        // wymuszenia wyjść -> odświeżenie tekstów ASCII -> próbki trendów -> skoki ekranów HMI. Każdy kolejny etap wejść
-        // ma pierwszeństwo przed poprzednim: profil, Modbus, ustawienie ręczne, wymuszenie; kroki HMI na końcu widzą
-        // wartości po drabince i wymuszeniach.
+        // [ARCHITECTURE AND ADR]
+        // The registration order of IScanStep is the execution order in the scan (PlcEngine takes GetServices<IScanStep>()):
+        // plant simulation (inputs from the outputs of the previous scan) -> inputs from Modbus clients -> virtual inputs
+        // of the user -> input forces -> system bits -> clock (SI 30–38) -> HMI display number (SI 252/251) -> ladder ->
+        // output forces -> ASCII text refresh -> trend samples -> HMI display jumps. Every next input stage has priority
+        // over the previous one: profile, Modbus, manual setting, force; the HMI steps at the end see the values after
+        // the ladder and the forces.
         builder.Services.AddSingleton<PlantSimulationStep>();
         builder.Services.AddSingleton<VirtualInputs>();
         builder.Services.AddSingleton(sp => new ModbusInputs(
@@ -93,8 +101,8 @@ public partial class App : Application
         builder.Services.AddSingleton<IScanStep>(sp => sp.GetRequiredService<HmiJumpStep>());
         builder.Services.AddSingleton(sp => new PlcEngine(sp.GetRequiredService<PlcMemory>(), sp.GetServices<IScanStep>()));
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Interwał skanu z konfiguracji (domyślnie 25 ms, typowo dla V350), co najmniej 1 ms.
+        // [INTENT AND RATIONALE]
+        // Scan interval from the configuration (25 ms by default, typical for V350), at least 1 ms.
         builder.Services.AddSingleton(sp => new ScanLoop(
             sp.GetRequiredService<PlcEngine>(),
             TimeSpan.FromMilliseconds(Math.Max(1, sp.GetRequiredService<IOptions<SimulationOptions>>().Value.ScanIntervalMs))));
@@ -131,23 +139,30 @@ public partial class App : Application
         }
 
         var log = _host.Services.GetRequiredService<SimulatorLog>();
-        foreach (var message in startupProfile.Messages)
+        foreach (var message in languageMessages.Concat(startupProfile.Messages))
         {
             log.Add(message);
         }
 
-        await _host.StartAsync();
+        RunAsync(_host, simulation);
+    }
 
-        var window = _host.Services.GetRequiredService<MainWindow>();
+    /// <summary>Starts the services, shows the window and loads the startup project; an exception ends the program.</summary>
+    private async void RunAsync(IHost host, SimulationOptions simulation)
+    {
+        await host.StartAsync();
+
+        var window = host.Services.GetRequiredService<MainWindow>();
         MainWindow = window;
         window.Show();
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Projekt wczytujemy po pokazaniu okna: odczyt bazy trwa kilka sekund, a błąd ma być widoczny w oknie.
+        // [INTENT AND RATIONALE]
+        // The project is loaded after the window is shown: reading the database takes a few seconds, and an error
+        // must be visible in the window.
         if (!string.IsNullOrWhiteSpace(simulation.ProjectPath))
         {
             var projectPath = Path.GetFullPath(simulation.ProjectPath.Trim(), AppContext.BaseDirectory);
-            await _host.Services.GetRequiredService<MainViewModel>().LoadStartupProjectAsync(projectPath, simulation.RunOnStart);
+            await host.Services.GetRequiredService<MainViewModel>().LoadStartupProjectAsync(projectPath, simulation.RunOnStart);
         }
     }
 
@@ -155,20 +170,42 @@ public partial class App : Application
     {
         if (_host is { } host)
         {
-            // [OSTRZEŻENIA I KONSEKWENCJE]
-            // Po powrocie z OnExit proces się kończy, więc na zatrzymanie skanu i zapis pamięci podtrzymywanej trzeba
-            // tu poczekać. Task.Run omija kontekst UI, na którym oczekiwanie zakleszczyłoby kontynuacje await.
+            // [WARNINGS AND CONSEQUENCES]
+            // The process ends after OnExit returns, so stopping the scan and saving the retained memory must be awaited
+            // here. Task.Run avoids the UI context, on which waiting would deadlock the await continuations.
             try
             {
                 Task.Run(() => ShutDownAsync(host)).Wait(ShutdownLimit);
             }
             catch (AggregateException ex)
             {
-                Trace.TraceError($"Zamykanie: {ex.GetBaseException().Message}");
+                Trace.TraceError($"Shutdown: {ex.GetBaseException().Message}");
             }
         }
 
         base.OnExit(e);
+    }
+
+    /// <summary>Selects the interface language and returns log messages about unsupported values.</summary>
+    private static List<string> ApplyLanguage(string[] args, string? configured)
+    {
+        // [WARNINGS AND CONSEQUENCES]
+        // "--lang" is read from the command line alone. The joined configuration would also return the LANG variable,
+        // which many tools set globally (e.g. "en_US.UTF-8").
+        var commandLine = new ConfigurationBuilder().AddCommandLine(args).Build();
+        var selection = UiLanguage.Resolve(
+            [
+                new UiLanguageSource("--lang", commandLine["lang"]),
+                new UiLanguageSource(UiLanguage.EnvironmentVariable, Environment.GetEnvironmentVariable(UiLanguage.EnvironmentVariable)),
+                new UiLanguageSource($"{SimulationOptions.SectionName}:{nameof(SimulationOptions.Language)}", configured),
+            ],
+            CultureInfo.CurrentUICulture);
+
+        var applied = UiLanguage.Apply(selection.Code);
+        var available = string.Join(", ", UiLanguage.Supported);
+        return selection.Rejected
+            .Select(source => TextFormat.Format(AppText.Language_Unsupported, source.Value, source.Name, applied, available))
+            .ToList();
     }
 
     private static async Task ShutDownAsync(IHost host)
@@ -179,8 +216,8 @@ public partial class App : Application
         }
         finally
         {
-            // [ARCHITEKTURA I ADR]
-            // ScanLoop ma tylko DisposeAsync, a synchroniczne Dispose kontenera kończy się wtedy wyjątkiem.
+            // [ARCHITECTURE AND ADR]
+            // ScanLoop has only DisposeAsync, and a synchronous Dispose of the container then throws an exception.
             if (host is IAsyncDisposable disposable)
             {
                 await disposable.DisposeAsync().ConfigureAwait(false);

@@ -3,18 +3,19 @@ using VisionSimulator.Core.Memory;
 namespace VisionSimulator.Core.Engine;
 
 /// <summary>
-/// Wirtualne wejścia sterownika: stany wejść cyfrowych i wartości rejestrów wejść analogowych ustawione przez
-/// użytkownika, nakładane na pamięć w każdym skanie (odpowiednik przełącznika lub zadajnika na zaciskach).
+/// Virtual inputs of the controller: states of digital inputs and values of analog input registers set by the
+/// user, applied to memory in every scan (the equivalent of a switch or a signal source on the terminals).
 /// </summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Etap skanu po symulacji obiektu, a przed wymuszeniami: wejście ustawione ręcznie ma pierwszeństwo przed profilem,
-/// a wymuszenie z <see cref="ForceTable"/> przed nim. Wejście niezajęte zostaje przy wartości z profilu, PCOM lub LAD.
-/// Ustawienie przeżywa RESET jak przełącznik fizyczny — po wyczyszczeniu pamięci wywołaj <see cref="Reapply"/>.
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// Stan chroni wyłącznie <see cref="PlcMemory.SyncRoot"/> (blokada wielowejściowa), więc metody można wołać także
-/// z zajętą blokadą pamięci. <see cref="Changed"/> bywa zgłaszane z wątku skanu przy zajętej blokadzie — odbiorca
-/// nie może czekać na inny wątek.
+/// [ARCHITECTURE AND ADR]
+/// A scan step after the plant simulation and before the forces: a manually set input takes precedence over the profile,
+/// and a force from <see cref="ForceTable"/> takes precedence over it. An input that is not held keeps the value from the
+/// profile, PCOM or LAD. A setting survives RESET like a physical switch; after clearing the memory call
+/// <see cref="Reapply"/>.
+/// [WARNINGS AND CONSEQUENCES]
+/// The state is protected only by <see cref="PlcMemory.SyncRoot"/> (a reentrant lock), so the methods can also be called
+/// while the memory lock is held. <see cref="Changed"/> may be raised from the scan thread while the lock is held;
+/// the receiver must not wait for another thread.
 /// </remarks>
 public sealed class VirtualInputs : IScanStep
 {
@@ -27,16 +28,16 @@ public sealed class VirtualInputs : IScanStep
         _memory = memory;
     }
 
-    /// <summary>Zdarzenie zmiany zestawu ustawionych wejść lub ich wartości.</summary>
+    /// <summary>Event raised when the set of held inputs or their values change.</summary>
     public event EventHandler? Changed;
 
-    /// <summary>Czy adres może być wejściem wirtualnym: bit I albo rejestr całkowity (wartość wejścia analogowego).</summary>
+    /// <summary>Whether the address can be a virtual input: an I bit or an integer register (analog input value).</summary>
     public static bool IsSupported(OperandAddress address) =>
         address.Type == OperandType.I
         || (!address.Type.IsBit() && !address.Type.IsTimerOrCounter() && address.Type != OperandType.MF);
 
-    /// <summary>Ustawia wejście i trzyma wartość do zwolnienia; bit: 0 lub 1. Zapis do pamięci następuje od razu.</summary>
-    /// <returns>False, gdy adres jest poza układem pamięci sterownika.</returns>
+    /// <summary>Sets an input and holds the value until release; a bit: 0 or 1. The value is written to memory at once.</summary>
+    /// <returns>False when the address is outside the controller memory layout.</returns>
     public bool Set(OperandAddress address, long value)
     {
         RequireSupported(address);
@@ -55,7 +56,7 @@ public sealed class VirtualInputs : IScanStep
         return true;
     }
 
-    /// <summary>Zwalnia wejście; ostatnia wartość zostaje w pamięci do zmiany przez profil, PCOM lub LAD.</summary>
+    /// <summary>Releases an input; the last value stays in memory until the profile, PCOM or LAD changes it.</summary>
     public bool Release(OperandAddress address)
     {
         bool removed;
@@ -72,7 +73,7 @@ public sealed class VirtualInputs : IScanStep
         return removed;
     }
 
-    /// <summary>Zwalnia wszystkie wejścia.</summary>
+    /// <summary>Releases all inputs.</summary>
     public void ReleaseAll()
     {
         bool any;
@@ -88,13 +89,13 @@ public sealed class VirtualInputs : IScanStep
         }
     }
 
-    /// <summary>Naciska przycisk chwilowy: odwraca stan wejścia I na czas trzymania (działa też dla styku NC).</summary>
-    /// <returns>False, gdy adres jest poza układem pamięci sterownika.</returns>
+    /// <summary>Presses a momentary button: inverts the state of the I input while held (also works for an NC contact).</summary>
+    /// <returns>False when the address is outside the controller memory layout.</returns>
     public bool BeginPulse(OperandAddress input)
     {
         if (input.Type != OperandType.I)
         {
-            throw new ArgumentException($"{input} nie jest wejściem cyfrowym.", nameof(input));
+            throw new ArgumentException($"{input} is not a digital input.", nameof(input));
         }
 
         lock (_memory.SyncRoot)
@@ -104,8 +105,8 @@ public sealed class VirtualInputs : IScanStep
                 return false;
             }
 
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Ponowne naciśnięcie przed końcem poprzedniego impulsu zachowuje stan sprzed pierwszego naciśnięcia.
+            // [ERROR HANDLING AND EDGE CASES]
+            // A new press before the previous pulse has ended keeps the state from before the first press.
             Pulse pulse;
             if (_entries.TryGetValue(input, out var existing))
             {
@@ -125,9 +126,9 @@ public sealed class VirtualInputs : IScanStep
         return true;
     }
 
-    /// <summary>Zwalnia przycisk chwilowy: wraca stan sprzed naciśnięcia.</summary>
-    /// <param name="input">Wejście naciśnięte przez <see cref="BeginPulse"/>.</param>
-    /// <param name="isRunning">Sterownik w RUN — impuls kończy się dopiero po skanie, który go odczytał.</param>
+    /// <summary>Releases a momentary button: the state from before the press returns.</summary>
+    /// <param name="input">The input pressed by <see cref="BeginPulse"/>.</param>
+    /// <param name="isRunning">The controller is in RUN; the pulse ends only after the scan that has read it.</param>
     public void EndPulse(OperandAddress input, bool isRunning)
     {
         lock (_memory.SyncRoot)
@@ -137,9 +138,9 @@ public sealed class VirtualInputs : IScanStep
                 return;
             }
 
-            // [INTENCJA I POWÓD DZIAŁANIA]
-            // Klik krótszy niż skan zginąłby bez śladu, więc w RUN zwolnienie czeka na pierwszy skan z naciśnięciem.
-            // W STOP skanu nie ma: stan wraca od razu, inaczej wejście wyglądałoby na zablokowane.
+            // [INTENT AND RATIONALE]
+            // A click shorter than a scan would be lost without trace, so in RUN the release waits for the first scan
+            // with the press. In STOP there is no scan: the state returns at once, otherwise the input would look stuck.
             if (isRunning && !entry.IsScanned)
             {
                 entry.IsPulseEnding = true;
@@ -152,7 +153,7 @@ public sealed class VirtualInputs : IScanStep
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Zapisuje ustawione wejścia do pamięci; wołać po jej wyczyszczeniu (RESET).</summary>
+    /// <summary>Writes the held inputs to memory; call it after the memory has been cleared (RESET).</summary>
     public void Reapply()
     {
         lock (_memory.SyncRoot)
@@ -164,7 +165,7 @@ public sealed class VirtualInputs : IScanStep
         }
     }
 
-    /// <summary>Kopia ustawionych wejść (bity jako 0 lub 1), niezależna od dalszych zmian.</summary>
+    /// <summary>A copy of the held inputs (bits as 0 or 1), independent of later changes.</summary>
     public IReadOnlyDictionary<OperandAddress, long> Snapshot()
     {
         lock (_memory.SyncRoot)
@@ -173,7 +174,7 @@ public sealed class VirtualInputs : IScanStep
         }
     }
 
-    /// <summary>Czy wejście jest ustawione ręcznie.</summary>
+    /// <summary>Whether the input is set manually.</summary>
     public bool IsHeld(OperandAddress address)
     {
         lock (_memory.SyncRoot)
@@ -251,7 +252,7 @@ public sealed class VirtualInputs : IScanStep
     {
         if (!IsSupported(address))
         {
-            throw new ArgumentException($"{address} nie może być wejściem wirtualnym (dozwolone: I oraz rejestry całkowite).", nameof(address));
+            throw new ArgumentException($"{address} cannot be a virtual input (allowed: I and integer registers).", nameof(address));
         }
     }
 
@@ -263,7 +264,7 @@ public sealed class VirtualInputs : IScanStep
 
         public Pulse? Pulse { get; init; }
 
-        /// <summary>Skan nałożył już tę wartość, więc program ją odczytał.</summary>
+        /// <summary>A scan has already applied this value, so the program has read it.</summary>
         public bool IsScanned { get; set; }
 
         public bool IsPulseEnding { get; set; }

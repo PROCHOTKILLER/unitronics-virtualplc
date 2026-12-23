@@ -15,14 +15,16 @@ using VisionSimulator.Core.Compatibility;
 using VisionSimulator.Core.Engine;
 using VisionSimulator.Core.Hmi;
 using VisionSimulator.Core.Ladder;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Modbus;
 using VisionSimulator.Core.Pcom;
 using VisionSimulator.Core.Profile;
 using VisionSimulator.Core.Project;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.App.ViewModels;
 
-/// <summary>Wiersz tabeli podprogramów w oknie głównym.</summary>
+/// <summary>Row of the subroutine table in the main window.</summary>
 public sealed record SubroutineRow(int Id, string Name, int Rungs, int Elements);
 
 public sealed partial class MainViewModel : ObservableObject
@@ -87,7 +89,7 @@ public sealed partial class MainViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(TogglePowerCommand))]
     private bool _isLoading;
 
-    /// <summary>Zasilanie sterownika wyłączone przyciskiem „Zanik zasilania”.</summary>
+    /// <summary>Controller power switched off with the power failure button.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PowerButtonText))]
     [NotifyCanExecuteChangedFor(nameof(LoadProjectCommand))]
@@ -96,7 +98,7 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _isPowerOff;
 
     [ObservableProperty]
-    private string _projectSummary = "Brak wczytanego projektu.";
+    private string _projectSummary = AppText.Project_NotLoaded;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ExportSchemaCommand))]
@@ -110,10 +112,10 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _isProfileLoaded;
 
     [ObservableProperty]
-    private string _projectTabTitle = "Projekt";
+    private string _projectTabTitle = AppText.Tab_Project;
 
     [ObservableProperty]
-    private string _issuesSummary = "Wczytaj projekt, aby sprawdzić, czego symulator w nim nie obsługuje.";
+    private string _issuesSummary = AppText.Project_IssuesPrompt;
 
     public MainViewModel(
         PlcEngine engine,
@@ -183,12 +185,12 @@ public sealed partial class MainViewModel : ObservableObject
         RefreshProviderState();
         RefreshProfileSummary();
 
-        // [OSTRZEŻENIA I KONSEKWENCJE]
-        // ControlRequested przychodzi z wątków puli (klient PCOM); polecenia Run/Stop/Reset/Restart wykonujemy na wątku UI.
+        // [WARNINGS AND CONSEQUENCES]
+        // ControlRequested comes from pool threads (PCOM client); Run/Stop/Reset/Restart commands run on the UI thread.
         _pcom.ControlRequested += OnControlRequested;
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Skan działa na osobnym wątku (ScanLoop); ten timer tylko odświeża widok, krótko trzymając blokadę pamięci.
+        // [INTENT AND RATIONALE]
+        // The scan runs on its own thread (ScanLoop); this timer only refreshes the view, holding the memory lock briefly.
         _uiTimer = new DispatcherTimer(DispatcherPriority.Normal, _dispatcher) { Interval = UiRefreshInterval };
         _uiTimer.Tick += OnUiTick;
         _uiTimer.Start();
@@ -211,7 +213,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public ObservableCollection<string> Warnings { get; } = [];
 
-    /// <summary>Miejsca projektu, które w symulatorze zadziałają inaczej niż w sterowniku.</summary>
+    /// <summary>Places in the project that behave differently in the simulator than in the controller.</summary>
     public ObservableCollection<ProjectIssue> Issues { get; } = [];
 
     [RelayCommand]
@@ -219,7 +221,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (issue is { SubroutineIndex: { } subroutine, RungNumber: { } rung } && !LadderView.ShowRung(subroutine, rung))
         {
-            _log.Add($"Lista braków: program LAD nie jest wczytany, nie można pokazać miejsca „{issue.Location}”.");
+            _log.Add(TextFormat.Format(AppText.Project_IssueNotShown, issue.Location));
         }
     }
 
@@ -233,10 +235,10 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    /// <summary>Wczytuje projekt wskazany w konfiguracji i opcjonalnie przechodzi w RUN.</summary>
+    /// <summary>Loads the project given in the configuration and optionally switches to RUN.</summary>
     /// <remarks>
-    /// [OSTRZEŻENIA I KONSEKWENCJE]
-    /// RUN tylko po udanym wczytaniu: bez projektu wyjścia widoczne dla klienta Modbus nie miałyby programu.
+    /// [WARNINGS AND CONSEQUENCES]
+    /// RUN only after a successful load: without a project, the outputs visible to a Modbus client would have no program.
     /// </remarks>
     public async Task LoadStartupProjectAsync(string path, bool runAfterLoad)
     {
@@ -249,31 +251,29 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task<bool> LoadProjectFileAsync(string path)
     {
         IsLoading = true;
-        ProjectSummary = $"Wczytywanie: {Path.GetFileName(path)}…";
+        ProjectSummary = TextFormat.Format(AppText.Project_Loading, Path.GetFileName(path));
         try
         {
             var project = await _projectReader.ReadAsync(path);
             var restored = await SwitchProjectAsync(project);
-            var memoryState = restored ? "z pamięcią podtrzymywaną z ostatniej sesji" : "z wyzerowaną pamięcią (zimny start)";
-            _log.Add($"Projekt: wczytano '{Path.GetFileName(path)}' {memoryState}.");
+            var memoryState = restored ? AppText.Project_WithRetainedMemory : AppText.Project_WithClearedMemory;
+            _log.Add(TextFormat.Format(AppText.Project_Loaded, Path.GetFileName(path), memoryState));
             return true;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or OleDbException
                                        or PlatformNotSupportedException or UnauthorizedAccessException)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Uszkodzony plik, niepoprawne hasło Jet lub brak providera: komunikat w oknie zamiast zamknięcia aplikacji.
-            // Poprzednio wczytany projekt zostaje bez zmian.
-            ProjectSummary = Project is null ? "Brak wczytanego projektu." : Describe(Project);
+            // [ERROR HANDLING AND EDGE CASES]
+            // A damaged file, a wrong Jet password or a missing provider: a message in the window instead of closing
+            // the application. The previously loaded project is left unchanged.
+            ProjectSummary = Project is null ? AppText.Project_NotLoaded : Describe(Project);
             var hint = ex switch
             {
-                OleDbException when _isPasswordOverridden =>
-                    " — hasło bazy jest nadpisane w konfiguracji (appsettings.Local.json lub VisiLogicDatabase__Password); " +
-                    "usuń nadpisanie, aby użyć domyślnego hasła VisiLogic.",
-                PlatformNotSupportedException when IsAceMissing => " — użyj przycisku „Zainstaluj ACE…”.",
+                OleDbException when _isPasswordOverridden => AppText.Project_HintPassword,
+                PlatformNotSupportedException when IsAceMissing => AppText.Project_HintAce,
                 _ => string.Empty,
             };
-            var message = $"Błąd wczytywania '{Path.GetFileName(path)}': {ex.Message}{hint}";
+            var message = TextFormat.Format(AppText.Project_LoadError, Path.GetFileName(path), ex.Message, hint);
             Warnings.Insert(0, message);
             _log.Add(message);
             return false;
@@ -294,7 +294,7 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        var path = _fileDialog.PickSchemaReportFile($"{project.ProjectName}-schemat.md");
+        var path = _fileDialog.PickSchemaReportFile($"{project.ProjectName}-schema.md");
         if (path is null)
         {
             return;
@@ -304,13 +304,13 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var report = VisiLogicSchemaReport.Format(project, RuntimeInfo, DateTimeOffset.Now);
             await File.WriteAllTextAsync(path, report, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-            Warnings.Insert(0, $"Zapisano schemat bazy: {path}");
+            Warnings.Insert(0, TextFormat.Format(AppText.Project_SchemaSaved, path));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Plik otwarty w innym programie lub katalog bez prawa zapisu: komunikat zamiast zamknięcia aplikacji.
-            var message = $"Błąd zapisu schematu '{Path.GetFileName(path)}': {ex.Message}";
+            // [ERROR HANDLING AND EDGE CASES]
+            // A file open in another program or a folder without write access: a message instead of closing the application.
+            var message = TextFormat.Format(AppText.Project_SchemaError, Path.GetFileName(path), ex.Message);
             Warnings.Insert(0, message);
             _log.Add(message);
         }
@@ -330,9 +330,10 @@ public sealed partial class MainViewModel : ObservableObject
         var fileName = Path.GetFileName(path);
         try
         {
-            // [ARCHITEKTURA I ADR]
-            // Układ pamięci działającego procesu jest stały (singleton PlcMemory), więc adresy profilu walidujemy
-            // względem niego. Inny układ w profilu działa dopiero po wpisaniu go do Simulation:ProfilePath i restarcie.
+            // [ARCHITECTURE AND ADR]
+            // The memory layout of a running process is fixed (PlcMemory singleton), so profile addresses are validated
+            // against it. A different layout in a profile works only after it is set in Simulation:ProfilePath and the
+            // program is restarted.
             var layout = _engine.Memory.Layout;
             var (plant, layoutDiffers) = await Task.Run(() =>
             {
@@ -345,10 +346,10 @@ public sealed partial class MainViewModel : ObservableObject
             _profilePath = path;
             RefreshProfileSummary();
 
-            var message = $"Profil: wczytano '{fileName}'. {StartupProfile.Describe(plant)}";
+            var message = TextFormat.Format(AppText.Profile_Loaded, fileName, StartupProfile.Describe(plant));
             if (layoutDiffers)
             {
-                message += " | Układ pamięci z profilu różni się od działającego — wpisz ścieżkę do Simulation:ProfilePath i uruchom program ponownie.";
+                message += AppText.Profile_LayoutDiffers;
             }
 
             long scans;
@@ -359,7 +360,7 @@ public sealed partial class MainViewModel : ObservableObject
 
             if (scans > 0 && plant.InitialValues.Count > 0)
             {
-                message += " | Wartości początkowe zostaną zapisane po RESET.";
+                message += AppText.Profile_InitialAfterReset;
             }
 
             Warnings.Insert(0, message);
@@ -367,9 +368,9 @@ public sealed partial class MainViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Błędny profil nie zmienia działającej symulacji obiektu; lista błędów trafia do ostrzeżeń i dziennika.
-            var message = $"Profil: nie wczytano '{fileName}': {ex.Message}";
+            // [ERROR HANDLING AND EDGE CASES]
+            // A wrong profile does not change the running plant simulation; the error list goes to warnings and the log.
+            var message = TextFormat.Format(AppText.Profile_Error, fileName, ex.Message);
             Warnings.Insert(0, message);
             _log.Add(message);
         }
@@ -381,23 +382,25 @@ public sealed partial class MainViewModel : ObservableObject
         _plant.Unload();
         _profilePath = null;
         RefreshProfileSummary();
-        _log.Add("Profil: symulacja obiektu wyłączona.");
+        _log.Add(AppText.Profile_Unloaded);
     }
 
     private void RefreshProfileSummary()
     {
-        var layout = $"układ pamięci: {_engine.Memory.Layout.Model}" +
-                     (_startupProfile.Path is null ? " (domyślny)" : $" (z {Path.GetFileName(_startupProfile.Path)})");
+        var layout = TextFormat.Format(AppText.Profile_Layout, _engine.Memory.Layout.Model) +
+                     (_startupProfile.Path is null
+                         ? AppText.Profile_LayoutDefault
+                         : TextFormat.Format(AppText.Profile_LayoutFrom, Path.GetFileName(_startupProfile.Path)));
         if (_plant.Model is { } model)
         {
             var source = _profilePath ?? _startupProfile.Path;
             var file = source is null ? string.Empty : $"{Path.GetFileName(source)}: ";
-            ProfileSummary = $"Profil: {file}{StartupProfile.Describe(model)} | {layout}";
+            ProfileSummary = TextFormat.Format(AppText.Profile_SummaryLoaded, file, StartupProfile.Describe(model), layout);
             IsProfileLoaded = true;
         }
         else
         {
-            ProfileSummary = $"Profil: symulacja obiektu wyłączona | {layout}";
+            ProfileSummary = TextFormat.Format(AppText.Profile_SummaryOff, layout);
             IsProfileLoaded = false;
         }
     }
@@ -408,9 +411,11 @@ public sealed partial class MainViewModel : ObservableObject
         var installer = AceProviderInstaller.DefaultInstallerPath;
         if (!File.Exists(installer))
         {
-            Warnings.Insert(0,
-                $"Brak instalatora {installer}. Pobierz Microsoft Access Database Engine 2016 Redistributable (x64) " +
-                $"i zapisz plik {AceProviderInstaller.InstallerFileName} w katalogu '{AceProviderInstaller.RedistDirectory}' obok programu.");
+            Warnings.Insert(0, TextFormat.Format(
+                AppText.Ace_InstallerMissing,
+                installer,
+                AceProviderInstaller.InstallerFileName,
+                AceProviderInstaller.RedistDirectory));
             return;
         }
 
@@ -420,20 +425,20 @@ public sealed partial class MainViewModel : ObservableObject
             var (result, exitCode) = await AceProviderInstaller.InstallAsync(installer);
             Warnings.Insert(0, result switch
             {
-                AceInstallResult.Installed => "Zainstalowano Access Database Engine (x64).",
-                AceInstallResult.InstalledRebootRequired => "Zainstalowano Access Database Engine (x64); instalator wymaga ponownego uruchomienia Windows.",
-                _ => $"Instalator Access Database Engine zakończył się błędem (kod {exitCode}).",
+                AceInstallResult.Installed => AppText.Ace_Installed,
+                AceInstallResult.InstalledRebootRequired => AppText.Ace_InstalledReboot,
+                _ => TextFormat.Format(AppText.Ace_Failed, exitCode),
             });
         }
         catch (Win32Exception ex) when (AceProviderInstaller.IsCancelledByUser(ex))
         {
-            Warnings.Insert(0, "Instalacja Access Database Engine anulowana w oknie UAC.");
+            Warnings.Insert(0, AppText.Ace_Cancelled);
         }
         catch (Exception ex) when (ex is InvalidDataException or Win32Exception or IOException or InvalidOperationException)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Podpis inny niż Microsoft, uszkodzony plik lub brak uprawnień: instalator nie jest uruchamiany.
-            Warnings.Insert(0, $"Nie zainstalowano Access Database Engine: {ex.Message}");
+            // [ERROR HANDLING AND EDGE CASES]
+            // A signature other than Microsoft, a damaged file or missing permissions: the installer is not started.
+            Warnings.Insert(0, TextFormat.Format(AppText.Ace_Error, ex.Message));
         }
         finally
         {
@@ -455,14 +460,14 @@ public sealed partial class MainViewModel : ObservableObject
         }
         catch (PlatformNotSupportedException)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Jet wpisany ręcznie w procesie x64: instalacja ACE nie naprawi konfiguracji, przyczynę pokazuje pasek stanu.
+            // [ERROR HANDLING AND EDGE CASES]
+            // Jet set manually in an x64 process: installing ACE does not fix the configuration; the status bar shows why.
             IsAceMissing = false;
         }
 
         if (IsAceMissing)
         {
-            RuntimeInfo += " | provider niezainstalowany";
+            RuntimeInfo += AppText.Runtime_ProviderMissing;
         }
     }
 
@@ -481,7 +486,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private bool CanReset() => !IsPowerOff;
 
-    public string PowerButtonText => IsPowerOff ? "Włącz zasilanie" : "Zanik zasilania";
+    public string PowerButtonText => IsPowerOff ? AppText.Toolbar_PowerOn : AppText.Toolbar_PowerOff;
 
     [RelayCommand(CanExecute = nameof(CanTogglePower))]
     private async Task TogglePowerAsync()
@@ -505,15 +510,15 @@ public sealed partial class MainViewModel : ObservableObject
             _runAfterPowerOn = _engine.State == PlcRunState.Run;
         }
 
-        // [OSTRZEŻENIA I KONSEKWENCJE]
-        // Flaga przed pierwszym await: od tej chwili RUN, RESET i polecenia PCOM są odrzucane, więc nic nie uruchomi
-        // skanu w trakcie wyłączania.
+        // [WARNINGS AND CONSEQUENCES]
+        // The flag is set before the first await: from now on RUN, RESET and PCOM commands are rejected, so nothing
+        // starts the scan while the power is being switched off.
         IsPowerOff = true;
         await _scanLoop.StopAsync();
 
-        // [ARCHITEKTURA I ADR]
-        // Bez zasilania sterownik nie odpowiada na PCOM. Modbus TCP zostaje, bo to łącze do symulacji obiektu
-        // (np. Factory I/O), które w rzeczywistości ma własne zasilanie; wyjścia czyta wtedy jako 0.
+        // [ARCHITECTURE AND ADR]
+        // Without power the controller does not answer PCOM. Modbus TCP stays, because it is the link to the plant
+        // simulation (for example Factory I/O), which has its own supply in reality; it then reads the outputs as 0.
         await _simulatorHost.StopPcomAsync();
         Hmi.PowerOff();
         lock (_engine.Memory.SyncRoot)
@@ -522,7 +527,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         await Task.Run(_retainedMemory.Save);
-        _log.Add("Zasilanie: wyłączone. MB, MI, ML, DW, MF, T i C podtrzymane, pozostałe operandy wyzerowane.");
+        _log.Add(AppText.Power_Off);
         UpdateFromEngine();
     }
 
@@ -542,9 +547,7 @@ public sealed partial class MainViewModel : ObservableObject
             _scanLoop.Start();
         }
 
-        _log.Add(_runAfterPowerOn
-            ? "Zasilanie: włączone, pierwszy skan z SB 2 i zachowaną pamięcią."
-            : "Zasilanie: włączone, sterownik w STOP jak przed zanikiem.");
+        _log.Add(_runAfterPowerOn ? AppText.Power_OnRun : AppText.Power_OnStop);
         UpdateFromEngine();
     }
 
@@ -566,9 +569,9 @@ public sealed partial class MainViewModel : ObservableObject
         UpdateFromEngine();
     }
 
-    // [ARCHITEKTURA I ADR]
-    // Według pomocy VisiLogic inicjalizacja i restart z PCOM uruchamiają program od nowa, więc RUN wraca;
-    // przycisk RESET w oknie nadal zostawia STOP.
+    // [ARCHITECTURE AND ADR]
+    // According to the VisiLogic help, initialization and restart from PCOM start the program anew, so RUN comes back;
+    // the RESET button in the window still leaves STOP.
     private async Task RestartScanAsync(bool initialize)
     {
         bool wasRunning;
@@ -591,8 +594,8 @@ public sealed partial class MainViewModel : ObservableObject
     {
         await _scanLoop.StopAsync();
 
-        // [ARCHITEKTURA I ADR]
-        // Czyszczenie pamięci wymaga tej samej blokady co skan, UI i serwer PCOM.
+        // [ARCHITECTURE AND ADR]
+        // Clearing the memory requires the same lock as the scan, the UI and the PCOM server.
         lock (_engine.Memory.SyncRoot)
         {
             if (keepRetained)
@@ -604,8 +607,8 @@ public sealed partial class MainViewModel : ObservableObject
                 _engine.Reset();
             }
 
-            // [INTENCJA I POWÓD DZIAŁANIA]
-            // Wejścia ustawione ręcznie i przez klienta Modbus działają jak sygnały fizyczne, więc przeżywają RESET.
+            // [INTENT AND RATIONALE]
+            // Inputs set manually and by a Modbus client act like physical signals, so they survive RESET.
             _modbusInputs.Reapply();
             _virtualInputs.Reapply();
         }
@@ -616,16 +619,16 @@ public sealed partial class MainViewModel : ObservableObject
     private void OnControlRequested(object? sender, PcomControlCommand command) =>
         _dispatcher.InvokeAsync<Task>(() => _lastControl = HandleControlAsync(_lastControl, command));
 
-    // [INTENCJA I POWÓD DZIAŁANIA]
-    // Polecenia wykonujemy po kolei: CCS odebrane w trakcie restartu (CCE) musi zadziałać po wznowieniu RUN, a nie przed.
-    // Pole _lastControl jest używane tylko na wątku UI; błąd poprzedniego polecenia nie blokuje następnych.
+    // [INTENT AND RATIONALE]
+    // Commands run one after another: CCS received during a restart (CCE) must act after RUN is resumed, not before.
+    // The _lastControl field is used only on the UI thread; an error of the previous command does not block the next ones.
     private async Task HandleControlAsync(Task previous, PcomControlCommand command)
     {
         await previous.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
 
         if (IsPowerOff)
         {
-            _log.Add($"PCOM: pominięto polecenie {command} — zasilanie sterownika wyłączone.");
+            _log.Add(TextFormat.Format(AppText.Pcom_CommandSkipped, command));
             return;
         }
 
@@ -647,20 +650,20 @@ public sealed partial class MainViewModel : ObservableObject
                     break;
             }
 
-            _log.Add($"PCOM: wykonano polecenie {command}.");
+            _log.Add(TextFormat.Format(AppText.Pcom_CommandExecuted, command));
         }
         catch (ObjectDisposedException)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Polecenie z klienta PCOM dotarło w trakcie zamykania aplikacji — pomijamy je.
+            // [ERROR HANDLING AND EDGE CASES]
+            // A command from a PCOM client arrived while the application was closing; it is skipped.
         }
     }
 
-    // [INTENCJA I POWÓD DZIAŁANIA]
-    // Każdy projekt ma własną pamięć: rejestry poprzedniego (np. punkty skalowania wejść analogowych) nie mogą zostać
-    // w nowym, więc pamięć jest zerowana, a potem wracają wartości zapisane przy ostatniej pracy tego projektu.
-    // W obu przypadkach następny skan jest pierwszym (SB 2); po wczytaniu wraca poprzedni stan RUN.
-    // Zwraca true, gdy pamięć podtrzymywana została odtworzona.
+    // [INTENT AND RATIONALE]
+    // Every project has its own memory: registers of the previous one (for example analog input scaling points) must not
+    // stay in the new one, so the memory is cleared and then the values saved during the last work of this project come
+    // back. In both cases the next scan is the first one (SB 2); after loading, the previous RUN state comes back.
+    // Returns true when the retained memory was restored.
     private async Task<bool> SwitchProjectAsync(VisiLogicProject project)
     {
         bool wasRunning;
@@ -673,9 +676,9 @@ public sealed partial class MainViewModel : ObservableObject
         _retainedMemory.Detach();
         lock (_engine.Memory.SyncRoot)
         {
-            // [OSTRZEŻENIA I KONSEKWENCJE]
-            // Klient Modbus może pisać w trakcie wczytywania, a rejestry poprzedniego projektu są w nowym zwykłą
-            // pamięcią. Pusta mapa zatrzymuje te zapisy do czasu, aż panel I/O zbuduje nową.
+            // [WARNINGS AND CONSEQUENCES]
+            // A Modbus client can write during loading, and the registers of the previous project are ordinary memory in
+            // the new one. An empty map stops these writes until the I/O panel builds a new one.
             _modbusInputs.SetMap(ModbusIoMap.Empty);
             _engine.Reset();
         }
@@ -725,8 +728,8 @@ public sealed partial class MainViewModel : ObservableObject
         LadderView.Reload();
         Hmi.SetProject(project);
 
-        // [ARCHITEKTURA I ADR]
-        // Tabela operandów potrzebuje układu drabinki (miejsca użycia), więc jest budowana po LoadLadder.
+        // [ARCHITECTURE AND ADR]
+        // The operand table needs the ladder layout (places of use), so it is built after LoadLadder.
         Io.SetProject(project, _ladder.GetLayout());
         Operands.SetProject(project, _ladder.GetLayout());
         Forces.SetProject(project);
@@ -743,14 +746,14 @@ public sealed partial class MainViewModel : ObservableObject
 
         if (Issues.Count == 0)
         {
-            ProjectTabTitle = "Projekt";
-            IssuesSummary = "Symulator obsługuje wszystkie elementy drabinki i ekranów tego projektu.";
+            ProjectTabTitle = AppText.Tab_Project;
+            IssuesSummary = AppText.Project_IssuesNone;
             return;
         }
 
-        ProjectTabTitle = string.Create(CultureInfo.CurrentCulture, $"Projekt (braki: {Issues.Count:N0})");
-        IssuesSummary = "Te miejsca zadziałają w symulatorze inaczej niż w sterowniku.";
-        _log.Add($"Projekt: miejsca, które symulator obsługuje inaczej niż sterownik: {Issues.Count} (zakładka „Projekt”).");
+        ProjectTabTitle = string.Format(CultureInfo.CurrentCulture, AppText.Tab_ProjectIssues, Issues.Count);
+        IssuesSummary = AppText.Project_IssuesFound;
+        _log.Add(TextFormat.Format(AppText.Project_IssuesLogged, Issues.Count));
     }
 
     private void LoadLadder(VisiLogicProject project)
@@ -762,10 +765,10 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IndexOutOfRangeException
                                        or KeyNotFoundException or ArithmeticException or InvalidCastException or FormatException)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Kompilacja drabinki nie powiodła się: program LAD zostaje wyładowany, a ekrany HMI nadal działają.
+            // [ERROR HANDLING AND EDGE CASES]
+            // Ladder compilation failed: the LAD program is unloaded, and the HMI displays still work.
             _ladder.Unload();
-            var message = $"Nie wczytano programu LAD: {ex.Message}";
+            var message = TextFormat.Format(AppText.Project_LadderError, ex.Message);
             Warnings.Add(message);
             _log.Add(message);
             return;
@@ -779,10 +782,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     private static string Describe(VisiLogicProject project)
     {
-        var modules = project.Modules.Count == 0 ? "brak" : string.Join(", ", project.Modules.Select(m => m.Model));
+        var modules = project.Modules.Count == 0 ? AppText.Common_None : string.Join(", ", project.Modules.Select(m => m.Model));
         return string.Format(
             CultureInfo.CurrentCulture,
-            "{0} | sterownik: {1} | moduły: {2} | podprogramy: {3:N0}, rungi: {4:N0}, elementy LAD: {5:N0} | operandy z opisem: {6:N0} | ekrany HMI: {7:N0}",
+            AppText.Project_Summary,
             project.ProjectName,
             project.ControllerModel.Length == 0 ? "?" : project.ControllerModel,
             modules,
@@ -797,17 +800,17 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var architecture = RuntimeInformation.ProcessArchitecture;
 
-        // [OSTRZEŻENIA I KONSEKWENCJE]
-        // Pokazujemy wyłącznie źródło hasła, nigdy jego treść ani długość.
-        var password = database.IsPasswordOverridden ? "hasło: z konfiguracji" : "hasło: domyślne VisiLogic";
+        // [WARNINGS AND CONSEQUENCES]
+        // Only the password source is shown, never its content or length.
+        var password = database.IsPasswordOverridden ? AppText.Runtime_PasswordConfigured : AppText.Runtime_PasswordDefault;
         try
         {
             return $"{architecture} | {database.ResolveProvider()} | {password}";
         }
         catch (PlatformNotSupportedException ex)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Provider Jet ustawiony ręcznie w procesie x64: aplikacja startuje, a pasek stanu wskazuje przyczynę.
+            // [ERROR HANDLING AND EDGE CASES]
+            // The Jet provider set manually in an x64 process: the application starts and the status bar shows the cause.
             return $"{architecture} | {ex.Message} | {password}";
         }
     }
@@ -824,9 +827,9 @@ public sealed partial class MainViewModel : ObservableObject
         LadderSubroutineState? ladder;
         IoPanelSnapshot? io;
 
-        // [OPTYMALIZACJA WYDAJNOŚCI (PERFORMANCE)]
-        // Pod blokadą tylko odczyt danych do struktur pośrednich; wszystkie zapisy właściwości UI poza nią,
-        // aby wątek skanu nie czekał na interfejs.
+        // [PERFORMANCE]
+        // Under the lock the data is only read into intermediate structures; all UI property writes happen outside of it,
+        // so that the scan thread does not wait for the interface.
         lock (_engine.Memory.SyncRoot)
         {
             scans = _engine.ScanCount;
@@ -854,10 +857,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     private static string DescribeServer(string name, ServerState state, IPEndPoint? endPoint, int clients) => state switch
     {
-        ServerState.Disabled => $"{name}: wyłączony",
-        ServerState.Failed => $"{name}: błąd",
+        ServerState.Disabled => TextFormat.Format(AppText.Server_Disabled, name),
+        ServerState.Failed => TextFormat.Format(AppText.Server_Failed, name),
         ServerState.Running when endPoint is not null =>
-            string.Create(CultureInfo.InvariantCulture, $"{name}: {endPoint} | klienci: {clients}"),
-        _ => $"{name}: zatrzymany",
+            TextFormat.Format(AppText.Server_Running, name, endPoint, clients),
+        _ => TextFormat.Format(AppText.Server_Stopped, name),
     };
 }

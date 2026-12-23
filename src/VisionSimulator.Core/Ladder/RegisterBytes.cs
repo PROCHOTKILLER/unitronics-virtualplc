@@ -1,13 +1,14 @@
 using VisionSimulator.Core.Memory;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Ladder;
 
-/// <summary>Surowe bity i bajty rejestrów: 2 bajty dla MI/SI/XI, 4 dla rejestrów 32-bitowych i MF, kolejność little-endian.</summary>
+/// <summary>Raw bits and bytes of registers: 2 bytes for MI/SI/XI, 4 for 32-bit registers and MF, little-endian order.</summary>
 internal static class RegisterBytes
 {
     private const int BitsPerByte = 8;
 
-    /// <summary>Liczba bajtów rejestru danego typu; 0, gdy typ nie jest rejestrem.</summary>
+    /// <summary>Number of bytes of a register of the given type; 0 when the type is not a register.</summary>
     public static int Size(OperandType type) => type switch
     {
         OperandType.MI or OperandType.SI or OperandType.XI => 2,
@@ -16,7 +17,7 @@ internal static class RegisterBytes
         _ => 0,
     };
 
-    /// <summary>Bity rejestru bez interpretacji znaku; dla MF zapis IEEE-754.</summary>
+    /// <summary>Register bits without sign interpretation; for MF the IEEE-754 representation.</summary>
     public static uint ReadRaw(PlcMemory memory, OperandAddress address)
     {
         if (address.Type == OperandType.MF)
@@ -28,7 +29,7 @@ internal static class RegisterBytes
         return Size(address.Type) == 2 ? raw & 0xFFFF : raw;
     }
 
-    /// <summary>Zapisuje bity rejestru; szerokość i znak egzekwuje pamięć.</summary>
+    /// <summary>Writes the register bits; the memory enforces the width and the sign.</summary>
     public static void WriteRaw(PlcMemory memory, OperandAddress address, uint raw)
     {
         if (address.Type == OperandType.MF)
@@ -42,8 +43,8 @@ internal static class RegisterBytes
     }
 
     /// <summary>
-    /// Sprawdza cały zakres bajtów zaczynający się w rejestrze „<paramref name="start"/> + <paramref name="offset"/>”
-    /// i zwraca adres bajtowy (liczony od początku obszaru typu) jego pierwszego bajtu.
+    /// Checks the whole byte range starting in the register "<paramref name="start"/> + <paramref name="offset"/>"
+    /// and returns the byte address (counted from the start of the type area) of its first byte.
     /// </summary>
     public static bool TryByteRange(
         CompiledElement element,
@@ -57,7 +58,7 @@ internal static class RegisterBytes
         var size = start.IsMemory ? Size(start.Address.Type) : 0;
         if (size == 0)
         {
-            execution.ReportAnomaly(element, "operacja bajtowa wymaga rejestru");
+            execution.ReportAnomaly(element, CoreText.Ladder_ByteNeedsRegister);
             return false;
         }
 
@@ -71,7 +72,7 @@ internal static class RegisterBytes
             }
         }
 
-        execution.ReportAnomaly(element, "offset wektora poza zakresem pamięci");
+        execution.ReportAnomaly(element, CoreText.Ladder_VectorOffsetOutOfRange);
         return false;
     }
 

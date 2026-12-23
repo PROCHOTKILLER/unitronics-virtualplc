@@ -1,11 +1,12 @@
 using VisionSimulator.Core.Memory;
 using VisionSimulator.Core.Project;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Ladder;
 
 /// <summary>
-/// Adresowanie pośrednie: odczyt MI o numerze z rejestru (1000), odczyt (Vector Load, 1217) i zapis
-/// (Vector Store, 1218) operandu „początek + offset” oraz wspólne pomocniki bloków pracujących na zakresach operandów.
+/// Indirect addressing: reading the MI whose number comes from a register (1000), reading (Vector Load, 1217) and
+/// writing (Vector Store, 1218) the operand "start + offset", and shared helpers of blocks working on operand ranges.
 /// </summary>
 internal static class VectorInstructions
 {
@@ -13,8 +14,9 @@ internal static class VectorInstructions
     public const int LoadOpcode = 1217;
     public const int StoreOpcode = 1218;
 
-    private const string IncompleteOperands = "blok bez kompletu operandów";
-    private const string OutOfRange = "offset wektora poza zakresem pamięci";
+    private static string IncompleteOperands => CoreText.Ladder_IncompleteOperands;
+
+    private static string OutOfRange => CoreText.Ladder_VectorOffsetOutOfRange;
 
     public static IEnumerable<InstructionDefinition> Definitions()
     {
@@ -23,7 +25,7 @@ internal static class VectorInstructions
         yield return new(StoreOpcode, "VSTORE", InstructionRole.Action, InstructionRegistry.NarrowBlockWidth, Action: Store);
     }
 
-    /// <summary>Czy element ma co najmniej <paramref name="count"/> operandów znanego rodzaju; brak = anomalia.</summary>
+    /// <summary>Whether the element has at least <paramref name="count"/> operands of a known kind; if not, it is an anomaly.</summary>
     public static bool HasOperands(CompiledElement element, LadderExecution execution, int count)
     {
         var operands = element.Operands;
@@ -42,8 +44,8 @@ internal static class VectorInstructions
     }
 
     /// <summary>
-    /// Sprawdza cały zakres „<paramref name="start"/> + <paramref name="offset"/>, <paramref name="count"/> operandów”
-    /// przed pierwszym dostępem i zwraca adres pierwszego z nich.
+    /// Checks the whole range "<paramref name="start"/> + <paramref name="offset"/>, <paramref name="count"/> operands"
+    /// before the first access and returns the address of the first of them.
     /// </summary>
     public static bool TryRange(
         CompiledElement element,
@@ -60,9 +62,9 @@ internal static class VectorInstructions
             return false;
         }
 
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Zakres wychodzący poza obszar pamięci (także ujemny): bez odczytu i zapisu, żeby nie zmienić obcego rejestru.
-        // Granice offsetu i długości sprawdzane są przed dodawaniem, więc suma nie może się przepełnić.
+        // [ERROR HANDLING AND EDGE CASES]
+        // A range reaching outside the memory area (also a negative one): no read and no write, so that a foreign register
+        // is not changed. The offset and length limits are checked before the addition, so the sum cannot overflow.
         var capacity = execution.Memory.GetCapacity(start.Address.Type);
         if (offset is < int.MinValue or > int.MaxValue || count is < 0 or > int.MaxValue)
         {
@@ -81,7 +83,7 @@ internal static class VectorInstructions
         return true;
     }
 
-    /// <summary>Adres przesunięty o <paramref name="offset"/> operandów tego samego typu.</summary>
+    /// <summary>The address shifted by <paramref name="offset"/> operands of the same type.</summary>
     public static OperandAddress At(OperandAddress first, int offset) => new(first.Type, first.Index + offset);
 
     public static long ReadInteger(PlcMemory memory, OperandAddress address)
@@ -125,9 +127,9 @@ internal static class VectorInstructions
         }
     }
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Zakresy mogą się nakładać tylko w obrębie jednego typu. Gdy cel leży wyżej niż źródło, kopiujemy od końca,
-    // co daje wynik jak przy kopii przez bufor, bez alokacji w skanie.
+    // [ALGORITHM AND MATH]
+    // Ranges can overlap only within one type. When the target lies above the source, copying starts from the end,
+    // which gives the same result as copying through a buffer, without allocation in the scan.
     public static void CopyRange(PlcMemory memory, OperandAddress source, OperandAddress destination, int count)
     {
         var backwards = source.Type == destination.Type && destination.Index > source.Index;
@@ -146,7 +148,7 @@ internal static class VectorInstructions
         }
     }
 
-    // Rejestry mają najwyżej 32 bity, a rzutowanie NaN lub wartości spoza long daje wynik nieokreślony.
+    // Registers have at most 32 bits, and casting NaN or a value outside long gives an undefined result.
     private static long ToInteger(double value) =>
         double.IsFinite(value) ? (long)Math.Clamp(value, -4_294_967_296.0, 4_294_967_295.0) : 0;
 
@@ -168,9 +170,9 @@ internal static class VectorInstructions
         execution.WriteLong(element, element.Operands[1], value);
     }
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Operandy obu bloków: 0 = początek wektora, 1 = offset. Trzeci to cel odczytu albo wartość do zapisu.
-    // Adres = indeks początku + wartość offsetu, typ operandu taki jak początku wektora.
+    // [ALGORITHM AND MATH]
+    // Operands of both blocks: 0 = start of the vector, 1 = offset. The third is the read target or the value to write.
+    // Address = start index + offset value, the operand type is that of the vector start.
     private static void Load(CompiledElement element, LadderExecution execution, bool power)
     {
         if (power && TryResolve(element, execution, out var item))

@@ -3,10 +3,12 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using VisionSimulator.Core.Localization;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Memory;
 
-/// <summary>Plik pamięci podtrzymywanej (JSON), osobny dla każdej ścieżki projektu.</summary>
+/// <summary>Retained memory file (JSON), separate for each project path.</summary>
 public static class RetainedMemoryStore
 {
     public const long MaxFileBytes = 16L * 1024 * 1024;
@@ -19,20 +21,20 @@ public static class RetainedMemoryStore
         WriteIndented = true,
         RespectNullableAnnotations = true,
 
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Rejestr MF może zawierać NaN lub nieskończoność (np. dzielenie przez 0); bez tej opcji zapis kończy się wyjątkiem.
+        // [ERROR HANDLING AND EDGE CASES]
+        // An MF register can contain NaN or infinity (e.g. division by 0); without this option saving ends with an exception.
         NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
     };
 
-    /// <summary>Ścieżka pliku pamięci dla projektu: nazwa projektu i skrót jego pełnej ścieżki.</summary>
+    /// <summary>Path of the memory file for a project: the project name and a hash of its full path.</summary>
     public static string GetFilePath(string directory, string projectPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
         ArgumentException.ThrowIfNullOrWhiteSpace(projectPath);
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Kopie projektu w różnych katalogach mają często tę samą nazwę, a są osobnymi sterownikami.
-        // Skrót ścieżki rozdziela ich pamięć; wielkość liter pomijamy, bo system plików Windows jej nie rozróżnia.
+        // [INTENT AND RATIONALE]
+        // Project copies in different directories often have the same name, but they are separate controllers.
+        // The path hash separates their memory; letter case is ignored because the Windows file system ignores it.
         var fullPath = Path.GetFullPath(projectPath);
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(fullPath.ToUpperInvariant()));
         var name = new StringBuilder(MaxNameLength);
@@ -55,7 +57,7 @@ public static class RetainedMemoryStore
         return JsonSerializer.Serialize(snapshot, JsonOptions);
     }
 
-    /// <exception cref="InvalidDataException">Treść nie jest poprawną kopią pamięci albo ma nieznaną wersję formatu.</exception>
+    /// <exception cref="InvalidDataException">The content is not a valid memory copy or has an unknown format version.</exception>
     public static RetainedMemorySnapshot Deserialize(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
@@ -67,22 +69,21 @@ public static class RetainedMemoryStore
         }
         catch (JsonException ex)
         {
-            throw new InvalidDataException($"Niepoprawny plik pamięci: {ex.Message}", ex);
+            throw new InvalidDataException(TextFormat.Format(CoreText.Memory_FileInvalid, ex.Message), ex);
         }
 
         if (snapshot is null)
         {
-            throw new InvalidDataException("Plik pamięci jest pusty.");
+            throw new InvalidDataException(CoreText.Memory_FileEmpty);
         }
 
         return snapshot.Format == RetainedMemorySnapshot.CurrentFormat
             ? snapshot
-            : throw new InvalidDataException(
-                $"Nieobsługiwana wersja pliku pamięci: {snapshot.Format.ToString(CultureInfo.InvariantCulture)}.");
+            : throw new InvalidDataException(TextFormat.Format(CoreText.Memory_FileVersion, snapshot.Format));
     }
 
-    /// <summary>Odczytuje kopię pamięci albo zwraca null, gdy plik nie istnieje.</summary>
-    /// <exception cref="InvalidDataException">Plik jest uszkodzony, za duży albo ma nieznaną wersję formatu.</exception>
+    /// <summary>Reads the memory copy or returns null when the file does not exist.</summary>
+    /// <exception cref="InvalidDataException">The file is damaged, too large or has an unknown format version.</exception>
     public static RetainedMemorySnapshot? Load(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -95,10 +96,10 @@ public static class RetainedMemoryStore
 
         return info.Length <= MaxFileBytes
             ? Deserialize(File.ReadAllText(path))
-            : throw new InvalidDataException("Plik pamięci przekracza dozwolony rozmiar.");
+            : throw new InvalidDataException(CoreText.Memory_FileTooLarge);
     }
 
-    /// <summary>Zapisuje treść z <see cref="Serialize"/>; przerwany zapis nie uszkadza poprzedniego pliku.</summary>
+    /// <summary>Saves the content from <see cref="Serialize"/>; an interrupted save does not damage the previous file.</summary>
     public static void Save(string path, string json)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -109,9 +110,9 @@ public static class RetainedMemoryStore
             Directory.CreateDirectory(directory);
         }
 
-        // [OSTRZEŻENIA I KONSEKWENCJE]
-        // Nazwa pliku tymczasowego zawiera numer procesu, bo dwa symulatory mogą mieć otwarty ten sam projekt.
-        // Zostaje wtedy ostatni zapis, ale plik nigdy nie miesza treści obu procesów.
+        // [WARNINGS AND CONSEQUENCES]
+        // The temporary file name contains the process number, because two simulators can have the same project open.
+        // The last save then wins, but the file never mixes the content of both processes.
         var temporary = $"{path}.{Environment.ProcessId.ToString(CultureInfo.InvariantCulture)}.tmp";
         try
         {

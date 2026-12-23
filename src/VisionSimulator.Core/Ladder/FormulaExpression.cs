@@ -1,16 +1,17 @@
 using System.Globalization;
 using System.Text;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Ladder;
 
 /// <summary>
-/// Wyrażenie bloku formuły: dekoder parametrów binarnych, parser tekstu i obliczenie bez zależności od pamięci
-/// sterownika (wartości parametrów przekazuje wywołujący).
+/// Expression of a formula block: decoder of the binary parameters, text parser and evaluation without any dependency
+/// on the controller memory (the caller passes the parameter values).
 /// </summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Parsowanie odbywa się raz, przy kompilacji programu, do zapisu w odwrotnej notacji polskiej. Obliczenie w skanie
-/// nie alokuje pamięci i nie rzuca wyjątków: błędy danych wracają jako tekst anomalii.
+/// [ARCHITECTURE AND ADR]
+/// Parsing happens once, when the program is compiled, into reverse Polish notation. Evaluation in the scan
+/// allocates no memory and throws no exceptions: data errors are returned as anomaly text.
 /// </remarks>
 internal sealed class FormulaExpression
 {
@@ -20,9 +21,6 @@ internal sealed class FormulaExpression
     private const int HeaderLength = 4;
     private const int TagLength = 2;
     private const int OperandEntryLength = 4;
-
-    private const string DivisionByZero = "dzielenie przez zero w formule";
-    private const string NotFinite = "wynik formuły nie jest skończoną liczbą";
 
     private readonly Instruction[] _program;
 
@@ -59,22 +57,26 @@ internal sealed class FormulaExpression
 
     public string Text { get; }
 
-    /// <summary>Nazwy parametrów w kolejności pierwszego wystąpienia w tekście.</summary>
+    /// <summary>Parameter names in the order of their first occurrence in the text.</summary>
     public IReadOnlyList<string> ParameterNames { get; }
 
-    /// <summary>Tekst ma liczbę niecałkowitą albo funkcję o wyniku rzeczywistym — liczymy w double.</summary>
+    /// <summary>The text has a non-integer number or a function with a real result, so the calculation is done in double.</summary>
     public bool RequiresReal { get; }
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Układ parametrów: bajt 0 = 0x64, bajt 2 = długość tekstu L, bajt 3 = liczba operandów n; na końcu tekst ASCII
-    // (L bajtów), znacznik "OP" i n par (typ u16, adres u16). Pozycja "OP" to długość − 4n − 2.
-    /// <summary>Czyta formułę z parametrów binarnych elementu; liczba nazw w tekście musi być równa liczbie operandów.</summary>
+    private static string DivisionByZero => CoreText.Formula_DivisionByZero;
+
+    private static string NotFinite => CoreText.Formula_NotFinite;
+
+    // [ALGORITHM AND MATH]
+    // Parameter layout: byte 0 = 0x64, byte 2 = text length L, byte 3 = number of operands n; at the end the ASCII text
+    // (L bytes), the "OP" marker and n pairs (type u16, address u16). The position of "OP" is length − 4n − 2.
+    /// <summary>Reads a formula from the binary element parameters; the number of names in the text must equal the number of operands.</summary>
     public static bool TryRead(ReadOnlySpan<byte> blob, out FormulaExpression? formula, out string error)
     {
         formula = null;
         if (blob.Length < HeaderLength + TagLength || blob[0] != BlobMarker)
         {
-            error = "brak parametrów formuły lub nieznany ich format";
+            error = CoreText.Formula_NoParameters;
             return false;
         }
 
@@ -84,7 +86,7 @@ internal sealed class FormulaExpression
         var textStart = tag - textLength;
         if (textStart < HeaderLength || blob[tag] != (byte)'O' || blob[tag + 1] != (byte)'P')
         {
-            error = "niespójne długości w parametrach formuły";
+            error = CoreText.Formula_InconsistentLengths;
             return false;
         }
 
@@ -95,7 +97,7 @@ internal sealed class FormulaExpression
 
         if (parsed!.ParameterNames.Count != operandCount)
         {
-            error = "liczba nazw w formule różni się od liczby operandów";
+            error = CoreText.Formula_NameCount;
             return false;
         }
 
@@ -109,7 +111,7 @@ internal sealed class FormulaExpression
         formula = null;
         if (text.Length > MaxTextLength)
         {
-            error = "tekst formuły jest za długi";
+            error = CoreText.Formula_TooLong;
             return false;
         }
 
@@ -125,14 +127,14 @@ internal sealed class FormulaExpression
         return true;
     }
 
-    /// <summary>Obliczenie całkowite (dzielenie całkowite, przepełnienie zawija); false = błąd danych.</summary>
+    /// <summary>Integer evaluation (integer division, overflow wraps around); false = data error.</summary>
     public bool TryEvaluate(ReadOnlySpan<long> parameters, out long result, out string error)
     {
         result = 0;
         error = string.Empty;
         if (RequiresReal || parameters.Length < ParameterNames.Count)
         {
-            error = "formuły nie można policzyć na liczbach całkowitych";
+            error = CoreText.Formula_NotInteger;
             return false;
         }
 
@@ -171,14 +173,14 @@ internal sealed class FormulaExpression
         return true;
     }
 
-    /// <summary>Obliczenie zmiennoprzecinkowe; dzielenie przez zero, NaN i nieskończoność to błąd danych.</summary>
+    /// <summary>Floating-point evaluation; division by zero, NaN and infinity are data errors.</summary>
     public bool TryEvaluate(ReadOnlySpan<double> parameters, out double result, out string error)
     {
         result = 0;
         error = string.Empty;
         if (parameters.Length < ParameterNames.Count)
         {
-            error = "za mało operandów formuły";
+            error = CoreText.Formula_TooFewOperands;
             return false;
         }
 
@@ -253,8 +255,8 @@ internal sealed class FormulaExpression
         _ => double.NaN,
     };
 
-    // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-    // long.MinValue / -1 rzuca OverflowException także w kontekście unchecked, więc dzielenie przez -1 to negacja.
+    // [ERROR HANDLING AND EDGE CASES]
+    // long.MinValue / -1 throws OverflowException also in an unchecked context, so division by -1 is a negation.
     private static bool TryApply(Operation operation, long left, long right, out long result)
     {
         switch (operation)
@@ -284,9 +286,9 @@ internal sealed class FormulaExpression
         }
     }
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Potęgowanie przez podnoszenie do kwadratu (najwyżej 63 kroki). Ujemny wykładnik daje 1/a^n obcięte do
-    // liczby całkowitej, czyli 0 poza podstawą ±1; podstawa 0 to wtedy dzielenie przez zero.
+    // [ALGORITHM AND MATH]
+    // Exponentiation by squaring (at most 63 steps). A negative exponent gives 1/a^n truncated to an integer,
+    // that is 0 except for the base ±1; the base 0 is then a division by zero.
     private static bool TryPower(long value, long exponent, out long result)
     {
         if (exponent < 0)
@@ -317,9 +319,9 @@ internal sealed class FormulaExpression
 
     private readonly record struct Instruction(Operation Operation, long Integer = 0, double Real = 0);
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Zejście rekurencyjne: suma → iloczyn → minus jednoargumentowy → potęga (prawostronnie łączna) → czynnik.
-    // Limit zagnieżdżenia chroni stos wątku przed uszkodzonym plikiem.
+    // [ALGORITHM AND MATH]
+    // Recursive descent: sum → product → unary minus → power (right associative) → factor.
+    // The nesting limit protects the thread stack against a damaged file.
     private sealed class Parser(string text)
     {
         private int _position;
@@ -341,7 +343,7 @@ internal sealed class FormulaExpression
             }
 
             SkipSpaces();
-            return _position == text.Length || Fail("nieoczekiwany znak w formule");
+            return _position == text.Length || Fail(CoreText.Formula_UnexpectedCharacter);
         }
 
         private bool ParseSum()
@@ -412,7 +414,7 @@ internal sealed class FormulaExpression
         {
             if (++_depth > MaxNesting)
             {
-                return Fail("zbyt głęboko zagnieżdżona formuła");
+                return Fail(CoreText.Formula_TooDeep);
             }
 
             bool parsed;
@@ -459,7 +461,7 @@ internal sealed class FormulaExpression
             SkipSpaces();
             if (_position >= text.Length)
             {
-                return Fail("formuła kończy się przedwcześnie");
+                return Fail(CoreText.Formula_UnexpectedEnd);
             }
 
             var first = text[_position];
@@ -475,10 +477,10 @@ internal sealed class FormulaExpression
 
             if (!Accept('('))
             {
-                return Fail("nieoczekiwany znak w formule");
+                return Fail(CoreText.Formula_UnexpectedCharacter);
             }
 
-            return ParseSum() && (Accept(')') || Fail("brak nawiasu zamykającego w formule"));
+            return ParseSum() && (Accept(')') || Fail(CoreText.Formula_MissingParenthesis));
         }
 
         private bool ParseNumber()
@@ -492,7 +494,7 @@ internal sealed class FormulaExpression
             var token = text.AsSpan(start, _position - start);
             if (!double.TryParse(token, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var real) || !double.IsFinite(real))
             {
-                return Fail("błędna liczba w formule");
+                return Fail(CoreText.Formula_InvalidNumber);
             }
 
             if (!long.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out var integer))
@@ -533,7 +535,7 @@ internal sealed class FormulaExpression
 
             if (!TryGetFunction(name, out var function))
             {
-                return Fail("nieznana funkcja w formule");
+                return Fail(CoreText.Formula_UnknownFunction);
             }
 
             if (!ParseSum())
@@ -543,12 +545,12 @@ internal sealed class FormulaExpression
 
             if (function == Operation.Power && !(Accept(',') && ParseSum()))
             {
-                return Fail("funkcja Power wymaga dwóch argumentów");
+                return Fail(CoreText.Formula_PowerArguments);
             }
 
             if (!Accept(')'))
             {
-                return Fail("błędna lista argumentów funkcji w formule");
+                return Fail(CoreText.Formula_InvalidArguments);
             }
 
             RequiresReal |= function is not (Operation.Abs or Operation.Power);
@@ -556,7 +558,7 @@ internal sealed class FormulaExpression
             return true;
         }
 
-        // Tylko nazwy funkcji: działania arytmetyczne z wyliczenia nie są dostępne pod nazwą.
+        // Function names only: the arithmetic operations of the enumeration are not available by name.
         private static bool TryGetFunction(string name, out Operation function)
         {
             for (var candidate = Operation.Sqrt; candidate <= Operation.ATan; candidate++)
@@ -592,7 +594,7 @@ internal sealed class FormulaExpression
             }
         }
 
-        // Zachowuje pierwszy błąd: dalsze wynikają zwykle z niego.
+        // Keeps the first error: later ones usually result from it.
         private bool Fail(string message)
         {
             if (Error.Length == 0)

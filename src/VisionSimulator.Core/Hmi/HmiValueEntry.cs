@@ -1,23 +1,25 @@
 using System.Globalization;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Memory;
 using VisionSimulator.Core.Project;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Hmi;
 
-/// <summary>Wpis wartości do zmiennej liczbowej ekranu HMI (odpowiednik klawiatury ekranowej sterownika).</summary>
+/// <summary>Value entry into a numeric variable of an HMI display (the counterpart of the controller's on-screen keypad).</summary>
 public static class HmiValueEntry
 {
     /// <summary>
-    /// Parsuje tekst (kropka lub przecinek dziesiętny) i zapisuje wartość do rejestru.
-    /// Wywołujący musi trzymać <c>lock (memory.SyncRoot)</c>.
+    /// Parses the text (decimal point or comma) and writes the value to the register.
+    /// The caller must hold <c>lock (memory.SyncRoot)</c>.
     /// </summary>
-    /// <param name="memory">Pamięć sterownika.</param>
-    /// <param name="address">Rejestr docelowy.</param>
-    /// <param name="text">Tekst wpisany przez operatora.</param>
-    /// <param name="error">Opis błędu albo pusty tekst.</param>
-    /// <param name="decimals">Miejsca po kropce rejestru całkowitego w skali ekranu: przy 1 tekst „55.5” zapisuje 555, a „55” — 550.</param>
-    /// <param name="limits">Limity wpisu z projektu w jednostkach surowych; nie dotyczą rejestrów MF.</param>
-    /// <returns>True po zapisie; false z opisem błędu w <paramref name="error"/>.</returns>
+    /// <param name="memory">Controller memory.</param>
+    /// <param name="address">Target register.</param>
+    /// <param name="text">Text typed by the operator.</param>
+    /// <param name="error">Error description or an empty string.</param>
+    /// <param name="decimals">Decimal places of an integer register in display scale: with 1, "55.5" writes 555, "55" writes 550.</param>
+    /// <param name="limits">Entry limits from the project in raw units; they do not apply to MF registers.</param>
+    /// <returns>True after the write; false with an error description in <paramref name="error"/>.</returns>
     public static bool TryWrite(
         PlcMemory memory, OperandAddress address, string? text, out string error, int decimals = 0, HmiEntryLimits? limits = null)
     {
@@ -26,13 +28,13 @@ public static class HmiValueEntry
         var normalized = (text ?? string.Empty).Trim().Replace(',', '.');
         if (address.Type.IsBit() || address.Type.IsTimerOrCounter())
         {
-            error = $"{address} nie jest rejestrem liczbowym.";
+            error = TextFormat.Format(CoreText.Entry_NotNumericRegister, address);
             return false;
         }
 
         if (!memory.Contains(address))
         {
-            error = $"{address} jest poza układem pamięci.";
+            error = TextFormat.Format(CoreText.Entry_OutsideMemory, address);
             return false;
         }
 
@@ -40,7 +42,7 @@ public static class HmiValueEntry
         {
             if (!float.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out var real) || !float.IsFinite(real))
             {
-                error = "Niepoprawna liczba (np. 12.5).";
+                error = CoreText.Entry_InvalidNumber;
                 return false;
             }
 
@@ -57,15 +59,15 @@ public static class HmiValueEntry
             return false;
         }
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Limit bywa rejestrem, więc sprawdzamy go w chwili zapisu, a nie przy budowie ekranu.
+        // [INTENT AND RATIONALE]
+        // A limit may be a register, so it is checked at the moment of writing, not when the display is built.
         if (limits is not null)
         {
             var minimum = HmiLimitReader.Read(memory, limits.Minimum);
             var maximum = HmiLimitReader.Read(memory, limits.Maximum);
             if (number < minimum || number > maximum)
             {
-                error = $"Limit wpisu: {FormatLimit(minimum, decimals)}..{FormatLimit(maximum, decimals)}.";
+                error = TextFormat.Format(CoreText.Entry_Limit, FormatLimit(minimum, decimals), FormatLimit(maximum, decimals));
                 return false;
             }
         }
@@ -83,24 +85,25 @@ public static class HmiValueEntry
         const NumberStyles Style = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
         if (!decimal.TryParse(text, Style, CultureInfo.InvariantCulture, out var value))
         {
-            error = "Niepoprawna liczba (np. 12.5).";
+            error = CoreText.Entry_InvalidNumber;
             return false;
         }
 
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Zakres sprawdzamy przed mnożeniem: bardzo długa liczba przepełniłaby typ decimal.
+        // [ERROR HANDLING AND EDGE CASES]
+        // The range is checked before multiplying: a very long number would overflow the decimal type.
         var scale = HmiNumberFormat.Scale(decimals);
         var (min, max) = Range(type);
         if (value < min / scale || value > max / scale)
         {
-            error = $"Zakres {type}: {HmiNumberFormat.Format(min, decimals)}..{HmiNumberFormat.Format(max, decimals)}.";
+            error = TextFormat.Format(
+                CoreText.Entry_Range, type, HmiNumberFormat.Format(min, decimals), HmiNumberFormat.Format(max, decimals));
             return false;
         }
 
         var scaled = value * scale;
         if (scaled != decimal.Truncate(scaled))
         {
-            error = string.Create(CultureInfo.InvariantCulture, $"Za dużo cyfr po kropce (dozwolone: {decimals}).");
+            error = TextFormat.Format(CoreText.Entry_TooManyDecimals, decimals);
             return false;
         }
 
@@ -109,21 +112,21 @@ public static class HmiValueEntry
         return true;
     }
 
-    /// <summary>Parsuje wartość rejestru całkowitego i sprawdza zakres typu, bez zapisu do pamięci.</summary>
+    /// <summary>Parses the value of an integer register and checks the type range, without writing to memory.</summary>
     public static bool TryParseInteger(OperandType type, string? text, out long number, out string error)
     {
         if (!long.TryParse((text ?? string.Empty).Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out number))
         {
-            error = "Niepoprawna liczba całkowita.";
+            error = CoreText.Entry_InvalidInteger;
             return false;
         }
 
         var (min, max) = Range(type);
         if (number < min || number > max)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Wartość spoza zakresu typu odrzucamy zamiast obcinać bitowo — operator HMI dostaje czytelny komunikat.
-            error = string.Create(CultureInfo.InvariantCulture, $"Zakres {type}: {min}..{max}.");
+            // [ERROR HANDLING AND EDGE CASES]
+            // A value outside the type range is rejected instead of being bit-truncated; the HMI operator gets a clear message.
+            error = TextFormat.Format(CoreText.Entry_Range, type, min, max);
             return false;
         }
 

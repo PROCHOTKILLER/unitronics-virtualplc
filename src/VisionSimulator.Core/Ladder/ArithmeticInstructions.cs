@@ -1,10 +1,11 @@
+using VisionSimulator.Core.Resources;
 using static VisionSimulator.Core.Ladder.VectorInstructions;
 
 namespace VisionSimulator.Core.Ladder;
 
 /// <summary>
-/// Arytmetyka: SUB (400), DIV (401), ADD (405), MUL (406), MOD (407), ADD o 4–6 wejściach (502–504),
-/// MUL/SUB/DIV o 4 wejściach (512/522/532), FACTOR (1204), STEP (1256) oraz INC (1500) i DEC (1501).
+/// Arithmetic: SUB (400), DIV (401), ADD (405), MUL (406), MOD (407), ADD with 4–6 inputs (502–504),
+/// MUL/SUB/DIV with 4 inputs (512/522/532), FACTOR (1204), STEP (1256), INC (1500) and DEC (1501).
 /// </summary>
 internal static class ArithmeticInstructions
 {
@@ -29,8 +30,8 @@ internal static class ArithmeticInstructions
         yield return Increment(1501, "DEC", -1);
     }
 
-    // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-    // long.MinValue / -1 rzuca OverflowException nawet w kontekście unchecked, więc dzielnik -1 obsługujemy osobno.
+    // [ERROR HANDLING AND EDGE CASES]
+    // long.MinValue / -1 throws OverflowException even in an unchecked context, so the divisor -1 is handled separately.
     private static long Divide(long a, long b) => b == -1 ? unchecked(-a) : a / b;
 
     private static double Divide(double a, double b) => a / b;
@@ -39,10 +40,10 @@ internal static class ArithmeticInstructions
 
     private static double Remainder(double a, double b) => a % b;
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Operandy: wejścia, potem wynik; działanie od lewej (a−b−c−d). Gdy którekolwiek wejście jest liczbą
-    // zmiennoprzecinkową albo wynik jest typu MF, liczymy w double (do rejestru całkowitego wynik jest obcinany);
-    // w przeciwnym razie w long, a szerokość rejestru docelowego egzekwuje pamięć. Dzielnik zero: brak zapisu.
+    // [ALGORITHM AND MATH]
+    // Operands: inputs, then the result; evaluation from the left (a−b−c−d). When any input is a floating-point number
+    // or the result is of type MF, the calculation is done in double (the result is truncated for an integer register);
+    // otherwise in long, and the memory enforces the width of the target register. Zero divisor: nothing is written.
     private static InstructionDefinition Chain(
         int opcode,
         string name,
@@ -73,7 +74,7 @@ internal static class ArithmeticInstructions
                     var value = execution.ReadDouble(operands[i]);
                     if (!allowZeroDivisor && value == 0)
                     {
-                        execution.ReportAnomaly(element, "dzielenie przez zero");
+                        execution.ReportAnomaly(element, CoreText.Ladder_DivisionByZero);
                         return;
                     }
 
@@ -90,7 +91,7 @@ internal static class ArithmeticInstructions
                     var value = execution.ReadLong(operands[i]);
                     if (!allowZeroDivisor && value == 0)
                     {
-                        execution.ReportAnomaly(element, "dzielenie przez zero");
+                        execution.ReportAnomaly(element, CoreText.Ladder_DivisionByZero);
                         return;
                     }
 
@@ -101,8 +102,8 @@ internal static class ArithmeticInstructions
             }
         });
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // FACTOR: [0] · [2] / [1] → [3]. Iloczyn dwóch rejestrów 32-bitowych bez znaku nie mieści się w long, stąd Int128.
+    // [ALGORITHM AND MATH]
+    // FACTOR: [0] · [2] / [1] → [3]. The product of two unsigned 32-bit registers does not fit into long, hence Int128.
     private static void Factor(CompiledElement element, LadderExecution execution, bool power)
     {
         if (!power || !HasOperands(element, execution, 4))
@@ -117,7 +118,7 @@ internal static class ArithmeticInstructions
             var divisor = execution.ReadDouble(operands[1]);
             if (divisor == 0)
             {
-                execution.ReportAnomaly(element, "dzielenie przez zero");
+                execution.ReportAnomaly(element, CoreText.Ladder_DivisionByZero);
                 return;
             }
 
@@ -128,7 +129,7 @@ internal static class ArithmeticInstructions
             var divisor = execution.ReadLong(operands[1]);
             if (divisor == 0)
             {
-                execution.ReportAnomaly(element, "dzielenie przez zero");
+                execution.ReportAnomaly(element, CoreText.Ladder_DivisionByZero);
                 return;
             }
 
@@ -137,10 +138,10 @@ internal static class ArithmeticInstructions
         }
     }
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Operandy: 0 wartość (zmieniana w miejscu), 1 min, 2 max, 3 krok, 4 zawijanie, 5 w górę, 6 w dół, 7 bit granicy.
-    // Liczymy w double, bo mieści dokładnie każdą liczbę 32-bitową i obsługuje także MF. Bit granicy jest 1 tylko
-    // wtedy, gdy krok doprowadził wartość do granicy (bez zawinięcia i bez korekty wartości spoza zakresu).
+    // [ALGORITHM AND MATH]
+    // Operands: 0 value (changed in place), 1 min, 2 max, 3 step, 4 wrap-around, 5 up, 6 down, 7 limit bit.
+    // The calculation is done in double, because it holds every 32-bit number exactly and also handles MF. The limit bit
+    // is 1 only when the step has brought the value to the limit (no wrap-around and no correction of an out-of-range value).
     private static void StepWithinLimits(CompiledElement element, LadderExecution execution, bool power)
     {
         var operands = element.Operands;

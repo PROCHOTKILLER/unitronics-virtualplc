@@ -5,10 +5,10 @@ using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Tests;
 
-/// <summary>Testy zmiennej tekstowej ASCII: układ znaków w rejestrach, wpis i bit odświeżenia.</summary>
+/// <summary>Tests of the ASCII text variable: character layout in registers, entry and refresh bit.</summary>
 public sealed class HmiAsciiTextTests
 {
-    // Kody typów operandów VisiLogic (VisiLogicOperandCodes): 1 = MB, 3 = MI, 5 = ML.
+    // VisiLogic operand type codes (VisiLogicOperandCodes): 1 = MB, 3 = MI, 5 = ML.
     private const int CodeMb = 1;
     private const int CodeMi = 3;
     private const int CodeMl = 5;
@@ -51,7 +51,7 @@ public sealed class HmiAsciiTextTests
     }
 
     [Theory]
-    [InlineData("123456", "dozwolone 5")]
+    [InlineData("123456", "5 allowed")]
     [InlineData("日", "CP1250")]
     public void Write_RejectsTextThatDoesNotFit(string text, string expectedError)
     {
@@ -94,7 +94,7 @@ public sealed class HmiAsciiTextTests
         var settings = new HmiAsciiSettings(CodeMi, 10, 5);
         memory.SetNumber(Mi(10), 0x4241);
 
-        var item = HmiScreenBuilder.Build(new HmiDisplay(1, "Ekran", 0, [TextElement(settings, keypad)], []), memory).Items[0];
+        var item = HmiScreenBuilder.Build(new HmiDisplay(1, "Display", 0, [TextElement(settings, keypad)], []), memory).Items[0];
 
         Assert.Equal("AB", item.Text);
         Assert.Equal(keypad, item.IsKeypadEntry);

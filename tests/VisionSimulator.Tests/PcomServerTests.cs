@@ -128,7 +128,7 @@ public sealed class PcomServerTests
         var expected = Encoding.ASCII.GetBytes(PcomAsciiCodec.BuildResponse("00", "ID", "virtual"));
         using var cts = new CancellationTokenSource(Timeout);
 
-        // Bajty 0x0A, 0x0D, 0x20 i 0x2F na obu pozycjach identyfikatora wyglądają jak LF, CR, spacja i „/”.
+        // Bytes 0x0A, 0x0D, 0x20 and 0x2F in both identifier positions look like LF, CR, space and "/".
         var ids = Enumerable.Range(0, 256).Concat([0x0A0A, 0x0D0A, 0x0D0D, 0x0D2F, 0x2020, 0x2F0D, 0x6565]);
         foreach (var id in ids)
         {
@@ -171,7 +171,7 @@ public sealed class PcomServerTests
         }
         catch (IOException)
         {
-            // Serwer mógł zamknąć połączenie, zanim klient skończył wysyłać.
+            // The server may have closed the connection before the client finished sending.
         }
 
         Assert.True(await IsClosedAsync(stream, cts.Token));
@@ -248,7 +248,7 @@ public sealed class PcomServerTests
         while (true)
         {
             var read = await stream.ReadAsync(one, cts.Token);
-            Assert.True(read > 0, "Serwer zamknął połączenie przed końcem odpowiedzi.");
+            Assert.True(read > 0, "The server closed the connection before the end of the response.");
             received.Add(one[0]);
             if (one[0] == (byte)'\r')
             {
@@ -299,7 +299,7 @@ public sealed class PcomServerTests
             var client = new TcpClient();
             try
             {
-                var endpoint = Server.LocalEndPoint ?? throw new InvalidOperationException("Serwer nie nasłuchuje.");
+                var endpoint = Server.LocalEndPoint ?? throw new InvalidOperationException("The server is not listening.");
                 using var cts = new CancellationTokenSource(Timeout);
                 await client.ConnectAsync(IPAddress.Loopback, endpoint.Port, cts.Token);
                 return client;

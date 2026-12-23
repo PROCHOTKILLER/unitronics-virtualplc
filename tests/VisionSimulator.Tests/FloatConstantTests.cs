@@ -4,7 +4,7 @@ using static VisionSimulator.Tests.LadderTestKit;
 
 namespace VisionSimulator.Tests;
 
-/// <summary>Stałe zmiennoprzecinkowe (kod 15): odczyt z projektu, przesłanie MOV i tekst w widoku.</summary>
+/// <summary>Floating-point constants (code 15): reading from the project, MOV transfer and text in the view.</summary>
 public sealed class FloatConstantTests
 {
     private const int Move = 900;
@@ -48,6 +48,6 @@ public sealed class FloatConstantTests
         var operand = h.Interpreter.GetLayout().Subroutines[0].Rungs[0].Elements[0].Operands[0];
 
         Assert.Equal("3.1415", operand.Text);
-        Assert.Equal("stała", operand.Description);
+        Assert.Equal("constant", operand.Description);
     }
 }

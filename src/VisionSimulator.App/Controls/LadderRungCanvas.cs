@@ -5,18 +5,20 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using VisionSimulator.Core.Ladder;
+using VisionSimulator.Core.Localization;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.App.Controls;
 
 /// <summary>
-/// Rysuje jeden szczebel drabinki LAD: lewą szynę, przewody, styki, cewki i bloki funkcyjne w kolorach zasilenia
-/// z ostatniego skanu, a pod symbolami bieżące wartości operandów.
+/// Draws one rung of the LAD ladder: the left rail, wires, contacts, coils and function blocks in the power colors of the
+/// last scan, with the current operand values below the symbols.
 /// </summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Kontrolka zna wyłącznie niezmienny <see cref="LadderRungLayout"/> i migawkę <see cref="LadderRungState"/>; nie
-/// czyta pamięci sterownika. Siatkę VisiLogic odwzorowuje 1:1 w poziomie (stała szerokość pola); w pionie wiersze
-/// powstają z unikalnych współrzędnych Y elementów, więc puste pasy siatki nie zajmują miejsca.
+/// [ARCHITECTURE AND ADR]
+/// The control knows only the immutable <see cref="LadderRungLayout"/> and the <see cref="LadderRungState"/> snapshot; it
+/// does not read the controller memory. It maps the VisiLogic grid 1:1 horizontally (fixed cell width); vertically the
+/// rows come from the unique Y coordinates of the elements, so empty grid bands take no space.
 /// </remarks>
 public sealed class LadderRungCanvas : FrameworkElement
 {
@@ -107,16 +109,16 @@ public sealed class LadderRungCanvas : FrameworkElement
         var executed = state is { Executed: true };
         var dip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Lewa szyna jest zasilona zawsze, gdy szczebel był wykonany w ostatnim skanie.
+        // [INTENT AND RATIONALE]
+        // The left rail is powered whenever the rung was executed in the last scan.
         var railPen = executed ? PoweredPen : IdlePen;
         drawingContext.DrawLine(railPen, new Point(LeftMargin, 2), new Point(LeftMargin, _height - 2));
 
         foreach (var element in rung.Elements)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Szczebel niewykonany (np. za zasilonym RET albo w niewywołanym podprogramie): wartości operandów są
-            // bieżące, ale zasilenie rysujemy jako brak.
+            // [ERROR HANDLING AND EDGE CASES]
+            // A rung that was not executed (for example after a powered RET or in a subroutine that was not called):
+            // operand values are current, but the power is drawn as absent.
             var elementState = state?.Elements[element.Index];
             if (elementState is not null && !executed)
             {
@@ -168,9 +170,9 @@ public sealed class LadderRungCanvas : FrameworkElement
         ToolTip = null;
     }
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Wiersze = posortowane unikalne Y elementów (oraz końce przewodów pionowych). Wysokość wiersza wynika z
-    // najwyższego bloku funkcyjnego w nim: tytuł + jedna linia na operand.
+    // [ALGORITHM AND MATH]
+    // Rows = sorted unique Y values of the elements (and the ends of vertical wires). The row height comes from the
+    // tallest function block in it: title + one line per operand.
     private void BuildRows(LadderRungLayout? rung)
     {
         _rowOf = [];
@@ -346,8 +348,9 @@ public sealed class LadderRungCanvas : FrameworkElement
         AddHit(new Rect(x0, axis - AxisOffset + 2, x1 - x0, AxisOffset + 22), element.Index);
     }
 
-    // [INTENCJA I POWÓD DZIAŁANIA]
-    // Styk i cewka: adres nad symbolem, bieżąca wartość pod nim; opis operandu w podpowiedzi (brak miejsca w siatce).
+    // [INTENT AND RATIONALE]
+    // Contact and coil: the address above the symbol, the current value below it; the operand description is in the
+    // tooltip (there is no room in the grid).
     private static void DrawOperandCaption(
         DrawingContext dc,
         LadderElementLayout element,
@@ -438,7 +441,7 @@ public sealed class LadderRungCanvas : FrameworkElement
     private static string Describe(LadderElementLayout element, LadderElementState? state, bool executed)
     {
         var text = new StringBuilder();
-        text.Append(CultureInfo.CurrentCulture, $"{element.Mnemonic} (typ {element.Opcode}, ID {element.Id})");
+        text.Append(string.Format(CultureInfo.CurrentCulture, AppText.Ladder_ElementTitle, element.Mnemonic, element.Opcode, element.Id));
         foreach (var (operand, i) in element.Operands.Select((o, i) => (o, i)))
         {
             text.AppendLine();
@@ -455,14 +458,24 @@ public sealed class LadderRungCanvas : FrameworkElement
         }
 
         text.AppendLine();
-        text.Append(state is null || !executed
-            ? "Szczebel nie był wykonany w ostatnim skanie."
-            : $"Wejście: {OnOff(state.Input)}, wyjście: {OnOff(state.Output)}" +
-              (element.Shape is LadderShape.Contact or LadderShape.Compare ? $", warunek: {(state.Conducts ? "spełniony" : "niespełniony")}" : string.Empty));
+        if (state is null || !executed)
+        {
+            text.Append(AppText.Ladder_RungNotExecuted);
+        }
+        else
+        {
+            text.Append(TextFormat.Format(AppText.Ladder_PowerState, OnOff(state.Input), OnOff(state.Output)));
+            if (element.Shape is LadderShape.Contact or LadderShape.Compare)
+            {
+                var condition = state.Conducts ? AppText.Ladder_ConditionMet : AppText.Ladder_ConditionNotMet;
+                text.Append(TextFormat.Format(AppText.Ladder_Condition, condition));
+            }
+        }
+
         return text.ToString();
     }
 
-    private static string OnOff(bool value) => value ? "zasilone" : "brak";
+    private static string OnOff(bool value) => value ? AppText.Ladder_Powered : AppText.Ladder_NotPowered;
 
     private void AddHit(Rect bounds, int index) => _hitAreas.Add((bounds, index));
 

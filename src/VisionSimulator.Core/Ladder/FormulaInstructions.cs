@@ -1,8 +1,9 @@
 using VisionSimulator.Core.Project;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Ladder;
 
-/// <summary>Blok formuły (1636): wyrażenie z parametrów binarnych elementu; operand 0 to wynik, kolejne to parametry.</summary>
+/// <summary>Formula block (1636): expression from the binary element parameters; operand 0 is the result, the next ones are parameters.</summary>
 internal static class FormulaInstructions
 {
     public const int FormulaOpcode = 1636;
@@ -14,7 +15,7 @@ internal static class FormulaInstructions
         yield return new(FormulaOpcode, "FORMULA", InstructionRole.Action, BlockWidth, Action: Run);
     }
 
-    /// <summary>Czyta formułę elementu i sprawdza, czy liczba nazw zgadza się z liczbą operandów parametrów.</summary>
+    /// <summary>Reads the element formula and checks that the number of names matches the number of parameter operands.</summary>
     public static bool TryCompile(LadderElement element, out FormulaExpression? formula, out string error)
     {
         ArgumentNullException.ThrowIfNull(element);
@@ -26,16 +27,16 @@ internal static class FormulaInstructions
         if (element.Operands.Count != formula!.ParameterNames.Count + 1)
         {
             formula = null;
-            error = "liczba nazw w formule różni się od liczby operandów";
+            error = CoreText.Formula_NameCount;
             return false;
         }
 
         return true;
     }
 
-    // [ARCHITEKTURA I ADR]
-    // Liczymy na liczbach całkowitych (jak rejestry), a w double, gdy którykolwiek operand (także wynik) jest
-    // zmiennoprzecinkowy albo sama formuła tego wymaga. Błąd danych nie zapisuje wyniku.
+    // [ARCHITECTURE AND ADR]
+    // The calculation is done with integers (like registers), and in double when any operand (also the result) is
+    // floating-point or the formula itself requires it. A data error writes no result.
     private static void Run(CompiledElement element, LadderExecution execution, bool power)
     {
         if (!power)
@@ -46,7 +47,7 @@ internal static class FormulaInstructions
         var operands = element.Operands;
         if (element.Formula is not { } formula || operands.Length != formula.ParameterNames.Count + 1)
         {
-            execution.ReportAnomaly(element, "formuły nie udało się odczytać z projektu");
+            execution.ReportAnomaly(element, CoreText.Formula_Unreadable);
             return;
         }
 
@@ -99,7 +100,7 @@ internal static class FormulaInstructions
         }
         else if (destination.IsFloat && !float.IsFinite((float)result))
         {
-            execution.ReportAnomaly(element, "wynik formuły poza zakresem rejestru zmiennoprzecinkowego");
+            execution.ReportAnomaly(element, CoreText.Formula_ResultOutOfRange);
         }
         else
         {

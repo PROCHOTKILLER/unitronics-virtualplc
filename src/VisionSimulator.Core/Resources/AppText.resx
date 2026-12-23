@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+
+  <data name="Language_Unsupported" xml:space="preserve"><value>Language: unsupported value '{0}' ({1}), using '{2}'. Available: {3}.</value></data>
+
+  <data name="Toolbar_LoadProject" xml:space="preserve"><value>Load project…</value></data>
+  <data name="Toolbar_ExportSchema" xml:space="preserve"><value>Export schema…</value></data>
+  <data name="Toolbar_ExportSchemaTip" xml:space="preserve"><value>Saves table and column names, types and row counts of the project database (no values) to a .md file</value></data>
+  <data name="Toolbar_LoadProfile" xml:space="preserve"><value>Load profile…</value></data>
+  <data name="Toolbar_LoadProfileTip" xml:space="preserve"><value>JSON profile: initial values and plant simulation (bit feedback, analog followers). The memory layout is applied only at startup (Simulation:ProfilePath)</value></data>
+  <data name="Toolbar_UnloadProfile" xml:space="preserve"><value>Disable profile</value></data>
+  <data name="Toolbar_InstallAce" xml:space="preserve"><value>Install ACE…</value></data>
+  <data name="Toolbar_InstallAceTip" xml:space="preserve"><value>Installs Microsoft Access Database Engine 2016 (x64) from the redist folder next to the program (administrator consent required)</value></data>
+  <data name="Toolbar_ResetTip" xml:space="preserve"><value>Clears all memory, including retained values, and stops the controller (like "Initialize &amp; Reset")</value></data>
+  <data name="Toolbar_PowerTip" xml:space="preserve"><value>Switches the controller power off and on: MB, MI, ML, DW, MF, timers and counters are kept, other operands are cleared, and the first scan has SB 2</value></data>
+  <data name="Toolbar_PowerOn" xml:space="preserve"><value>Power on</value></data>
+  <data name="Toolbar_PowerOff" xml:space="preserve"><value>Power failure</value></data>
+
+  <data name="Status_State" xml:space="preserve"><value>State: {0}</value></data>
+  <data name="Status_PowerOff" xml:space="preserve"><value>Power off</value></data>
+  <data name="Status_Scan" xml:space="preserve"><value>Scan: {0:N0}</value></data>
+  <data name="Status_Anomalies" xml:space="preserve"><value>LAD anomalies: {0:N0}</value></data>
+  <data name="Status_ModbusTip" xml:space="preserve"><value>Modbus TCP server for an external plant simulation (e.g. Factory I/O). Point addresses: "Inputs / outputs" tab, "Modbus" column.</value></data>
+
+  <data name="Tab_Hmi" xml:space="preserve"><value>HMI panel</value></data>
+  <data name="Tab_Io" xml:space="preserve"><value>Inputs / outputs</value></data>
+  <data name="Tab_Ladder" xml:space="preserve"><value>Ladder</value></data>
+  <data name="Tab_Operands" xml:space="preserve"><value>Operand table</value></data>
+  <data name="Tab_Forces" xml:space="preserve"><value>Force table</value></data>
+  <data name="Tab_Project" xml:space="preserve"><value>Project</value></data>
+  <data name="Tab_ProjectIssues" xml:space="preserve"><value>Project (gaps: {0:N0})</value></data>
+  <data name="Tab_Log" xml:space="preserve"><value>Log</value></data>
+
+  <data name="Common_Search" xml:space="preserve"><value>Search:</value></data>
+  <data name="Common_All" xml:space="preserve"><value>All</value></data>
+  <data name="Common_UsedOnly" xml:space="preserve"><value>Only used in LAD/HMI</value></data>
+  <data name="Common_ClearFilter" xml:space="preserve"><value>Clear filter</value></data>
+  <data name="Common_Address" xml:space="preserve"><value>Address</value></data>
+  <data name="Common_Description" xml:space="preserve"><value>Description</value></data>
+  <data name="Common_Actions" xml:space="preserve"><value>Actions</value></data>
+  <data name="Common_Toggle" xml:space="preserve"><value>Toggle</value></data>
+  <data name="Common_Release" xml:space="preserve"><value>Release</value></data>
+  <data name="Common_ForceOn" xml:space="preserve"><value>Force 1</value></data>
+  <data name="Common_ForceOff" xml:space="preserve"><value>Force 0</value></data>
+  <data name="Common_Forced" xml:space="preserve"><value>Forced {0} = {1}.</value></data>
+  <data name="Common_Released" xml:space="preserve"><value>Released {0}.</value></data>
+  <data name="Common_None" xml:space="preserve"><value>none</value></data>
+
+  <data name="Hmi_Display" xml:space="preserve"><value>Display:</value></data>
+  <data name="Hmi_DisplayNumber" xml:space="preserve"><value>Display {0}</value></data>
+  <data name="Hmi_StoppedHint" xml:space="preserve"><value>Controller in STOP: touch sets bits, but the ladder and display jumps work only after RUN.</value></data>
+  <data name="Hmi_NoProject" xml:space="preserve"><value>Load a project to see its displays</value></data>
+  <data name="Hmi_ScreenTip" xml:space="preserve"><value>Button: click. Numeric variable: double-click (with a blue frame: click) to enter a value.</value></data>
+  <data name="Hmi_TouchPrompt" xml:space="preserve"><value>Touch: click an element on the display.</value></data>
+  <data name="Hmi_JumpsNone" xml:space="preserve"><value>Display jumps (HMIJumps): none — navigation through the ladder (MB bit from a button → display jump, only in RUN).</value></data>
+  <data name="Hmi_JumpsCount" xml:space="preserve"><value>Display jumps (HMIJumps): {0} — active in RUN, on the bit edge.</value></data>
+  <data name="Hmi_TouchSet" xml:space="preserve"><value>Touch: element {0} → {1} = 1 | {2}{3}</value></data>
+  <data name="Hmi_TouchOutsideMemory" xml:space="preserve"><value>Touch: element {0} → {1} outside the memory layout (ignored).</value></data>
+  <data name="Hmi_LadderNotLoaded" xml:space="preserve"><value>ladder not loaded</value></data>
+  <data name="Hmi_BitNotInLadder" xml:space="preserve"><value>the bit is not used in the ladder</value></data>
+  <data name="Hmi_InLadder" xml:space="preserve"><value>in the ladder: {0}</value></data>
+  <data name="Hmi_InLadderMore" xml:space="preserve"><value>in the ladder: {0} and {1} more</value></data>
+  <data name="Hmi_ButtonWithoutOperand" xml:space="preserve"><value>Touch: button {0} "{1}" has no touch operand in the project.</value></data>
+  <data name="Hmi_NotTouchable" xml:space="preserve"><value>Touch: element {0} ({1}) does not react to touch.</value></data>
+  <data name="Hmi_ValueEntryTitle" xml:space="preserve"><value>{0} (element {1})</value></data>
+  <data name="Hmi_ValueEntered" xml:space="preserve"><value>Entry: {0} = {1}{2}</value></data>
+  <data name="Hmi_TextEntryTitle" xml:space="preserve"><value>Text, up to {0} characters (element {1})</value></data>
+  <data name="Hmi_TextEntered" xml:space="preserve"><value>Text entry: element {0} = "{1}"{2}</value></data>
+  <data name="Hmi_TrendNextCurve" xml:space="preserve"><value>Trend: next curve on top ({0}){1}</value></data>
+  <data name="Hmi_TrendCannotSwitch" xml:space="preserve"><value>Trend: the curve cannot be switched ({0}).</value></data>
+  <data name="Hmi_TouchPowerOff" xml:space="preserve"><value>Touch: the controller power is off.</value></data>
+  <data name="Hmi_StopSuffix" xml:space="preserve"><value> | controller in STOP — the ladder and display jumps do not react</value></data>
+  <data name="Entry_WindowTitle" xml:space="preserve"><value>Value entry</value></data>
+
+  <data name="Io_SearchTip" xml:space="preserve"><value>Address (e.g. I 3) or part of the description or signal</value></data>
+  <data name="Io_ModuleLabel" xml:space="preserve"><value>Module:</value></data>
+  <data name="Io_ReleaseAll" xml:space="preserve"><value>Release all inputs</value></data>
+  <data name="Io_NormallyClosed" xml:space="preserve"><value>NC inputs = 1</value></data>
+  <data name="Io_NormallyClosedTip" xml:space="preserve"><value>Sets 1 on the inputs marked as "NC" (normally closed contact, e.g. STOP or thermal relay)</value></data>
+  <data name="Io_StoppedHint" xml:space="preserve"><value>Controller in STOP: input states are written at once, but the program reads them after RUN; output forces also take effect after RUN.</value></data>
+  <data name="Io_ColumnModule" xml:space="preserve"><value>Module</value></data>
+  <data name="Io_ColumnSignal" xml:space="preserve"><value>Signal</value></data>
+  <data name="Io_ColumnState" xml:space="preserve"><value>State</value></data>
+  <data name="Io_ColumnMode" xml:space="preserve"><value>Mode</value></data>
+  <data name="Io_ColumnControl" xml:space="preserve"><value>Control</value></data>
+  <data name="Io_Manual" xml:space="preserve"><value>manual</value></data>
+  <data name="Io_NcTip" xml:space="preserve"><value>Normally closed contact: 1 when idle. The mark is saved together with the project.</value></data>
+  <data name="Io_Hold" xml:space="preserve"><value>Hold</value></data>
+  <data name="Io_HoldTip" xml:space="preserve"><value>Inverts the input state while held down (also works for an NC contact)</value></data>
+  <data name="Io_Set" xml:space="preserve"><value>Set</value></data>
+  <data name="Io_ResolutionTip" xml:space="preserve"><value>Input resolution in bits — by default according to the module model</value></data>
+  <data name="Io_ReleaseForce" xml:space="preserve"><value>Release force</value></data>
+  <data name="Io_NoProject" xml:space="preserve"><value>Load a project to see its inputs and outputs.</value></data>
+  <data name="Io_NoPoints" xml:space="preserve"><value>The project has no inputs or outputs in the controller memory.</value></data>
+  <data name="Io_Summary" xml:space="preserve"><value>I/O points: {0:N0} | shown: {1:N0} | set manually: {2:N0} | forced: {3:N0}</value></data>
+  <data name="Io_NormallyClosedSet" xml:space="preserve"><value>NC inputs set to 1: {0:N0}.</value></data>
+  <data name="Io_NoNormallyClosed" xml:space="preserve"><value>No input is marked as NC. Select "NC" for inputs with a normally closed contact (e.g. STOP, thermal relay).</value></data>
+  <data name="Io_SkippedAddresses" xml:space="preserve"><value>Skipped addresses outside the controller memory layout: {0:N0}.</value></data>
+  <data name="Io_SetManually" xml:space="preserve"><value>{0} = {1} (set manually)</value></data>
+  <data name="Io_Held" xml:space="preserve"><value>{0}: held</value></data>
+  <data name="Io_ButtonReleased" xml:space="preserve"><value>{0}: button released</value></data>
+  <data name="Io_MarkedNormallyClosed" xml:space="preserve"><value>{0}: NC contact, 1 when idle</value></data>
+  <data name="Io_AllReleased" xml:space="preserve"><value>All inputs released.</value></data>
+  <data name="Io_ForceReleased" xml:space="preserve"><value>Force of {0} released.</value></data>
+  <data name="Io_Unused" xml:space="preserve"><value>Not used in the ladder or on displays.</value></data>
+  <data name="Io_BackToNormal" xml:space="preserve"><value>{0}: normal input, released</value></data>
+  <data name="Io_ForcedState" xml:space="preserve"><value>FORCED = {0}</value></data>
+
+  <data name="Ladder_SubroutineLabel" xml:space="preserve"><value>Subroutine:</value></data>
+  <data name="Ladder_RungTip" xml:space="preserve"><value>Hover over an element to see its operands with descriptions, values, and input and output power.</value></data>
+  <data name="Ladder_RungHeader" xml:space="preserve"><value>Rung {0}{1}{2}</value></data>
+  <data name="Ladder_NotExecuted" xml:space="preserve"><value>not executed in the last scan</value></data>
+  <data name="Ladder_NoProgram" xml:space="preserve"><value>No LAD program loaded.</value></data>
+  <data name="Ladder_Summary" xml:space="preserve"><value>{0}: rungs {1:N0}, elements {2:N0}. Green = powered, grey = not powered; operand values in blue.</value></data>
+  <data name="Ladder_ElementTitle" xml:space="preserve"><value>{0} (type {1}, ID {2})</value></data>
+  <data name="Ladder_RungNotExecuted" xml:space="preserve"><value>The rung was not executed in the last scan.</value></data>
+  <data name="Ladder_PowerState" xml:space="preserve"><value>Input: {0}, output: {1}</value></data>
+  <data name="Ladder_Condition" xml:space="preserve"><value>, condition: {0}</value></data>
+  <data name="Ladder_ConditionMet" xml:space="preserve"><value>met</value></data>
+  <data name="Ladder_ConditionNotMet" xml:space="preserve"><value>not met</value></data>
+  <data name="Ladder_Powered" xml:space="preserve"><value>powered</value></data>
+  <data name="Ladder_NotPowered" xml:space="preserve"><value>none</value></data>
+
+  <data name="Operand_SearchTip" xml:space="preserve"><value>Address (e.g. MB 10) or part of the description</value></data>
+  <data name="Operand_TypeLabel" xml:space="preserve"><value>Type:</value></data>
+  <data name="Operand_ColumnValue" xml:space="preserve"><value>Value</value></data>
+  <data name="Operand_ColumnUsage" xml:space="preserve"><value>Usage</value></data>
+  <data name="Operand_ColumnForce" xml:space="preserve"><value>Force</value></data>
+  <data name="Operand_Force" xml:space="preserve"><value>Force</value></data>
+  <data name="Operand_ForceTip" xml:space="preserve"><value>Forces the current value; change or release it in the "Force table" tab</value></data>
+  <data name="Operand_Write" xml:space="preserve"><value>Write</value></data>
+  <data name="Operand_NoProject" xml:space="preserve"><value>Load a project to see its operands.</value></data>
+  <data name="Operand_NoOperands" xml:space="preserve"><value>The project has no operands in the controller memory.</value></data>
+  <data name="Operand_Summary" xml:space="preserve"><value>Project operands: {0:N0} | shown: {1:N0}</value></data>
+  <data name="Operand_BitForced" xml:space="preserve"><value>The bit is forced — the scan will restore the forced value.</value></data>
+  <data name="Operand_Forced" xml:space="preserve"><value>Forced {0} = {1} — change or release it in the "Force table" tab.</value></data>
+  <data name="Operand_ForcedState" xml:space="preserve"><value>FORCED = {0}</value></data>
+  <data name="Operand_UsageDisplays" xml:space="preserve"><value>HMI: displays {0}</value></data>
+  <data name="Operand_Unused" xml:space="preserve"><value>Operand only in the project operand table (not used in the ladder or on displays).</value></data>
+
+  <data name="Force_AddressLabel" xml:space="preserve"><value>Bit address:</value></data>
+  <data name="Force_AddressTip" xml:space="preserve"><value>I, O, MB, SB or XB, e.g. I 3</value></data>
+  <data name="Force_ReleaseAll" xml:space="preserve"><value>Release all</value></data>
+  <data name="Force_StoppedHint" xml:space="preserve"><value>Controller in STOP: forces take effect in memory only after RUN.</value></data>
+  <data name="Force_ColumnMemory" xml:space="preserve"><value>State in memory</value></data>
+  <data name="Force_None" xml:space="preserve"><value>No forces.</value></data>
+  <data name="Force_Count" xml:space="preserve"><value>Forced bits: {0:N0}</value></data>
+  <data name="Force_AllReleased" xml:space="preserve"><value>All forces released.</value></data>
+  <data name="Force_InvalidAddress" xml:space="preserve"><value>Invalid address. Examples: I 3, O 12, MB 10, SB 2.</value></data>
+  <data name="Force_NotBit" xml:space="preserve"><value>{0} is not a bit — only I, O, MB, SB and XB can be forced. Write a register in the "Operand table" tab.</value></data>
+  <data name="Force_OutsideMemory" xml:space="preserve"><value>Address {0} is outside the controller memory layout.</value></data>
+
+  <data name="Project_Subroutines" xml:space="preserve"><value>Subroutines</value></data>
+  <data name="Project_ColumnName" xml:space="preserve"><value>Name</value></data>
+  <data name="Project_ColumnRungs" xml:space="preserve"><value>Rungs</value></data>
+  <data name="Project_ColumnElements" xml:space="preserve"><value>Elements</value></data>
+  <data name="Project_Warnings" xml:space="preserve"><value>Warnings</value></data>
+  <data name="Project_Issues" xml:space="preserve"><value>Gap list</value></data>
+  <data name="Project_ColumnCategory" xml:space="preserve"><value>Category</value></data>
+  <data name="Project_ColumnLocation" xml:space="preserve"><value>Location</value></data>
+  <data name="Project_ColumnIssue" xml:space="preserve"><value>Gap</value></data>
+  <data name="Project_ColumnCount" xml:space="preserve"><value>Qty</value></data>
+  <data name="Project_ColumnEffect" xml:space="preserve"><value>Effect</value></data>
+  <data name="Project_Show" xml:space="preserve"><value>Show</value></data>
+  <data name="Project_ShowTip" xml:space="preserve"><value>Opens the "Ladder" tab at this rung</value></data>
+  <data name="Project_NotLoaded" xml:space="preserve"><value>No project loaded.</value></data>
+  <data name="Project_IssuesPrompt" xml:space="preserve"><value>Load a project to check what the simulator does not support in it.</value></data>
+  <data name="Project_IssuesNone" xml:space="preserve"><value>The simulator supports all ladder and display elements of this project.</value></data>
+  <data name="Project_IssuesFound" xml:space="preserve"><value>These places work differently in the simulator than in the controller.</value></data>
+  <data name="Project_IssuesLogged" xml:space="preserve"><value>Project: places that the simulator handles differently than the controller: {0} ("Project" tab).</value></data>
+  <data name="Project_IssueNotShown" xml:space="preserve"><value>Gap list: no LAD program is loaded, cannot show "{0}".</value></data>
+  <data name="Project_Loading" xml:space="preserve"><value>Loading: {0}…</value></data>
+  <data name="Project_WithRetainedMemory" xml:space="preserve"><value>with retained memory from the last session</value></data>
+  <data name="Project_WithClearedMemory" xml:space="preserve"><value>with cleared memory (cold start)</value></data>
+  <data name="Project_Loaded" xml:space="preserve"><value>Project: loaded '{0}' {1}.</value></data>
+  <data name="Project_LoadError" xml:space="preserve"><value>Error loading '{0}': {1}{2}</value></data>
+  <data name="Project_HintPassword" xml:space="preserve"><value> — the database password is overridden in the configuration (appsettings.Local.json or VisiLogicDatabase__Password); remove the override to use the default VisiLogic password.</value></data>
+  <data name="Project_HintAce" xml:space="preserve"><value> — use the "Install ACE…" button.</value></data>
+  <data name="Project_SchemaSaved" xml:space="preserve"><value>Database schema saved: {0}</value></data>
+  <data name="Project_SchemaError" xml:space="preserve"><value>Error saving schema '{0}': {1}</value></data>
+  <data name="Project_LadderError" xml:space="preserve"><value>LAD program not loaded: {0}</value></data>
+  <data name="Project_Summary" xml:space="preserve"><value>{0} | controller: {1} | modules: {2} | subroutines: {3:N0}, rungs: {4:N0}, LAD elements: {5:N0} | operands with description: {6:N0} | HMI displays: {7:N0}</value></data>
+
+  <data name="Profile_NotConfigured" xml:space="preserve"><value>Profile: none (Simulation:ProfilePath) — V350 layout without plant simulation.</value></data>
+  <data name="Profile_Loaded" xml:space="preserve"><value>Profile: loaded '{0}'. {1}</value></data>
+  <data name="Profile_StartupError" xml:space="preserve"><value>Profile: '{0}' not loaded — V350 layout without plant simulation. {1}</value></data>
+  <data name="Profile_Error" xml:space="preserve"><value>Profile: '{0}' not loaded: {1}</value></data>
+  <data name="Profile_Unnamed" xml:space="preserve"><value>unnamed</value></data>
+  <data name="Profile_Description" xml:space="preserve"><value>{0} | {1} | initial values: {2}, bit feedback: {3}, analog followers: {4}</value></data>
+  <data name="Profile_LayoutDiffers" xml:space="preserve"><value> | The memory layout of the profile differs from the running one — set the path in Simulation:ProfilePath and restart the program.</value></data>
+  <data name="Profile_InitialAfterReset" xml:space="preserve"><value> | Initial values will be written after RESET.</value></data>
+  <data name="Profile_Unloaded" xml:space="preserve"><value>Profile: plant simulation disabled.</value></data>
+  <data name="Profile_Layout" xml:space="preserve"><value>memory layout: {0}</value></data>
+  <data name="Profile_LayoutDefault" xml:space="preserve"><value> (default)</value></data>
+  <data name="Profile_LayoutFrom" xml:space="preserve"><value> (from {0})</value></data>
+  <data name="Profile_SummaryLoaded" xml:space="preserve"><value>Profile: {0}{1} | {2}</value></data>
+  <data name="Profile_SummaryOff" xml:space="preserve"><value>Profile: plant simulation disabled | {0}</value></data>
+
+  <data name="Ace_InstallerMissing" xml:space="preserve"><value>Installer {0} not found. Download Microsoft Access Database Engine 2016 Redistributable (x64) and save the file {1} in the '{2}' folder next to the program.</value></data>
+  <data name="Ace_Installed" xml:space="preserve"><value>Access Database Engine (x64) installed.</value></data>
+  <data name="Ace_InstalledReboot" xml:space="preserve"><value>Access Database Engine (x64) installed; the installer requires a Windows restart.</value></data>
+  <data name="Ace_Failed" xml:space="preserve"><value>The Access Database Engine installer failed (code {0}).</value></data>
+  <data name="Ace_Cancelled" xml:space="preserve"><value>Access Database Engine installation cancelled in the UAC window.</value></data>
+  <data name="Ace_Error" xml:space="preserve"><value>Access Database Engine not installed: {0}</value></data>
+  <data name="Runtime_ProviderMissing" xml:space="preserve"><value> | provider not installed</value></data>
+  <data name="Runtime_PasswordConfigured" xml:space="preserve"><value>password: from configuration</value></data>
+  <data name="Runtime_PasswordDefault" xml:space="preserve"><value>password: VisiLogic default</value></data>
+
+  <data name="Power_Off" xml:space="preserve"><value>Power: off. MB, MI, ML, DW, MF, T and C retained, other operands cleared.</value></data>
+  <data name="Power_OnRun" xml:space="preserve"><value>Power: on, first scan with SB 2 and retained memory.</value></data>
+  <data name="Power_OnStop" xml:space="preserve"><value>Power: on, controller in STOP as before the failure.</value></data>
+  <data name="Pcom_CommandSkipped" xml:space="preserve"><value>PCOM: command {0} skipped — the controller power is off.</value></data>
+  <data name="Pcom_CommandExecuted" xml:space="preserve"><value>PCOM: command {0} executed.</value></data>
+  <data name="Server_Disabled" xml:space="preserve"><value>{0}: disabled</value></data>
+  <data name="Server_Failed" xml:space="preserve"><value>{0}: error</value></data>
+  <data name="Server_Running" xml:space="preserve"><value>{0}: {1} | clients: {2}</value></data>
+  <data name="Server_Stopped" xml:space="preserve"><value>{0}: stopped</value></data>
+  <data name="Server_DisabledLog" xml:space="preserve"><value>{0}: disabled in the configuration ({1}:Enabled = false).</value></data>
+  <data name="Server_NotStarted" xml:space="preserve"><value>{0}: server not started — {1}</value></data>
+  <data name="Scan_Faulted" xml:space="preserve"><value>Scan: failure — {0}</value></data>
+
+  <data name="Retain_Restored" xml:space="preserve"><value>Memory: restored values saved {0} (RESET clears the memory).</value></data>
+  <data name="Retain_Skipped" xml:space="preserve"><value>Memory: skipped {0} addresses outside the {1} layout.</value></data>
+  <data name="Retain_FileRejected" xml:space="preserve"><value>Memory: file skipped, the controller starts with cleared memory — {0}</value></data>
+  <data name="Retain_FileUnreadable" xml:space="preserve"><value>Memory: file could not be read, the values of this session will not be saved — {0}</value></data>
+  <data name="Retain_NotSaved" xml:space="preserve"><value>Memory: file not saved — {0}</value></data>
+  <data name="Retain_CopyNotKept" xml:space="preserve"><value>Memory: no copy of the rejected file was kept — {0}</value></data>
+
+  <data name="Dialog_LoadProfile" xml:space="preserve"><value>Load simulation profile</value></data>
+  <data name="Dialog_ProfileFilter" xml:space="preserve"><value>JSON profile (*.json)|*.json|All files (*.*)|*.*</value></data>
+  <data name="Dialog_ExportSchema" xml:space="preserve"><value>Export project database schema</value></data>
+  <data name="Dialog_MarkdownFilter" xml:space="preserve"><value>Markdown (*.md)|*.md|All files (*.*)|*.*</value></data>
+  <data name="Dialog_LoadProject" xml:space="preserve"><value>Load VisiLogic project</value></data>
+  <data name="Dialog_ProjectFilter" xml:space="preserve"><value>VisiLogic projects (*.vlp;*.vlx;*.udb)|*.vlp;*.vlx;*.udb|All files (*.*)|*.*</value></data>
+</root>

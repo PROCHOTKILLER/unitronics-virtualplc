@@ -3,12 +3,12 @@ using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Core.Modbus;
 
-/// <summary>Rejestr Modbus przypisany do punktu I/O sterownika.</summary>
-/// <param name="Address">Operand z wartością wejścia lub wyjścia.</param>
-/// <param name="Scale">Zakres sygnału analogowego; null przekazuje wartość bez przeliczania.</param>
+/// <summary>Modbus register assigned to a controller I/O point.</summary>
+/// <param name="Address">Operand with the input or output value.</param>
+/// <param name="Scale">Analog signal range; null passes the value without conversion.</param>
 public sealed record ModbusRegister(OperandAddress Address, IoScale? Scale)
 {
-    /// <summary>Wartość rejestru Modbus → wartość operandu.</summary>
+    /// <summary>Modbus register value → operand value.</summary>
     public long ToOperand(short value, int fullScale)
     {
         if (Scale is not { } scale || fullScale <= 0)
@@ -16,16 +16,16 @@ public sealed record ModbusRegister(OperandAddress Address, IoScale? Scale)
             return value;
         }
 
-        // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-        // 0..fullScale rozkłada się na cały zakres sygnału, więc 0 z klienta to 4 mA dla wejścia 4–20 mA.
-        // Zakres dwubiegunowy ma po stronie Modbus ten sam koniec ze znakiem minus.
+        // [ALGORITHM AND MATH]
+        // 0..fullScale spans the whole signal range, so 0 from the client means 4 mA for a 4–20 mA input.
+        // On the Modbus side, a bipolar range has the same end with a minus sign.
         var minimum = FieldMinimum(scale, fullScale);
         var field = Math.Clamp(value, minimum, fullScale);
         var span = (double)(scale.RawMaximum - scale.RawMinimum);
         return scale.RawMinimum + (long)Math.Round((field - minimum) * span / (fullScale - minimum));
     }
 
-    /// <summary>Wartość operandu → wartość rejestru Modbus; poza zakresem 16 bitów jest przycinana.</summary>
+    /// <summary>Operand value → Modbus register value; a value outside the 16-bit range is clamped.</summary>
     public short FromOperand(long value, int fullScale)
     {
         if (Scale is { } scale && fullScale > 0)
@@ -42,20 +42,20 @@ public sealed record ModbusRegister(OperandAddress Address, IoScale? Scale)
     private static int FieldMinimum(IoScale scale, int fullScale) => scale.RawMinimum < 0 ? -fullScale : 0;
 }
 
-/// <summary>Przypisanie rejestrów Modbus do wejść i wyjść analogowych projektu (kolejność jak w panelu I/O).</summary>
+/// <summary>Assignment of Modbus registers to the analog inputs and outputs of the project (order as in the I/O panel).</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Bity nie potrzebują mapy: cewka n to zacisk I n, a wejście dyskretne n to zacisk O n. Wejścia i wyjścia analogowe
-/// nie mają w sterowniku własnych adresów (wartość trafia do rejestru wybranego w projekcie), więc numer rejestru
-/// Modbus wynika z kolejności punktów.
+/// [ARCHITECTURE AND ADR]
+/// Bits need no map: coil n is terminal I n, and discrete input n is terminal O n. Analog inputs and outputs
+/// have no addresses of their own in the controller (the value goes to a register selected in the project), so the
+/// Modbus register number follows from the order of the points.
 /// </remarks>
-/// <param name="Inputs">Rejestry holding: wejścia analogowe, temperatury, liczniki i tensometry.</param>
-/// <param name="Outputs">Rejestry input: wyjścia analogowe.</param>
+/// <param name="Inputs">Holding registers: analog inputs, temperatures, counters and load cells.</param>
+/// <param name="Outputs">Input registers: analog outputs.</param>
 public sealed record ModbusIoMap(IReadOnlyList<ModbusRegister> Inputs, IReadOnlyList<ModbusRegister> Outputs)
 {
     public static ModbusIoMap Empty { get; } = new([], []);
 
-    /// <param name="points">Punkty I/O w kolejności panelu ze skalą obowiązującą dla wybranej rozdzielczości.</param>
+    /// <param name="points">I/O points in panel order with the scale that applies to the selected resolution.</param>
     public static ModbusIoMap Build(IEnumerable<(IoPoint Point, IoScale? Scale)> points)
     {
         ArgumentNullException.ThrowIfNull(points);
@@ -70,9 +70,9 @@ public sealed record ModbusIoMap(IReadOnlyList<ModbusRegister> Inputs, IReadOnly
                 continue;
             }
 
-            // [INTENCJA I POWÓD DZIAŁANIA]
-            // Przeliczany jest tylko sygnał napięciowy i prądowy. Temperatura zostaje w dziesiątych częściach stopnia,
-            // a licznik w impulsach, bo nie mają zakresu, który klient mógłby traktować jako 0–100%.
+            // [INTENT AND RATIONALE]
+            // Only voltage and current signals are converted. Temperature stays in tenths of a degree, and a counter
+            // stays in pulses, because they have no range that a client could treat as 0–100%.
             if (point.Kind == IoPointKind.AnalogOutput)
             {
                 outputs.Add(new ModbusRegister(point.Address, scale));

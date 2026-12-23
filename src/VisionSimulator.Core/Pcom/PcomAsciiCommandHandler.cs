@@ -6,25 +6,25 @@ using VisionSimulator.Core.Memory;
 namespace VisionSimulator.Core.Pcom;
 
 /// <summary>
-/// Wykonuje polecenia PCOM ASCII na pamięci symulatora i składa ramkę odpowiedzi.
-/// Obsługiwane: <c>ID</c>, standardowe odczyty <c>RE RA RB GS RW GF RNL RNH RND RNJ RNF</c>, zapisy
-/// <c>SA SB SS SW SF SNL SNH SND SNJ SNF</c>, odczyty timerów <c>RT GT GP</c> i liczników <c>RM GX GY</c>, zegar
-/// <c>RC</c>/<c>SC</c>, sterowanie <c>CCR</c>/<c>CCS</c>/<c>CCE</c>/<c>CCI</c> oraz rozszerzenia symulatora
-/// <c>RO</c>/<c>WO</c> (dowolny typ operandu) i <c>ST</c>.
-/// Odpowiedź powtarza dwa pierwsze znaki polecenia.
-/// Pobieranie i wysyłanie programu (<c>DP</c>, <c>UP</c>) kończy się błędem <see cref="PcomErrorCode.Unsupported"/>.
+/// Executes PCOM ASCII commands on the simulator memory and builds the response frame.
+/// Supported: <c>ID</c>, standard reads <c>RE RA RB GS RW GF RNL RNH RND RNJ RNF</c>, writes
+/// <c>SA SB SS SW SF SNL SNH SND SNJ SNF</c>, timer reads <c>RT GT GP</c> and counter reads <c>RM GX GY</c>, the clock
+/// <c>RC</c>/<c>SC</c>, control <c>CCR</c>/<c>CCS</c>/<c>CCE</c>/<c>CCI</c> and the simulator extensions
+/// <c>RO</c>/<c>WO</c> (any operand type) and <c>ST</c>.
+/// The response repeats the first two characters of the command.
+/// Program download and upload (<c>DP</c>, <c>UP</c>) end with the <see cref="PcomErrorCode.Unsupported"/> error.
 /// </summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Polecenia standardowe: <c>AAAA NN [wartości]</c> (adres 4 hex, liczba 1..255 w 2 hex). Rozszerzenia RO/WO:
-/// <c>TT AAAA NN [wartości]</c>, gdzie TT to numer <see cref="OperandType"/> (2 cyfry hex). Bity jako znaki 0/1;
-/// MI/SI/XI jako 4 cyfry hex (16 bit), pozostałe liczby (w tym MF jako bity IEEE 754 oraz Current dla T/C) jako 8 cyfr hex.
-/// Odpowiedź na zapis standardowy nie zawiera danych. <c>RNF</c>/<c>SNF</c> przesyłają MF z zamienionymi słowami
-/// 16-bitowymi, a <c>RO</c>/<c>WO</c> bez zamiany.
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// Zgodność poleceń standardowych z firmware Vision trzeba potwierdzić prawdziwym klientem PCOM (SCADA/OPC, Remote
-/// Operator). Timery i liczniki są tylko do odczytu, bo opis protokołu nie podaje ich zapisu; przypisanie <c>GT</c>
-/// (wartość bieżąca) i <c>GP</c> (nastawa) przyjęto wg dokumentacji. Dostęp do pamięci odbywa się pod
+/// [ARCHITECTURE AND ADR]
+/// Standard commands: <c>AAAA NN [values]</c> (4 hex address, count 1..255 in 2 hex). RO/WO extensions:
+/// <c>TT AAAA NN [values]</c>, where TT is the number of <see cref="OperandType"/> (2 hex digits). Bits as characters 0/1;
+/// MI/SI/XI as 4 hex digits (16 bit), other numbers (including MF as IEEE 754 bits and Current for T/C) as 8 hex digits.
+/// A response to a standard write contains no data. <c>RNF</c>/<c>SNF</c> transfer MF with swapped
+/// 16-bit words, and <c>RO</c>/<c>WO</c> without swapping.
+/// [WARNINGS AND CONSEQUENCES]
+/// Compatibility of the standard commands with Vision firmware must be confirmed with a real PCOM client (SCADA/OPC, Remote
+/// Operator). Timers and counters are read-only, because the protocol description does not define writing them; the
+/// assignment of <c>GT</c> (current value) and <c>GP</c> (preset) follows the documentation. Memory is accessed under
 /// <see cref="PlcMemory.SyncRoot"/>.
 /// </remarks>
 public sealed class PcomAsciiCommandHandler(PlcMemory memory, string? plcName, PlcClock? clock = null)
@@ -35,10 +35,10 @@ public sealed class PcomAsciiCommandHandler(PlcMemory memory, string? plcName, P
     private const int ClockLength = 14;
     private const string DefaultIdentity = "virtual";
 
-    // [ARCHITEKTURA I ADR]
-    // Standardowe polecenia PCOM ASCII sterowników Vision: odczyt i zapis zakresu operandów (AAAA = adres 4 hex,
-    // NN = liczba 2 hex; bity jako 0/1, MI/SI jako 4 hex, ML/SL/DW/SDW jako 8 hex). To z nich korzystają klienci
-    // SCADA/OPC i Remote Operator; RO/WO/ST to rozszerzenia symulatora (dowolny typ operandu).
+    // [ARCHITECTURE AND ADR]
+    // Standard PCOM ASCII commands of Vision controllers: reading and writing an operand range (AAAA = 4 hex address,
+    // NN = 2 hex count; bits as 0/1, MI/SI as 4 hex, ML/SL/DW/SDW as 8 hex). SCADA/OPC clients and Remote Operator
+    // use them; RO/WO/ST are simulator extensions (any operand type).
     private static readonly Dictionary<string, OperandType> StandardReads = new(StringComparer.Ordinal)
     {
         ["RE"] = OperandType.I,
@@ -68,8 +68,8 @@ public sealed class PcomAsciiCommandHandler(PlcMemory memory, string? plcName, P
         ["SNF"] = OperandType.MF,
     };
 
-    // [ARCHITEKTURA I ADR]
-    // Timery i liczniki: typ, liczba cyfr hex na wartość i odczytywane pole. Czas timera jest w jednostkach 10 ms.
+    // [ARCHITECTURE AND ADR]
+    // Timers and counters: type, number of hex digits per value and the field read. Timer time is in units of 10 ms.
     private static readonly Dictionary<string, (OperandType Type, int Digits, Func<PlcMemory, int, long> Value)> TimerCounterReads =
         new(StringComparer.Ordinal)
         {
@@ -86,13 +86,13 @@ public sealed class PcomAsciiCommandHandler(PlcMemory memory, string? plcName, P
     private readonly PlcClock _clock = clock ?? new PlcClock(TimeProvider.System);
     private volatile string? _modelIdentity;
 
-    /// <summary>Zgłaszane po poprawnym poleceniu ST, CCR, CCS, CCE lub CCI, poza blokadą pamięci.</summary>
+    /// <summary>Raised after a valid ST, CCR, CCS, CCE or CCI command, outside the memory lock.</summary>
     public event EventHandler<PcomControlCommand>? ControlRequested;
 
-    /// <summary>Ustawia model sterownika z projektu, z którego wynika odpowiedź <c>ID</c> (gdy nie podano nazwy).</summary>
+    /// <summary>Sets the controller model from the project, which determines the <c>ID</c> response (when no name is given).</summary>
     public void SetControllerModel(string? model) => _modelIdentity = PcomIdentity.FromModel(model);
 
-    /// <summary>Przetwarza jedną ramkę żądania i zwraca ramkę odpowiedzi (<c>/A</c> albo <c>/E</c>) z CR.</summary>
+    /// <summary>Processes one request frame and returns a response frame (<c>/A</c> or <c>/E</c>) with CR.</summary>
     public string Handle(string frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
@@ -127,8 +127,8 @@ public sealed class PcomAsciiCommandHandler(PlcMemory memory, string? plcName, P
         }
         catch (ArgumentException)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Typ operandu bez magazynu w danym układzie pamięci zgłasza ArgumentException — to adres niedostępny.
+            // [ERROR HANDLING AND EDGE CASES]
+            // An operand type without storage in the given memory layout throws ArgumentException; the address is unavailable.
             error = PcomErrorCode.AddressOutOfRange;
             data = string.Empty;
         }
@@ -172,8 +172,8 @@ public sealed class PcomAsciiCommandHandler(PlcMemory memory, string? plcName, P
         var (second, minute, hour, dayOfWeek) = (Field(0), Field(1), Field(2), Field(3));
         var (day, month, year) = (Field(4), Field(5), 2000 + Field(6));
 
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Dzień tygodnia jest tylko sprawdzany: sterownik symulowany wylicza go z daty.
+        // [ERROR HANDLING AND EDGE CASES]
+        // The day of week is only validated: the simulated controller derives it from the date.
         if (second > 59 || minute > 59 || hour > 23 || dayOfWeek is < 1 or > 7
             || month is < 1 or > 12 || day < 1 || day > DateTime.DaysInMonth(year, month))
         {
@@ -290,8 +290,8 @@ public sealed class PcomAsciiCommandHandler(PlcMemory memory, string? plcName, P
         return PcomErrorCode.None;
     }
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Zamiana słów 16-bitowych w 32-bitowej wartości: 4640E6AE ↔ E6AE4640 (ta sama operacja w obie strony).
+    // [ALGORITHM AND MATH]
+    // Swaps the 16-bit words of a 32-bit value: 4640E6AE ↔ E6AE4640 (the same operation in both directions).
     private static uint SwapWords(uint value) => (value << 16) | (value >> 16);
 
     private PcomErrorCode ReadValues(OperandType type, int start, int count, bool swapWords, out string data)
@@ -342,8 +342,8 @@ public sealed class PcomAsciiCommandHandler(PlcMemory memory, string? plcName, P
 
     private PcomErrorCode WriteValues(OperandType type, int start, int count, ReadOnlySpan<char> values, bool swapWords)
     {
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Wszystkie wartości są walidowane przed pierwszym zapisem, aby błąd nie zostawił pamięci częściowo zmienionej.
+        // [ERROR HANDLING AND EDGE CASES]
+        // All values are validated before the first write, so that an error does not leave memory partly changed.
         var digits = DigitsOf(type);
         if (values.Length != count * digits)
         {
@@ -396,7 +396,7 @@ public sealed class PcomAsciiCommandHandler(PlcMemory memory, string? plcName, P
         return ParseRange(type, target.AsSpan(2, RangeLength), out start, out count);
     }
 
-    /// <summary>Zakres <c>AAAA NN</c>: adres początkowy (4 hex) i liczba operandów 1..255 (2 hex).</summary>
+    /// <summary>The <c>AAAA NN</c> range: start address (4 hex) and operand count 1..255 (2 hex).</summary>
     private PcomErrorCode ParseRange(OperandType type, ReadOnlySpan<char> range, out int start, out int count)
     {
         start = 0;

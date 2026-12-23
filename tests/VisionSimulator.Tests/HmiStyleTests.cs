@@ -5,7 +5,7 @@ using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Tests;
 
-/// <summary>Testy palety i właściwości stylu zmiennej na danych syntetycznych.</summary>
+/// <summary>Tests of the palette and of variable style properties on synthetic data.</summary>
 public sealed class HmiStyleTests
 {
     private const uint Fallback = 0xFF123456;
@@ -193,9 +193,9 @@ public sealed class HmiStyleTests
     }
 
     [Theory]
-    [InlineData(@"\\serwer\udzial\#Krój")]
+    [InlineData(@"\\server\share\#Krój")]
     [InlineData("C:/x#Font")]
-    [InlineData("Arial, Inny")]
+    [InlineData("Arial, Other")]
     [InlineData("")]
     public void Font_RejectsNameThatIsNotPlainFamily(string name) =>
         Assert.Equal(string.Empty, HmiFont.Create(Encoding.Latin1.GetBytes(name), -11, 400, isItalic: false)!.Family);

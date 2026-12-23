@@ -4,7 +4,7 @@ using static VisionSimulator.Tests.LadderTestKit;
 
 namespace VisionSimulator.Tests;
 
-/// <summary>Testy bloków liczbowych: działania wielowejściowe, FACTOR, STEP, zerowanie, odczyt pośredni, timery i RANGE.</summary>
+/// <summary>Tests of numeric blocks: multi-input operations, FACTOR, STEP, zeroing, indirect read, timers and RANGE.</summary>
 public sealed class ArithmeticBlockTests
 {
     private const int Contact = 200;
@@ -268,6 +268,6 @@ public sealed class ArithmeticBlockTests
 
         h.Scan();
 
-        Assert.Contains("kompletu", h.Interpreter.LastAnomaly);
+        Assert.Contains("incomplete set of operands", h.Interpreter.LastAnomaly);
     }
 }

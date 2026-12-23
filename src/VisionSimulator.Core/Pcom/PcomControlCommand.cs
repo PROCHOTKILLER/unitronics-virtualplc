@@ -1,17 +1,17 @@
 namespace VisionSimulator.Core.Pcom;
 
-/// <summary>Żądanie sterowania pracą symulowanego sterownika, zgłaszane przez polecenia ST i CC*.</summary>
+/// <summary>Request to control the operation of the simulated controller, raised by the ST and CC* commands.</summary>
 public enum PcomControlCommand
 {
-    /// <summary>Zatrzymanie programu.</summary>
+    /// <summary>Stops the program.</summary>
     Stop = 0,
 
-    /// <summary>Uruchomienie programu.</summary>
+    /// <summary>Starts the program.</summary>
     Run = 1,
 
-    /// <summary>Inicjalizacja (<c>CCI</c>): zeruje także pamięć podtrzymywaną.</summary>
+    /// <summary>Initialization (<c>CCI</c>): also clears retained memory.</summary>
     Reset = 2,
 
-    /// <summary>Restart (<c>CCE</c>): program od początku, pamięć podtrzymywana zostaje.</summary>
+    /// <summary>Restart (<c>CCE</c>): the program starts from the beginning, retained memory is kept.</summary>
     Restart = 3,
 }

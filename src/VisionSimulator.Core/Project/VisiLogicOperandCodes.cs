@@ -4,7 +4,7 @@ using VisionSimulator.Core.Memory;
 
 namespace VisionSimulator.Core.Project;
 
-/// <summary>Kody typów operandów zapisywane przez VisiLogic w kolumnach OprndType / Elmnt_Oprnd_Type.</summary>
+/// <summary>Operand type codes stored by VisiLogic in the OprndType / Elmnt_Oprnd_Type columns.</summary>
 public static class VisiLogicOperandCodes
 {
     public const int FloatConstant = 15;
@@ -12,9 +12,9 @@ public static class VisiLogicOperandCodes
     public const int HmiPage = 30;
     public const int Subroutine = 31;
 
-    // [ZADANIA DO WYKONANIA (TODO)]
-    // Kody XB/XI/XL/XDW nie są jeszcze potwierdzone na projekcie; operand z nieznanym kodem trafia do
-    // ElementOperandKind.Unknown i do ostrzeżeń, zamiast być zgadywany.
+    // [TODO]
+    // The XB/XI/XL/XDW codes are not yet confirmed on a project; an operand with an unknown code goes to
+    // ElementOperandKind.Unknown and to the warnings, instead of being guessed.
     private static readonly Dictionary<int, OperandType> MemoryCodes = new()
     {
         [1] = OperandType.MB,
@@ -32,7 +32,7 @@ public static class VisiLogicOperandCodes
         [36] = OperandType.SDW,
     };
 
-    // Stałe bezpośrednie: wartość leży w LdrOperands.OprndPowerUp pod kluczem (kod, adres).
+    // Immediate constants: the value is in LdrOperands.OprndPowerUp under the key (code, address).
     private static readonly HashSet<int> ConstantCodes = [FloatConstant, 34, 35, 37, 38];
 
     public static bool TryGetOperandType(int code, out OperandType type) => MemoryCodes.TryGetValue(code, out type);
@@ -49,16 +49,16 @@ public static class VisiLogicOperandCodes
         _ => ElementOperandKind.Unknown,
     };
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Stała zmiennoprzecinkowa to 32 bity IEEE-754 zapisane jako liczba całkowita z zamienionymi słowami 16-bitowymi.
-    /// <summary>Dekoduje wartość OprndPowerUp stałej o kodzie <see cref="FloatConstant"/>.</summary>
+    // [ALGORITHM AND MATH]
+    // A floating-point constant is 32 IEEE-754 bits stored as an integer with the 16-bit words swapped.
+    /// <summary>Decodes the OprndPowerUp value of a constant with the code <see cref="FloatConstant"/>.</summary>
     public static double DecodeFloatConstant(long raw)
     {
         var bits = BitOperations.RotateLeft(unchecked((uint)raw), 16);
         return BitConverter.UInt32BitsToSingle(bits);
     }
 
-    /// <summary>Parsuje tekst OprndPowerUp (liczba całkowita lub zmiennoprzecinkowa, ze znakami \0).</summary>
+    /// <summary>Parses the OprndPowerUp text (integer or floating-point number, with \0 characters).</summary>
     public static bool TryParsePowerUp(string? raw, out long value)
     {
         value = 0;
@@ -73,8 +73,8 @@ public static class VisiLogicOperandCodes
             return true;
         }
 
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // VisiLogic zapisuje część wartości jako "5.0"; ułamek obcinamy jak przy przypisaniu do rejestru całkowitego.
+        // [ERROR HANDLING AND EDGE CASES]
+        // VisiLogic stores some values as "5.0"; the fraction is truncated as in an assignment to an integer register.
         if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
             && number is >= long.MinValue and <= long.MaxValue)
         {

@@ -1,19 +1,21 @@
 using System.Net;
 using System.Net.Sockets;
 using VisionSimulator.Core.Engine;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Memory;
 using VisionSimulator.Core.Net;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Pcom;
 
 /// <summary>
-/// Serwer TCP protokołu PCOM (ASCII) udostępniający pamięć symulatora zewnętrznym narzędziom.
+/// TCP server of the PCOM (ASCII) protocol that exposes the simulator memory to external tools.
 /// </summary>
 /// <remarks>
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// PCOM nie ma uwierzytelnienia — domyślny nasłuch na 127.0.0.1 (zob. <see cref="PcomServerOptions.BindAddress"/>).
-/// Limity: <see cref="PcomServerOptions.MaxClients"/> klientów, ramka do <see cref="PcomServerOptions.MaxFrameLength"/> bajtów,
-/// zamknięcie po <see cref="PcomServerOptions.IdleTimeoutSeconds"/> sekundach bezczynności.
+/// [WARNINGS AND CONSEQUENCES]
+/// PCOM has no authentication; by default it listens on 127.0.0.1 (see <see cref="PcomServerOptions.BindAddress"/>).
+/// Limits: <see cref="PcomServerOptions.MaxClients"/> clients, a frame up to <see cref="PcomServerOptions.MaxFrameLength"/> bytes,
+/// closing after <see cref="PcomServerOptions.IdleTimeoutSeconds"/> seconds of inactivity.
 /// </remarks>
 public sealed class PcomServer : IAsyncDisposable
 {
@@ -33,26 +35,26 @@ public sealed class PcomServer : IAsyncDisposable
         _host.Log += (_, message) => Log?.Invoke(this, message);
     }
 
-    /// <summary>Komunikaty diagnostyczne (połączenia, błędy protokołu); wywoływane z wątków puli.</summary>
+    /// <summary>Diagnostic messages (connections, protocol errors); raised from pool threads.</summary>
     public event EventHandler<string>? Log;
 
-    /// <summary>Żądanie Stop/Run/Reset/Restart z polecenia CCS/CCR/CCI/CCE lub ST; serwer nie ma dostępu do silnika, więc reaguje właściciel.</summary>
+    /// <summary>Stop/Run/Reset/Restart request from CCS/CCR/CCI/CCE or ST; the server cannot reach the engine, so the owner reacts.</summary>
     public event EventHandler<PcomControlCommand>? ControlRequested;
 
-    /// <summary>Ustawia model sterownika z projektu, z którego wynika odpowiedź <c>ID</c>.</summary>
+    /// <summary>Sets the controller model from the project, which determines the <c>ID</c> response.</summary>
     public void SetControllerModel(string? model) => _handler.SetControllerModel(model);
 
-    /// <summary>Adres, na którym serwer nasłuchuje (po starcie; zawiera port przydzielony przy Port = 0).</summary>
+    /// <summary>Address the server listens on (after start; contains the port assigned when Port = 0).</summary>
     public IPEndPoint? LocalEndPoint => _host.LocalEndPoint;
 
     public int ConnectedClients => _host.ConnectedClients;
 
     public bool IsRunning => _host.IsRunning;
 
-    /// <summary>Rozpoczyna nasłuch. Token służy tylko do przerwania samego startu — czas życia serwera kończy <see cref="StopAsync"/>.</summary>
+    /// <summary>Starts listening. The token only cancels the start itself; <see cref="StopAsync"/> ends the server lifetime.</summary>
     public Task StartAsync(CancellationToken cancellationToken = default) => _host.StartAsync(cancellationToken);
 
-    /// <summary>Zatrzymuje nasłuch, zamyka klientów i czeka na zakończenie ich zadań.</summary>
+    /// <summary>Stops listening, closes clients and waits for their tasks to finish.</summary>
     public Task StopAsync() => _host.StopAsync();
 
     public ValueTask DisposeAsync() => _host.DisposeAsync();
@@ -83,7 +85,7 @@ public sealed class PcomServer : IAsyncDisposable
         }
         catch (OperationCanceledException) when (!serverToken.IsCancellationRequested)
         {
-            throw new TimeoutException($"brak ramki przez {_options.IdleTimeoutSeconds} s.");
+            throw new TimeoutException(TextFormat.Format(CoreText.Net_IdleTimeout, _options.IdleTimeoutSeconds));
         }
     }
 }

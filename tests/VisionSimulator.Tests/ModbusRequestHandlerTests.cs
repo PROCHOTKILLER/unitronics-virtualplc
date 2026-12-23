@@ -82,7 +82,7 @@ public sealed class ModbusRequestHandlerTests
 
         AssertPdu([2, 2, 0x01, 0x02], rig.Handler.Handle([2, 0, 0, 0, 10], Owner));
 
-        // Trzeci rejestr nie ma wyjścia analogowego w mapie.
+        // The third register has no analog output in the map.
         AssertPdu([4, 6, 0x03, 0xE8, 0xFF, 0xFE, 0, 0], rig.Handler.Handle([4, 0, 0, 0, 3], Owner));
     }
 
@@ -150,7 +150,7 @@ public sealed class ModbusRequestHandlerTests
     {
         var rig = Build();
 
-        // 1969 cewek (247 bajtów) i 124 rejestry (248 bajtów): poprawna długość, przekroczony limit.
+        // 1969 coils (247 bytes) and 124 registers (248 bytes): correct length, limit exceeded.
         var coils = new byte[6 + 247];
         coils[0] = 15;
         coils[3] = 0x07;
@@ -189,7 +189,7 @@ public sealed class ModbusRequestHandlerTests
     {
         var rig = Build();
 
-        // Start 540 + 8 cewek oraz start 63 + 2 rejestry wychodzą poza zakres.
+        // Start 540 + 8 coils and start 63 + 2 registers go beyond the range.
         AssertPdu([0x8F, 2], rig.Handler.Handle([15, 0x02, 0x1C, 0, 8, 1, 0xFF], Owner));
         AssertPdu([0x90, 2], rig.Handler.Handle([16, 0, 63, 0, 2, 4, 0, 1, 0, 2], Owner));
 

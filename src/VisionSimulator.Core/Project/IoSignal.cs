@@ -1,23 +1,24 @@
-using System.Globalization;
+using VisionSimulator.Core.Localization;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Project;
 
-/// <summary>Liniowe przeliczenie wartości rejestru na wielkość fizyczną oraz zakres suwaka.</summary>
-/// <param name="RawMinimum">Najmniejsza wartość rejestru w zakresie sygnału.</param>
-/// <param name="RawMaximum">Największa wartość rejestru w zakresie sygnału.</param>
-/// <param name="UnitsPerCount">Wielkość fizyczna przypadająca na jedną jednostkę rejestru.</param>
-/// <param name="Unit">Jednostka wielkości fizycznej.</param>
+/// <summary>Linear conversion of a register value to a physical quantity, and the slider range.</summary>
+/// <param name="RawMinimum">Smallest register value in the signal range.</param>
+/// <param name="RawMaximum">Largest register value in the signal range.</param>
+/// <param name="UnitsPerCount">Physical quantity per one register unit.</param>
+/// <param name="Unit">Unit of the physical quantity.</param>
 public sealed record IoScale(long RawMinimum, long RawMaximum, double UnitsPerCount, string Unit)
 {
-    /// <summary>Wielkość fizyczna z jednostką, np. „12,5 mA”.</summary>
+    /// <summary>Physical quantity with its unit, e.g. "12,5 mA".</summary>
     public string Format(long raw, IFormatProvider culture) =>
         string.Create(culture, $"{raw * UnitsPerCount:0.0##} {Unit}");
 }
 
-/// <summary>Opis i skalowanie sygnałów I/O według kodu VisiLogic oraz modelu modułu.</summary>
+/// <summary>Description and scaling of I/O signals by VisiLogic code and module model.</summary>
 public static class IoSignal
 {
-    /// <summary>Rozdzielczości wejść analogowych spotykane w modułach Vision i Samba (bity).</summary>
+    /// <summary>Analog input resolutions found in Vision and Samba modules (bits).</summary>
     public static IReadOnlyList<int> InputResolutions { get; } = [10, 12, 14];
 
     private const int VoltageInput = 12;
@@ -29,26 +30,26 @@ public static class IoSignal
     private const int VoltageOutput = 42;
     private const int OutputFullScale = 4095;
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Nazwy fragmentów modelu z wejściami 14- i 12-bitowymi; pozostałe konfiguracje i moduły mają 10 bitów.
+    // [ALGORITHM AND MATH]
+    // Model name fragments with 14-bit and 12-bit inputs; the other configurations and modules have 10 bits.
     private static readonly string[] FourteenBitModels = ["RA22", "TA24", "TU24", "IO-ATC8", "IO-AI8"];
     private static readonly string[] TwelveBitModels = ["IO-AI4-AO2", "IO-AI1X-AO3X"];
 
-    /// <summary>Krótki opis sygnału do kolumny panelu.</summary>
+    /// <summary>Short signal description for the panel column.</summary>
     public static string Describe(IoPoint point)
     {
         ArgumentNullException.ThrowIfNull(point);
 
         return point.Kind switch
         {
-            IoPointKind.DigitalInput => "wejście cyfrowe",
-            IoPointKind.DigitalOutput => "wyjście cyfrowe",
+            IoPointKind.DigitalInput => CoreText.Io_DigitalInput,
+            IoPointKind.DigitalOutput => CoreText.Io_DigitalOutput,
             IoPointKind.AnalogInput => point.SignalCode switch
             {
                 VoltageInput => "0–10 V",
                 CurrentInput => "0–20 mA",
                 LiveZeroCurrentInput => "4–20 mA",
-                _ => WithCode("wejście analogowe", point.SignalCode),
+                _ => WithCode(CoreText.Io_AnalogInput, point.SignalCode),
             },
             IoPointKind.AnalogOutput => point.SignalCode switch
             {
@@ -56,21 +57,21 @@ public static class IoSignal
                 CurrentOutput => "0–20 mA",
                 LiveZeroCurrentOutput => "4–20 mA",
                 VoltageOutput => "0–10 V",
-                _ => WithCode("wyjście analogowe", point.SignalCode),
+                _ => WithCode(CoreText.Io_AnalogOutput, point.SignalCode),
             },
             IoPointKind.Temperature => point.SignalCode switch
             {
-                32 => "termopara J",
+                32 => CoreText.Io_ThermocoupleJ,
                 39 => "PT100",
-                _ => WithCode("temperatura", point.SignalCode),
+                _ => WithCode(CoreText.Io_Temperature, point.SignalCode),
             },
-            IoPointKind.Counter => WithCode("licznik szybki", point.SignalCode),
-            IoPointKind.LoadCell => "tensometr",
-            _ => WithCode("sygnał", point.SignalCode),
+            IoPointKind.Counter => WithCode(CoreText.Io_HighSpeedCounter, point.SignalCode),
+            IoPointKind.LoadCell => CoreText.Io_LoadCell,
+            _ => WithCode(CoreText.Io_Signal, point.SignalCode),
         };
     }
 
-    /// <summary>Domyślna rozdzielczość wejścia analogowego według modelu; użytkownik może ją zmienić w panelu.</summary>
+    /// <summary>Default analog input resolution by model; the user can change it in the panel.</summary>
     public static int DefaultInputResolution(IoPoint point)
     {
         ArgumentNullException.ThrowIfNull(point);
@@ -83,9 +84,9 @@ public static class IoSignal
         return ContainsAny(point.ModuleModel, FourteenBitModels) ? 14 : 10;
     }
 
-    /// <summary>Skala punktu albo null, gdy sygnał nie ma znanego zakresu (licznik, tensometr, nieznany kod).</summary>
-    /// <param name="point">Punkt I/O.</param>
-    /// <param name="inputResolution">Rozdzielczość wejścia analogowego w bitach; dla innych punktów bez znaczenia.</param>
+    /// <summary>The point scale, or null when the signal has no known range (counter, load cell, unknown code).</summary>
+    /// <param name="point">I/O point.</param>
+    /// <param name="inputResolution">Analog input resolution in bits; irrelevant for other points.</param>
     public static IoScale? GetScale(IoPoint point, int inputResolution)
     {
         ArgumentNullException.ThrowIfNull(point);
@@ -100,15 +101,15 @@ public static class IoSignal
                 VoltageInput => new IoScale(0, fullScale, 10.0 / fullScale, "V"),
                 CurrentInput => new IoScale(0, fullScale, 20.0 / fullScale, "mA"),
 
-                // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-                // 4–20 mA korzysta ze skali 0–20 mA, więc 4 mA to 20% pełnego zakresu (3277, 819 lub 205).
+                // [ALGORITHM AND MATH]
+                // 4–20 mA uses the 0–20 mA scale, so 4 mA is 20% of full scale (3277, 819 or 205).
                 LiveZeroCurrentInput => new IoScale((long)Math.Round(fullScale * 0.2), fullScale, 20.0 / fullScale, "mA"),
                 _ => null,
             },
 
-            // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-            // Temperatura w rejestrze jest w dziesiątych częściach stopnia; zakres suwaka odpowiada czujnikowi PT100.
-            // Wartości spoza zakresu (inne czujniki, kody błędu) wpisuje się w polu wartości.
+            // [ALGORITHM AND MATH]
+            // Temperature in the register is in tenths of a degree; the slider range matches a PT100 sensor.
+            // Values outside the range (other sensors, error codes) are typed into the value field.
             IoPointKind.Temperature => new IoScale(-2000, 6000, 0.1, "°"),
             IoPointKind.AnalogOutput => point.SignalCode switch
             {
@@ -125,5 +126,5 @@ public static class IoSignal
         Array.Exists(fragments, f => model.Contains(f, StringComparison.OrdinalIgnoreCase));
 
     private static string WithCode(string name, int code) =>
-        string.Create(CultureInfo.InvariantCulture, $"{name} (kod {code})");
+        TextFormat.Format(CoreText.Io_WithCode, name, code);
 }

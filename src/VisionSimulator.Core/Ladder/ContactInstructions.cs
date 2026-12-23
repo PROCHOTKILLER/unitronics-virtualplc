@@ -1,6 +1,6 @@
 namespace VisionSimulator.Core.Ladder;
 
-/// <summary>Instrukcje warunkowe: styki NO/NC/P/N (200–203), porównania (300–305) i zakres RANGE (1701).</summary>
+/// <summary>Condition instructions: NO/NC/P/N contacts (200–203), comparisons (300–305) and RANGE (1701).</summary>
 internal static class ContactInstructions
 {
     private const int ContactWidth = InstructionRegistry.DefaultBlockWidth;
@@ -22,7 +22,7 @@ internal static class ContactInstructions
         yield return new(1701, "RANGE", InstructionRole.Condition, CompareWidth, ReadsLive: true, Condition: InRange);
     }
 
-    // Operandy: 0 = wartość, 1 = dolna granica, 2 = górna granica; obie granice należą do zakresu.
+    // Operands: 0 = value, 1 = lower limit, 2 = upper limit; both limits belong to the range.
     private static bool InRange(CompiledElement element, LadderExecution execution)
     {
         if (!VectorInstructions.HasOperands(element, execution, 3))
@@ -43,9 +43,9 @@ internal static class ContactInstructions
         return execution.ReadLong(minimum) <= integer && integer <= execution.ReadLong(maximum);
     }
 
-    // [ARCHITEKTURA I ADR]
-    // Zbocze jest pamiętane per element (EdgeSlot), a nie per operand: dwa kontakty P na tym samym bicie
-    // wykryją zbocze niezależnie od siebie, a wielokrotne wywołanie podprogramu nie „zjada” zbocza.
+    // [ARCHITECTURE AND ADR]
+    // The edge is remembered per element (EdgeSlot), not per operand: two P contacts on the same bit
+    // detect the edge independently, and calling a subroutine several times does not "consume" the edge.
     private static InstructionDefinition Contact(int opcode, string name, Func<LadderExecution, CompiledElement, bool, bool> evaluate) =>
         new(opcode, name, InstructionRole.Condition, ContactWidth, Condition: (element, execution) =>
         {
@@ -64,9 +64,9 @@ internal static class ContactInstructions
             return result;
         });
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Porównanie wykonywane jest w double, gdy którykolwiek operand jest liczbą zmiennoprzecinkową, w przeciwnym razie w long
-    // (bez utraty precyzji dla rejestrów 32-bitowych).
+    // [ALGORITHM AND MATH]
+    // The comparison is done in double when any operand is a floating-point number, otherwise in long
+    // (without loss of precision for 32-bit registers).
     private static InstructionDefinition Compare(int opcode, string name, Func<int, bool> accept) =>
         new(opcode, name, InstructionRole.Condition, CompareWidth, ReadsLive: true, Condition: (element, execution) =>
         {

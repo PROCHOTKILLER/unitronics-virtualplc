@@ -2,12 +2,14 @@ using System.Net.Sockets;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using VisionSimulator.Core.Engine;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Modbus;
 using VisionSimulator.Core.Pcom;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.App.Services;
 
-/// <summary>Stan serwera komunikacyjnego widoczny w pasku stanu.</summary>
+/// <summary>State of a communication server shown in the status bar.</summary>
 public enum ServerState
 {
     Disabled,
@@ -16,12 +18,12 @@ public enum ServerState
     Failed,
 }
 
-/// <summary>Uruchamia serwery PCOM i Modbus TCP razem z hostem, a przy zamknięciu aplikacji zatrzymuje skan i serwery.</summary>
+/// <summary>Starts the PCOM and Modbus TCP servers with the host and stops the scan and servers on application exit.</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Pętla skanu nie startuje sama — RUN wydaje użytkownik albo klient PCOM. Zatrzymanie: najpierw skan,
-/// potem serwery, aby żaden klient nie zapisywał do pamięci po zakończeniu skanu, a na końcu zapis pamięci
-/// podtrzymywanej do pliku.
+/// [ARCHITECTURE AND ADR]
+/// The scan loop does not start by itself; RUN is issued by the user or a PCOM client. Shutdown order: first the scan,
+/// then the servers, so that no client writes to memory after the scan has ended, and finally the retained memory is
+/// saved to the file.
 /// </remarks>
 public sealed class SimulatorHostedService : IHostedService
 {
@@ -61,7 +63,7 @@ public sealed class SimulatorHostedService : IHostedService
 
         _pcom.Log += (_, message) => _log.Add(message);
         _modbus.Log += (_, message) => _log.Add(message);
-        _scanLoop.Faulted += (_, ex) => _log.Add($"Skan: awaria — {ex.Message}");
+        _scanLoop.Faulted += (_, ex) => _log.Add(TextFormat.Format(AppText.Scan_Faulted, ex.Message));
     }
 
     public ServerState PcomState => _pcomState;
@@ -85,14 +87,14 @@ public sealed class SimulatorHostedService : IHostedService
         _retainedMemory.Save();
     }
 
-    /// <summary>Zanik zasilania sterownika: klienci PCOM tracą połączenie, a port przestaje odpowiadać.</summary>
+    /// <summary>Controller power failure: PCOM clients lose the connection and the port stops responding.</summary>
     public async Task StopPcomAsync()
     {
         await _pcom.StopAsync().ConfigureAwait(false);
         _pcomState = AfterStop(_pcomState);
     }
 
-    /// <summary>Powrót zasilania: uruchamia serwer PCOM zatrzymany przez <see cref="StopPcomAsync"/>.</summary>
+    /// <summary>Power restored: starts the PCOM server stopped by <see cref="StopPcomAsync"/>.</summary>
     public async Task StartPcomAsync()
     {
         if (_pcomState == ServerState.Stopped)
@@ -115,7 +117,7 @@ public sealed class SimulatorHostedService : IHostedService
     {
         if (!enabled)
         {
-            _log.Add($"{name}: wyłączony w konfiguracji ({section}:Enabled = false).");
+            _log.Add(TextFormat.Format(AppText.Server_DisabledLog, name, section));
             return ServerState.Disabled;
         }
 
@@ -126,9 +128,10 @@ public sealed class SimulatorHostedService : IHostedService
         }
         catch (Exception ex) when (ex is SocketException or InvalidOperationException)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Zajęty port albo błędny adres w konfiguracji nie może zatrzymać aplikacji; symulator działa bez tego serwera.
-            _log.Add($"{name}: nie uruchomiono serwera — {ex.Message}");
+            // [ERROR HANDLING AND EDGE CASES]
+            // A busy port or a wrong address in the configuration must not stop the application; the simulator runs
+            // without that server.
+            _log.Add(TextFormat.Format(AppText.Server_NotStarted, name, ex.Message));
             return ServerState.Failed;
         }
     }

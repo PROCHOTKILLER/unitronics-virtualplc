@@ -1,18 +1,22 @@
 using System.Globalization;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Project;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Compatibility;
 
-/// <summary>Nazwy elementów VisiLogic, których symulator nie wykonuje lub rysuje w uproszczeniu.</summary>
+/// <summary>Names of VisiLogic elements that the simulator does not execute or draws in a simplified way.</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Tabele zawierają tylko kody potwierdzone przykładami i pomocą VisiLogic. Kod bez potwierdzonej nazwy jest pokazywany
-/// jako numer, żeby lista braków nie podawała nazwy domniemanej.
+/// [ARCHITECTURE AND ADR]
+/// The tables contain only codes confirmed by examples and VisiLogic help. A code without a confirmed name is shown
+/// as a number, so that the gap list does not give a guessed name.
 /// </remarks>
 internal static class UnsupportedNames
 {
     private const int BlockFamilySize = 100;
     private const int HmiTypeVariable = 5;
+    private const int EmailOpcode = 1669;
+    private const int DrawBlockFamily = 140200;
 
     private static readonly Dictionary<int, string> LadderElements = new()
     {
@@ -28,73 +32,86 @@ internal static class UnsupportedNames
         [1641] = "UniCAN",
         [1644] = "UniCAN",
         [1646] = "UniCAN",
-        [1669] = "e-mail",
     };
 
-    // Kod bloku FB = numer rodziny (pełna setka) + numer funkcji w rodzinie.
+    // FB block code = family number (full hundred) + function number within the family.
     private static readonly Dictionary<int, string> BlockFamilies = new()
     {
-        [120100] = "blok Events",
-        [120200] = "blok Trends",
-        [120300] = "blok Draw Axis",
-        [120400] = "blok PID",
-        [120500] = "blok PID",
-        [120600] = "blok Accelerate",
-        [130100] = "blok MB as PWM",
-        [130200] = "blok Loadcell",
-        [130300] = "blok Fast Response",
-        [140100] = "blok GPRS",
-        [140200] = "blok rysowania na ekranie",
-        [140300] = "blok Servo",
-        [150100] = "blok Filter",
-        [150200] = "blok Remote PLC DataCom",
-        [150400] = "blok Drum Sequencer",
-        [160100] = "blok MODBUS",
-        [160200] = "blok SMS",
-        [160300] = "blok MODBUS IP",
-        [170100] = "blok Protocol",
-        [170200] = "blok Protocol TCP/IP",
+        [120100] = "Events",
+        [120200] = "Trends",
+        [120300] = "Draw Axis",
+        [120400] = "PID",
+        [120500] = "PID",
+        [120600] = "Accelerate",
+        [130100] = "MB as PWM",
+        [130200] = "Loadcell",
+        [130300] = "Fast Response",
+        [140100] = "GPRS",
+        [140300] = "Servo",
+        [150100] = "Filter",
+        [150200] = "Remote PLC DataCom",
+        [150400] = "Drum Sequencer",
+        [160100] = "MODBUS",
+        [160200] = "SMS",
+        [160300] = "MODBUS IP",
+        [170100] = "Protocol",
+        [170200] = "Protocol TCP/IP",
     };
 
-    /// <summary>Nazwa elementu drabinki z kodem, np. „blok MODBUS (160101)”.</summary>
+    /// <summary>Name of the ladder element with its code, e.g. “MODBUS block (160101)”.</summary>
     public static string DescribeLadderElement(int opcode)
     {
         var code = opcode.ToString(CultureInfo.InvariantCulture);
-        if (LadderElements.TryGetValue(opcode, out var name)
-            || BlockFamilies.TryGetValue(opcode - (opcode % BlockFamilySize), out name))
+        if (opcode == EmailOpcode)
+        {
+            return $"{CoreText.Unsupported_Email} ({code})";
+        }
+
+        if (LadderElements.TryGetValue(opcode, out var name))
         {
             return $"{name} ({code})";
         }
 
-        return $"element nr {code}";
+        var family = opcode - (opcode % BlockFamilySize);
+        if (family == DrawBlockFamily)
+        {
+            return $"{CoreText.Unsupported_DrawBlock} ({code})";
+        }
+
+        if (BlockFamilies.TryGetValue(family, out var block))
+        {
+            return $"{TextFormat.Format(CoreText.Unsupported_Block, block)} ({code})";
+        }
+
+        return TextFormat.Format(CoreText.Unsupported_ElementNumber, code);
     }
 
-    /// <summary>Nazwa elementu ekranu i skutek dla jego wyglądu.</summary>
+    /// <summary>Name of the display element and the effect on its appearance.</summary>
     public static (string Name, string Effect) DescribeHmiElement(HmiElement element)
     {
         if (element.Type != HmiTypeVariable)
         {
             var name = element.Type switch
             {
-                2 => "linia",
-                3 => "obraz",
-                _ => $"element typu {element.Type.ToString(CultureInfo.InvariantCulture)}",
+                2 => CoreText.Unsupported_HmiLine,
+                3 => CoreText.Unsupported_HmiImage,
+                _ => TextFormat.Format(CoreText.Unsupported_ElementType, element.Type),
             };
 
-            return (name, "Widoczne jest najwyżej tło i tekst elementu.");
+            return (name, CoreText.Unsupported_EffectBackgroundOnly);
         }
 
         return element.VarType switch
         {
-            1 => ("obraz zależny od bitu", "Zamiast obrazu widać stan bitu."),
-            4 => ("lista obrazów", "Zamiast obrazu widać numer z rejestru."),
-            5 => ("zegar sterownika (RTC)", "Zamiast daty lub godziny widać zwykłą liczbę."),
-            7 => ("wartość timera", "Czas jest pokazany bez formatu z projektu."),
-            13 => ("pole hasła", "Działa jak pole liczbowe, więc wpisane cyfry są widoczne."),
-            16 => ("wartość licznika", "Liczba jest pokazana bez formatu z projektu."),
-            19 => ("czas UTC", "Zamiast daty lub godziny widać zwykłą liczbę."),
-            27 => ("trend z karty SD", "Zamiast wykresu widać zwykłą wartość."),
-            _ => ($"zmienna typu {element.VarType.ToString(CultureInfo.InvariantCulture)}", "Pokazana w uproszczeniu jako liczba albo stan bitu."),
+            1 => (CoreText.Unsupported_HmiBitImage, CoreText.Unsupported_EffectBitState),
+            4 => (CoreText.Unsupported_HmiImageList, CoreText.Unsupported_EffectImageNumber),
+            5 => (CoreText.Unsupported_HmiClock, CoreText.Unsupported_EffectDateAsNumber),
+            7 => (CoreText.Unsupported_HmiTimer, CoreText.Unsupported_EffectTimerFormat),
+            13 => (CoreText.Unsupported_HmiPassword, CoreText.Unsupported_EffectPasswordVisible),
+            16 => (CoreText.Unsupported_HmiCounter, CoreText.Unsupported_EffectCounterFormat),
+            19 => (CoreText.Unsupported_HmiUtc, CoreText.Unsupported_EffectDateAsNumber),
+            27 => (CoreText.Unsupported_HmiSdTrend, CoreText.Unsupported_EffectTrendAsValue),
+            _ => (TextFormat.Format(CoreText.Unsupported_HmiVariableType, element.VarType), CoreText.Unsupported_EffectSimplified),
         };
     }
 }

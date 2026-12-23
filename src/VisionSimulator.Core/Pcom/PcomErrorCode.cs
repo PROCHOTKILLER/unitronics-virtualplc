@@ -1,6 +1,6 @@
 namespace VisionSimulator.Core.Pcom;
 
-/// <summary>Kody błędów zwracane w odpowiedzi <c>/E</c> serwera PCOM (dwie cyfry szesnastkowe).</summary>
+/// <summary>Error codes returned in the <c>/E</c> response of the PCOM server (two hex digits).</summary>
 public enum PcomErrorCode : byte
 {
     None = 0,

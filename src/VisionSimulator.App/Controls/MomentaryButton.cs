@@ -4,11 +4,11 @@ using System.Windows.Input;
 
 namespace VisionSimulator.App.Controls;
 
-/// <summary>Przycisk chwilowy: osobne polecenie przy naciśnięciu i przy zwolnieniu.</summary>
+/// <summary>Momentary button: separate commands on press and on release.</summary>
 /// <remarks>
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// Zwolnienie dostaje parametr zapamiętany przy naciśnięciu i wykonuje się najwyżej raz. Usunięcie przycisku
-/// z drzewa (wiersz wirtualizowany, zmiana zakładki) też zwalnia, żeby wejście nie zostało naciśnięte.
+/// [WARNINGS AND CONSEQUENCES]
+/// The release command gets the parameter remembered at press time and runs at most once. Removing the button from the
+/// tree (virtualized row, tab change) also releases it, so that the input does not stay pressed.
 /// </remarks>
 public sealed class MomentaryButton : Button
 {
@@ -24,8 +24,8 @@ public sealed class MomentaryButton : Button
 
     public MomentaryButton()
     {
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Klasa pochodna nie dostaje sama stylu niejawnego dla Button, więc wskazujemy go jawnie.
+        // [INTENT AND RATIONALE]
+        // A derived class does not get the implicit Button style by itself, so it is referenced explicitly.
         SetResourceReference(StyleProperty, typeof(Button));
         Unloaded += (_, _) => ReleaseHeld();
     }
@@ -64,8 +64,8 @@ public sealed class MomentaryButton : Button
             return;
         }
 
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Po usunięciu z drzewa bindowanie do okna może już dawać null, więc polecenie zwolnienia bierzemy teraz.
+        // [ERROR HANDLING AND EDGE CASES]
+        // After removal from the tree the binding to the window may already give null, so the release command is taken now.
         _heldRelease = ReleaseCommand;
         _heldParameter = parameter;
         _isHolding = true;

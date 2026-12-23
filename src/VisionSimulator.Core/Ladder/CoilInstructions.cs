@@ -1,10 +1,11 @@
 using VisionSimulator.Core.Memory;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Ladder;
 
 /// <summary>
-/// Cewki: bezpośrednia (204), zanegowana (205), SET (206), RESET (207) i przełączająca (212) oraz zerowanie
-/// rejestru (213), nastawa timera (1100) i odczyt bitu timera o numerze z rejestru (1234).
+/// Coils: direct (204), inverted (205), SET (206), RESET (207) and toggle (212), register clear (213),
+/// timer preset (1100) and reading the bit of a timer whose number comes from a register (1234).
 /// </summary>
 internal static class CoilInstructions
 {
@@ -30,7 +31,7 @@ internal static class CoilInstructions
         }
     }
 
-    // Operandy: 0 = nastawa w jednostkach 10 ms, 1 = timer.
+    // Operands: 0 = preset in units of 10 ms, 1 = timer.
     private static void LoadTimerPreset(CompiledElement element, LadderExecution execution, bool power)
     {
         if (!power || !VectorInstructions.HasOperands(element, execution, 2))
@@ -42,11 +43,11 @@ internal static class CoilInstructions
         var timer = element.Operands[1];
         if (preset < 0)
         {
-            execution.ReportAnomaly(element, "ujemna nastawa timera");
+            execution.ReportAnomaly(element, CoreText.Ladder_NegativePreset);
         }
         else if (!timer.IsTimer)
         {
-            execution.ReportAnomaly(element, "nastawa wymaga operandu timera");
+            execution.ReportAnomaly(element, CoreText.Ladder_PresetNeedsTimer);
         }
         else
         {
@@ -54,7 +55,7 @@ internal static class CoilInstructions
         }
     }
 
-    // Operandy: 0 = numer timera, 1 = bit docelowy.
+    // Operands: 0 = timer number, 1 = target bit.
     private static void ReadTimerBit(CompiledElement element, LadderExecution execution, bool power)
     {
         if (!power || !VectorInstructions.HasOperands(element, execution, 2))
@@ -65,7 +66,7 @@ internal static class CoilInstructions
         var number = execution.ReadLong(element.Operands[0]);
         if (number < 0 || number >= execution.Memory.GetCapacity(OperandType.T))
         {
-            execution.ReportAnomaly(element, "numer timera poza zakresem pamięci");
+            execution.ReportAnomaly(element, CoreText.Ladder_TimerOutOfRange);
             return;
         }
 
@@ -81,9 +82,9 @@ internal static class CoilInstructions
             }
         });
 
-    // [ARCHITEKTURA I ADR]
-    // Cewka bezpośrednia na operandzie T steruje timerem (zasilenie = odliczanie), a na C zlicza zbocza
-    // narastające; na pozostałych operandach zapisuje stan zasilenia do bitu.
+    // [ARCHITECTURE AND ADR]
+    // A direct coil on a T operand drives the timer (power = counting down), and on a C operand it counts rising
+    // edges; on other operands it writes the power state to the bit.
     private static void Direct(CompiledElement element, LadderExecution execution, bool power)
     {
         var operand = element.Operands[0];

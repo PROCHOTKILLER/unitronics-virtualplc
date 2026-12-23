@@ -1,18 +1,19 @@
-using System.Globalization;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Memory;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Project;
 
-/// <summary>Grupa punktów I/O jednego modułu.</summary>
+/// <summary>A group of I/O points of one module.</summary>
 public sealed record IoGroup(string Title, IReadOnlyList<IoPoint> Points);
 
-/// <summary>Grupuje punkty I/O projektu według modułów i dokłada wejścia oraz wyjścia spoza konfiguracji sprzętu.</summary>
+/// <summary>Groups the project I/O points by module and adds inputs and outputs outside the hardware configuration.</summary>
 public static class IoCatalog
 {
-    public const string UnconfiguredTitle = "Poza konfiguracją sprzętu";
+    public static string UnconfiguredTitle => CoreText.Io_Unconfigured;
 
-    /// <param name="project">Projekt z punktami I/O.</param>
-    /// <param name="usedAddresses">Operandy projektu (opisane oraz użyte w LAD i na ekranach HMI); brane są tylko I oraz O.</param>
+    /// <param name="project">Project with I/O points.</param>
+    /// <param name="usedAddresses">Project operands (described and used in LAD and on HMI displays); only I and O are taken.</param>
     public static IReadOnlyList<IoGroup> Build(VisiLogicProject project, IEnumerable<OperandAddress> usedAddresses)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -25,9 +26,9 @@ public static class IoCatalog
             .Select(g => new IoGroup(FormatTitle(g.Key.RailIndex, g.Key.ModulePosition, g.Key.ModuleModel), Sort(g)))
             .ToList();
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Program może używać I/O, których nie ma w konfiguracji (podprogram .vlx, starszy format projektu, moduł
-        // usunięty z szyny). Bez tej grupy takich wejść nie dałoby się ustawić z panelu.
+        // [INTENT AND RATIONALE]
+        // The program may use I/O that is not in the configuration (a .vlx subroutine, an older project format, a module
+        // removed from the rail). Without this group such inputs could not be set from the panel.
         var configured = project.IoPoints.Select(p => p.Address).ToHashSet();
         var unconfigured = usedAddresses
             .Where(a => a.Type is OperandType.I or OperandType.O && !configured.Contains(a))
@@ -56,11 +57,11 @@ public static class IoCatalog
     {
         if (position < 0)
         {
-            return $"Jednostka centralna: {model}";
+            return TextFormat.Format(CoreText.Io_CentralUnit, model);
         }
 
         return rail > 1
-            ? string.Create(CultureInfo.InvariantCulture, $"Szyna {rail}, moduł {position}: {model}")
-            : string.Create(CultureInfo.InvariantCulture, $"Moduł {position}: {model}");
+            ? TextFormat.Format(CoreText.Io_RailModule, rail, position, model)
+            : TextFormat.Format(CoreText.Io_Module, position, model);
     }
 }

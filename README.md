@@ -4,26 +4,27 @@ A desktop Soft-PLC and HMI simulator for **Unitronics Vision** controllers (defa
 
 Version 2 is a complete rewrite in **.NET 10 / WPF (MVVM)**. The previous .NET Framework 4.0 line (tags `v0.0.3`–`v0.0.17`) is preserved on the [`legacy/net40`](../../tree/legacy/net40) branch.
 
-![Version](https://img.shields.io/badge/version-v0.2.14-green.svg)
+![Version](https://img.shields.io/badge/version-v0.2.15-green.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20x86-lightgrey.svg)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4.svg)
 
-> **Status:** early development (`0.x`). The UI is in Polish. Behaviour is verified against VisiLogic projects, but it is not a certified replacement for a real controller — never use it to validate safety functions.
+> **Status:** early development (`0.x`). Behaviour is verified against VisiLogic projects, but it is not a certified replacement for a real controller — never use it to validate safety functions.
 
 ## Features
 - **Project import:** `.vlp` (ZIP container) and `.udb` (Jet database) — hardware, subroutines, rungs and LAD elements, operand descriptions, HMI displays, display jumps, touch and visibility operands. A schema export (Markdown, structure only, no data values) helps with unsupported tables.
-- **Compatibility list:** after a project is loaded, the "Projekt" tab lists the places that behave differently than on the controller: ladder elements that are skipped, operands of an unknown type or outside the memory layout, calls and jumps to missing subroutines and displays, and simplified HMI elements. Each entry gives the subroutine and rung or the display, and the effect; "Pokaż" opens the rung in the ladder view.
+- **Compatibility list:** after a project is loaded, the "Project" tab lists the places that behave differently than on the controller: ladder elements that are skipped, operands of an unknown type or outside the memory layout, calls and jumps to missing subroutines and displays, and simplified HMI elements. Each entry gives the subroutine and rung or the display, and the effect; "Show" opens the rung in the ladder view.
 - **Ladder interpreter:** contacts, coils, SET/RESET, timers, counters, comparisons, MOV, indirect addressing, vector operations (fill, copy, find, compare, min/max, with offsets), byte operations, bit and shift operations, bit/number and BCD conversions, integer and floating-point arithmetic and math, formula blocks, linearization, jumps to labels, CALL/RET and Load HMI Display. Rungs follow the order of the code compiled by VisiLogic: contacts use the bit states from before the rung, while blocks and comparisons see the results of the blocks above them. The program is compiled once on load, and unsupported elements and runtime anomalies are reported without stopping the scan.
 - **Scan cycle** on a dedicated thread (default 25 ms): plant simulation → Modbus inputs → virtual inputs → input forces → system bits → real-time clock (SI 30–38) → HMI display status (SI 252 current, SI 251 previous, using the controller display numbers) → ladder → output forces → ASCII text refresh → trend samples → HMI display jumps.
-- **Retained memory and power loss:** MB, MI, ML, DW, MF, timers and counters are kept in a file per project, as the controller battery does, and restored when the same project is loaded again. The "Zanik zasilania" button turns the controller power off and on: the remaining operands are cleared, PCOM clients are disconnected, and the first scan sets SB 2 again. RESET clears the whole memory, like *Initialize & Reset* in VisiLogic.
+- **Retained memory and power loss:** MB, MI, ML, DW, MF, timers and counters are kept in a file per project, as the controller battery does, and restored when the same project is loaded again. The "Power failure" button turns the controller power off and on: the remaining operands are cleared, PCOM clients are disconnected, and the first scan sets SB 2 again. RESET clears the whole memory, like *Initialize & Reset* in VisiLogic.
 - **Live ladder view:** energised wires, contacts, coils and blocks with the current operand values, one subroutine at a time.
 - **HMI panel** in the resolution of the project controller (from 128×64 on the V130 through 320×240 on the V350 to 800×600 on the V1040), drawn with the colour palette, fonts and text alignment of the project, including the texts and colours of bit states and register text lists. Elements disappear while their visibility bit is set. It supports touch (minimum 150 ms hold, so a short click is not lost between scans), numeric values with the decimal point defined in the project (`1200` in the `999.9` format is `120.0`), value entry in the same scale with the register range and the entry limits of the project, unit suffixes, and display navigation. ASCII text variables are shown and can be edited, bar graphs use the range, segments and colour zones of the project, and trends record their curves in the scan, follow their Run/Stop bit and switch the front curve on touch. It shows a banner in STOP, where navigation driven by the ladder cannot work.
-- **Virtual I/O panel:** the inputs and outputs of the CPU and its expansion modules, read from the project hardware configuration. Digital inputs can be switched or held down like a push button (also for NC contacts). Inputs marked "NC" are remembered with the project and set to 1 when it is loaded or with one button ("Wejścia NC = 1"). Analog and temperature inputs have a slider and a raw value field with the value in V, mA or degrees, and outputs show their live state and can be forced. A value set by hand takes precedence over the plant model until it is released.
+- **Virtual I/O panel:** the inputs and outputs of the CPU and its expansion modules, read from the project hardware configuration. Digital inputs can be switched or held down like a push button (also for NC contacts). Inputs marked "NC" are remembered with the project and set to 1 when it is loaded or with one button ("NC inputs = 1"). Analog and temperature inputs have a slider and a raw value field with the value in V, mA or degrees, and outputs show their live state and can be forced. A value set by hand takes precedence over the plant model until it is released.
 - **Operand table:** built automatically from the project (described operands, ladder operands and HMI operands). It has filters, LAD/HMI usage counts, bit toggling, forcing and register writes.
 - **Force table** for bit operands, which take precedence over the ladder and the plant model.
 - **PCOM ASCII server** on TCP, `127.0.0.1:20256` by default. It answers in the frame format of the controller (the reply repeats the first two characters of the command), so PCOM clients can be tested without hardware. It reads and writes bits, integers, longs, double words and MF, reads the bits, current and preset values of timers and counters, reads and sets the real-time clock (`RC`/`SC`, kept as an offset, the PC clock is never changed), and handles run, stop, reset (`CCE`, retained memory is kept) and initialize (`CCI`, everything is cleared). `ID` returns the model code of the loaded project for the V350, V570-57-C30 and V290-19-C30, with an assumed OS version; for other models it returns `virtual`. PCOM Binary is not supported.
 - **Modbus TCP server** on `127.0.0.1:502` by default, which exposes the controller terminals to an external plant simulation. See [Connecting Factory I/O](#connecting-factory-io).
 - **Project profile (JSON):** the memory layout, initial values, digital feedback with ON/OFF delays and first-order analog followers. Project-specific behaviour lives in the profile, never in the engine. See [`examples/profile-example.json`](examples/profile-example.json).
+- **Interface languages:** English, German and Polish. The program follows the Windows display language and uses English for any other one. See [Interface language](#interface-language).
 
 ## Requirements
 - Windows 10/11, **.NET 10 SDK**, Visual Studio 2026 (or the `dotnet` CLI).
@@ -53,9 +54,9 @@ In Visual Studio, set `VisionSimulator.App` as the startup project (F5 runs the 
 .\virtualplc.exe --Simulation:ProjectPath="C:\Projects\Warehouse.vlp" --Simulation:RunOnStart=true
 ```
 
-
 | Key | Default | Meaning |
 | :--- | :--- | :--- |
+| `Simulation:Language` | — | Interface language: `en`, `de` or `pl`. Empty selects the Windows display language. |
 | `Pcom:Enabled` / `Pcom:BindAddress` / `Pcom:Port` | `true` / `127.0.0.1` / `20256` | PCOM server. It has no authentication, so bind to a LAN address only on purpose. |
 | `Modbus:Enabled` / `Modbus:BindAddress` / `Modbus:Port` | `true` / `127.0.0.1` / `502` | Modbus TCP server. It has no authentication either, so the same rule applies. |
 | `Modbus:AnalogFullScale` | `1000` | Register value at the end of the analog range (10 V or 20 mA). `0` passes the raw operand value. |
@@ -69,13 +70,22 @@ In Visual Studio, set `VisionSimulator.App` as the startup project (F5 runs the 
 | `Simulation:RetainMemory` | `true` | Keeps the battery-backed memory of each project in a file. `false` starts every project with cleared memory. |
 | `Simulation:RetainedMemoryPath` | — | Directory for the memory files. Empty selects `%LOCALAPPDATA%\virtualplc\memory`. A relative path is resolved from the executable directory. |
 
+### Interface language
+The first supported value wins: the `--lang` argument, the `VIRTUALPLC_LANG` environment variable, `Simulation:Language`, the Windows display language, English. An unsupported value is skipped and reported on the "Log" tab.
+
+```powershell
+.\virtualplc.exe --lang de
+```
+
+Only the interface text changes. Configuration keys, operand names, PCOM and Modbus replies are the same in every language, and numbers and dates follow the Windows regional settings. The texts are in `src/VisionSimulator.Core/Resources/` (`*.resx` English, `*.de.resx`, `*.pl.resx`).
+
 ## Connecting Factory I/O
 The simulator is the Modbus TCP server and Factory I/O is the client. You need a Factory I/O edition that includes the *Modbus TCP/IP Client* driver.
 
 1. Start `virtualplc.exe`, load the project and check that the status bar shows `Modbus: 127.0.0.1:502`.
 2. In Factory I/O open the scene, then the **Drivers** window, and select **Modbus TCP/IP Client**.
 3. In **Configuration** keep the defaults: host `127.0.0.1`, port `502`, slave ID `1`, *Read Digital* = `Inputs`, *Read Register* = `Input Registers`, scale `100`, all offsets `0`. Raise the I/O point counts if the project uses more points.
-4. Assign the sensors and actuators to the addresses shown in the **Modbus** column of the "Wejścia / wyjścia" (I/O) tab.
+4. Assign the sensors and actuators to the addresses shown in the **Modbus** column of the "Inputs / outputs" tab.
 5. Connect, switch the controller to RUN and start the scene.
 
 | Factory I/O | Modbus table (functions) | Controller |

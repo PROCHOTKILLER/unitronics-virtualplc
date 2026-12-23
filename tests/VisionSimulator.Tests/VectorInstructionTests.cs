@@ -4,7 +4,7 @@ using static VisionSimulator.Tests.LadderTestKit;
 
 namespace VisionSimulator.Tests;
 
-/// <summary>Testy bloków wektorowych (odczyt i zapis z offsetem) na danych syntetycznych.</summary>
+/// <summary>Tests of the vector blocks (load and store with an offset) on synthetic data.</summary>
 public sealed class VectorInstructionTests
 {
     private const int Contact = 200;
@@ -107,7 +107,7 @@ public sealed class VectorInstructionTests
         Assert.Equal(2, h.Interpreter.AnomalyCount);
     }
 
-    // Układ jak w edytorze: styk, pionowa linia od wejścia bloku w dół do styku i blok na tej linii.
+    // Layout as in the editor: a contact, a vertical line from the block input down to the contact, and the block on that line.
     [Fact]
     public void Load_IsPoweredThroughVerticalWireInGrid()
     {
@@ -126,7 +126,7 @@ public sealed class VectorInstructionTests
         Assert.Equal(33, h.Number(OperandType.MI, 50));
     }
 
-    // Edytor receptury: wybór kroku wczytuje jego wartości, a zatwierdzenie zapisuje je do tego samego kroku.
+    // Recipe editor: selecting a step loads its values, and confirming writes them back to the same step.
     [Fact]
     public void RecipeEditor_ReadsAndWritesSelectedStep()
     {

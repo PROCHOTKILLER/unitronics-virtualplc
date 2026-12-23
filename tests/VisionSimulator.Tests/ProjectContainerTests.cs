@@ -20,7 +20,7 @@ public sealed class ProjectContainerTests : IDisposable
     [InlineData(new byte[] { 0x50, 0x4B }, "Unknown")]
     public void Detect_RecognisesSignature_AndRewindsStream(byte[] content, string expected)
     {
-        // ProjectContainerKind jest internal, a publiczna metoda testowa nie może go przyjmować jako parametru.
+        // ProjectContainerKind is internal, and a public test method cannot take it as a parameter.
         using var stream = new MemoryStream(content);
 
         Assert.Equal(expected, TemporaryDatabase.Detect(stream).ToString());

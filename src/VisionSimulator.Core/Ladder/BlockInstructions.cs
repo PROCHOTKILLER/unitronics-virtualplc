@@ -1,15 +1,16 @@
 using VisionSimulator.Core.Memory;
+using VisionSimulator.Core.Resources;
 using static VisionSimulator.Core.Ladder.VectorInstructions;
 
 namespace VisionSimulator.Core.Ladder;
 
 /// <summary>
-/// Bloki na zakresach operandów: FILL, MIN/MAX, FIND, COPY, porównanie wektorów, warianty z offsetem,
-/// operacje bajtowe i negacja bitu z offsetem.
+/// Blocks on operand ranges: FILL, MIN/MAX, FIND, COPY, vector compare, variants with offset,
+/// byte operations and bit toggle with offset.
 /// </summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Każdy blok sprawdza cały zakres przed pierwszym zapisem. Długość niedodatnia oznacza brak działania.
+/// [ARCHITECTURE AND ADR]
+/// Every block checks the whole range before the first write. A non-positive length means no action.
 /// </remarks>
 internal static class BlockInstructions
 {
@@ -69,7 +70,7 @@ internal static class BlockInstructions
             return;
         }
 
-        // Wartość czytana raz, przed zapisami: może sama leżeć w wypełnianym zakresie.
+        // The value is read once, before the writes: it may itself lie in the range being filled.
         if (value.IsReal || first.Type == OperandType.MF)
         {
             var real = execution.ReadDouble(value);
@@ -104,8 +105,8 @@ internal static class BlockInstructions
             result = maximum ? Math.Max(result, value) : Math.Min(result, value);
         }
 
-        // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-        // double przechowuje dokładnie każdą liczbę 32-bitową, więc jedna ścieżka obsługuje rejestry i MF.
+        // [ALGORITHM AND MATH]
+        // double holds every 32-bit number exactly, so a single path handles registers and MF.
         execution.WriteDouble(element, operands[2], result);
     }
 
@@ -184,8 +185,8 @@ internal static class BlockInstructions
         execution.WriteLong(element, operands[4], difference);
     }
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Offsety liczone są w rejestrach danego typu, a długość w bajtach. Kierunek kopiowania jak w CopyRange.
+    // [ALGORITHM AND MATH]
+    // Offsets are counted in registers of the given type and the length in bytes. The copy direction is as in CopyRange.
     private static void CopyMemory(CompiledElement element, LadderExecution execution)
     {
         var operands = element.Operands;
@@ -208,15 +209,15 @@ internal static class BlockInstructions
         }
     }
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Każdy bajt zakresu przechodzi o jeden adres bajtowy w dół (pierwszy trafia do poprzedniego rejestru),
-    // a ostatni bajt zakresu jest zerowany. Bajt, który wypadałby przed początek pamięci, jest pomijany.
+    // [ALGORITHM AND MATH]
+    // Every byte of the range moves one byte address down (the first one goes to the previous register),
+    // and the last byte of the range is cleared. A byte that would fall before the start of the memory is skipped.
     private static void ShiftBytes(CompiledElement element, LadderExecution execution)
     {
         var start = element.Operands[0];
         if (!start.IsMemory || RegisterBytes.Size(start.Address.Type) != 2)
         {
-            execution.ReportAnomaly(element, "przesunięcie bajtów wymaga rejestru 16-bitowego");
+            execution.ReportAnomaly(element, CoreText.Ladder_ByteShiftNeedsWord);
             return;
         }
 
@@ -239,16 +240,16 @@ internal static class BlockInstructions
         RegisterBytes.WriteByte(execution.Memory, type, first + count - 1, 0);
     }
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Grupa 2 bajtów: zamiana bajtów 0 i 1. Grupa 4 bajtów: zamiana słów, czyli bajtów 0 z 2 oraz 1 z 3.
-    // Niepełna grupa na końcu zakresu zostaje bez zmian.
+    // [ALGORITHM AND MATH]
+    // Group of 2 bytes: bytes 0 and 1 are swapped. Group of 4 bytes: the words are swapped, that is bytes 0 with 2
+    // and 1 with 3. An incomplete group at the end of the range is left unchanged.
     private static void Swap(CompiledElement element, LadderExecution execution)
     {
         var operands = element.Operands;
         var group = execution.ReadLong(operands[1]);
         if (group is not (2 or 4))
         {
-            execution.ReportAnomaly(element, "zamiana bajtów obsługuje grupy 2 lub 4 bajtów");
+            execution.ReportAnomaly(element, CoreText.Ladder_ByteSwapGroups);
             return;
         }
 
@@ -291,7 +292,7 @@ internal static class BlockInstructions
 
         if (!address.Type.IsBit())
         {
-            execution.ReportAnomaly(element, "negacja z offsetem wymaga operandu bitowego");
+            execution.ReportAnomaly(element, CoreText.Ladder_InvertNeedsBit);
             return;
         }
 

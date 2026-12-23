@@ -4,14 +4,14 @@ using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Core.Hmi;
 
-/// <summary>Krok skanu: kasuje bity odświeżenia zmiennych tekstowych ASCII na bieżącym ekranie.</summary>
+/// <summary>Scan step: resets the refresh bits of the ASCII text variables on the current display.</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Program prosi o odświeżenie tekstu ustawieniem bitu MB, a system operacyjny sterownika odczytuje wektor i kasuje ten bit.
-/// Krok jest rejestrowany po drabince, więc bit ustawiony w skanie jest obsłużony w tym samym skanie.
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// Tekst na ekranie symulatora jest odczytywany na bieżąco, także bez bitu odświeżenia. Program, który zapomina ustawić bit,
-/// pokaże więc tu nowy tekst wcześniej niż prawdziwy sterownik.
+/// [ARCHITECTURE AND ADR]
+/// The program asks for a text refresh by setting an MB bit, and the controller operating system reads the vector and resets
+/// that bit. The step is registered after the ladder, so a bit set during a scan is served in the same scan.
+/// [WARNINGS AND CONSEQUENCES]
+/// The text on the simulator display is read live, also without the refresh bit. A program that forgets to set the bit
+/// therefore shows the new text here earlier than a real controller does.
 /// </remarks>
 public sealed class HmiAsciiRefreshStep : IScanStep
 {
@@ -24,7 +24,7 @@ public sealed class HmiAsciiRefreshStep : IScanStep
         _hmi = hmi;
     }
 
-    /// <summary>Podmienia listę ekranów po wczytaniu projektu (bezpieczne w trakcie skanu).</summary>
+    /// <summary>Replaces the list of displays after a project is loaded (safe during a scan).</summary>
     public void Load(IReadOnlyList<HmiDisplay> displays)
     {
         ArgumentNullException.ThrowIfNull(displays);

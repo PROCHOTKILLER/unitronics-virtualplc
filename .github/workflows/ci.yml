@@ -85,6 +85,36 @@ jobs:
             if (-not $process.HasExited) { $process.Kill() }
           }
 
+      # The texts of German and Polish come from satellite assemblies bundled into the single file. A missing assembly
+      # does not fail the build, the program only falls back to English, so the published executable is checked.
+      - name: Language test (en, de, pl from the published executable)
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          $exe = Join-Path (Get-Location) "$env:OUT_DIR/virtualplc.exe"
+          $expected = [ordered]@{ en = "Load project`u{2026}"; de = "Projekt laden`u{2026}"; pl = "Wczytaj projekt`u{2026}" }
+          foreach ($language in $expected.Keys) {
+            $process = Start-Process -FilePath $exe -ArgumentList '--lang', $language -WorkingDirectory (Split-Path $exe) -PassThru
+            try {
+              $condition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $expected[$language])
+              $button = $null
+              $deadline = (Get-Date).AddSeconds(60)
+              while (-not $button -and (Get-Date) -lt $deadline) {
+                Start-Sleep -Seconds 1
+                $process.Refresh()
+                if ($process.HasExited) { throw "virtualplc.exe --lang $language exited with code $($process.ExitCode)" }
+                if ($process.MainWindowHandle -eq [IntPtr]::Zero) { continue }
+                $window = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+                $button = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+              }
+              if (-not $button) { throw "Text '$($expected[$language])' not found with --lang $language" }
+              Write-Host "--lang ${language}: '$($button.Current.Name)'"
+            }
+            finally {
+              if (-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }
+            }
+          }
+
       - name: Stamp build
         shell: pwsh
         run: Set-Content -Path "$env:OUT_DIR/BUILD.txt" -Value "test-$($env:GITHUB_SHA.Substring(0,7))-run-$($env:GITHUB_RUN_NUMBER)" -Encoding ascii

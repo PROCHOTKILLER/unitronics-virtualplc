@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+
+  <data name="Issue_CategoryLadderElement" xml:space="preserve"><value>LAD element</value></data>
+  <data name="Issue_CategoryLadderOperand" xml:space="preserve"><value>LAD operand</value></data>
+  <data name="Issue_CategoryMissingTarget" xml:space="preserve"><value>Missing target</value></data>
+  <data name="Issue_CategoryHmiElement" xml:space="preserve"><value>HMI element</value></data>
+  <data name="Issue_CategoryHmiOperand" xml:space="preserve"><value>HMI operand</value></data>
+  <data name="Issue_EffectSkippedElement" xml:space="preserve"><value>Skipped: passes the rung power through and writes nothing.</value></data>
+  <data name="Issue_EffectUnknownOperand" xml:space="preserve"><value>Reads return 0 and writes are skipped.</value></data>
+  <data name="Issue_EffectOutsideMemory" xml:space="preserve"><value>The element with this operand does not work, and a condition does not conduct.</value></data>
+  <data name="Issue_EffectHmiOperand" xml:space="preserve"><value>The value is hidden or shown as "?", and entry and touch do not work.</value></data>
+  <data name="Issue_FormulaUnreadable" xml:space="preserve"><value>formula that could not be read: {0}</value></data>
+  <data name="Issue_EffectFormulaUnreadable" xml:space="preserve"><value>The block does not work and writes no result.</value></data>
+  <data name="Issue_SubroutineTarget" xml:space="preserve"><value>subroutine number {0}</value></data>
+  <data name="Issue_EffectCallSkipped" xml:space="preserve"><value>The call is skipped.</value></data>
+  <data name="Issue_EffectDisplayStays" xml:space="preserve"><value>The panel stays on the current display.</value></data>
+  <data name="Issue_EffectTouchDisabled" xml:space="preserve"><value>Touching the element does nothing.</value></data>
+  <data name="Issue_EffectAlwaysVisible" xml:space="preserve"><value>The element is always visible.</value></data>
+  <data name="Issue_EffectJumpDisabled" xml:space="preserve"><value>The display jump does not work.</value></data>
+  <data name="Issue_DisplayLocation" xml:space="preserve"><value>Display {0}: {1}</value></data>
+  <data name="Issue_OperandUnknownType" xml:space="preserve"><value>operand of unknown type (code {0}, address {1})</value></data>
+  <data name="Issue_OperandOutsideMemory" xml:space="preserve"><value>{0} outside the memory of the {1} layout</value></data>
+  <data name="Issue_JumpWithoutDisplay" xml:space="preserve"><value>jump without a target display</value></data>
+  <data name="Issue_DisplayWithId" xml:space="preserve"><value>display with id {0}</value></data>
+
+  <data name="Unsupported_Block" xml:space="preserve"><value>{0} block</value></data>
+  <data name="Unsupported_DrawBlock" xml:space="preserve"><value>on-screen drawing block</value></data>
+  <data name="Unsupported_Email" xml:space="preserve"><value>e-mail</value></data>
+  <data name="Unsupported_ElementNumber" xml:space="preserve"><value>element no. {0}</value></data>
+  <data name="Unsupported_ElementType" xml:space="preserve"><value>element of type {0}</value></data>
+  <data name="Unsupported_HmiLine" xml:space="preserve"><value>line</value></data>
+  <data name="Unsupported_HmiImage" xml:space="preserve"><value>image</value></data>
+  <data name="Unsupported_HmiBitImage" xml:space="preserve"><value>bit-dependent image</value></data>
+  <data name="Unsupported_HmiImageList" xml:space="preserve"><value>image list</value></data>
+  <data name="Unsupported_HmiClock" xml:space="preserve"><value>controller clock (RTC)</value></data>
+  <data name="Unsupported_HmiTimer" xml:space="preserve"><value>timer value</value></data>
+  <data name="Unsupported_HmiPassword" xml:space="preserve"><value>password field</value></data>
+  <data name="Unsupported_HmiCounter" xml:space="preserve"><value>counter value</value></data>
+  <data name="Unsupported_HmiUtc" xml:space="preserve"><value>UTC time</value></data>
+  <data name="Unsupported_HmiSdTrend" xml:space="preserve"><value>SD card trend</value></data>
+  <data name="Unsupported_HmiVariableType" xml:space="preserve"><value>variable of type {0}</value></data>
+  <data name="Unsupported_EffectBackgroundOnly" xml:space="preserve"><value>At most the background and text of the element are visible.</value></data>
+  <data name="Unsupported_EffectBitState" xml:space="preserve"><value>The bit state is shown instead of the image.</value></data>
+  <data name="Unsupported_EffectImageNumber" xml:space="preserve"><value>The number from the register is shown instead of the image.</value></data>
+  <data name="Unsupported_EffectDateAsNumber" xml:space="preserve"><value>A plain number is shown instead of the date or time.</value></data>
+  <data name="Unsupported_EffectTimerFormat" xml:space="preserve"><value>The time is shown without the format from the project.</value></data>
+  <data name="Unsupported_EffectPasswordVisible" xml:space="preserve"><value>Works as a numeric field, so the entered digits are visible.</value></data>
+  <data name="Unsupported_EffectCounterFormat" xml:space="preserve"><value>The number is shown without the format from the project.</value></data>
+  <data name="Unsupported_EffectTrendAsValue" xml:space="preserve"><value>A plain value is shown instead of the chart.</value></data>
+  <data name="Unsupported_EffectSimplified" xml:space="preserve"><value>Shown in simplified form as a number or bit state.</value></data>
+
+  <data name="Entry_TextOutsideMemory" xml:space="preserve"><value>The text vector is outside the memory layout.</value></data>
+  <data name="Entry_TextCharacter" xml:space="preserve"><value>The text contains a character that is missing from the controller code page (CP1250).</value></data>
+  <data name="Entry_TextTooLong" xml:space="preserve"><value>Text too long: {0} characters, {1} allowed.</value></data>
+  <data name="Entry_NotNumericRegister" xml:space="preserve"><value>{0} is not a numeric register.</value></data>
+  <data name="Entry_OutsideMemory" xml:space="preserve"><value>{0} is outside the memory layout.</value></data>
+  <data name="Entry_InvalidNumber" xml:space="preserve"><value>Invalid number (example: 12.5).</value></data>
+  <data name="Entry_InvalidInteger" xml:space="preserve"><value>Invalid integer.</value></data>
+  <data name="Entry_Limit" xml:space="preserve"><value>Entry limit: {0}..{1}.</value></data>
+  <data name="Entry_Range" xml:space="preserve"><value>Range of {0}: {1}..{2}.</value></data>
+  <data name="Entry_TooManyDecimals" xml:space="preserve"><value>Too many digits after the decimal point (allowed: {0}).</value></data>
+
+  <data name="Memory_InvalidAddress" xml:space="preserve"><value>Invalid operand address: '{0}'.</value></data>
+  <data name="Memory_IndexOutOfRange" xml:space="preserve"><value>{0}: allowed range 0..{1}.</value></data>
+  <data name="Memory_FileInvalid" xml:space="preserve"><value>Invalid memory file: {0}</value></data>
+  <data name="Memory_FileEmpty" xml:space="preserve"><value>The memory file is empty.</value></data>
+  <data name="Memory_FileVersion" xml:space="preserve"><value>Unsupported memory file version: {0}.</value></data>
+  <data name="Memory_FileTooLarge" xml:space="preserve"><value>The memory file exceeds the allowed size.</value></data>
+
+  <data name="Net_BindAddressInvalid" xml:space="preserve"><value>{0} '{1}' is not an IP address.</value></data>
+  <data name="Net_OptionOutOfRange" xml:space="preserve"><value>{0} {1} is outside the range 0..{2}.</value></data>
+  <data name="Net_AlreadyRunning" xml:space="preserve"><value>The {0} server is already running.</value></data>
+  <data name="Net_Listening" xml:space="preserve"><value>listening on {0}.</value></data>
+  <data name="Net_Stopped" xml:space="preserve"><value>server stopped.</value></data>
+  <data name="Net_AcceptError" xml:space="preserve"><value>accept error: {0}.</value></data>
+  <data name="Net_ClientLimit" xml:space="preserve"><value>connection rejected — client limit ({0}).</value></data>
+  <data name="Net_Connected" xml:space="preserve"><value>connected {0}.</value></data>
+  <data name="Net_Disconnected" xml:space="preserve"><value>disconnected {0}.</value></data>
+  <data name="Net_UnexpectedError" xml:space="preserve"><value>{0} — unexpected error: {1}</value></data>
+  <data name="Net_IdleTimeout" xml:space="preserve"><value>no frame for {0} s.</value></data>
+  <data name="Modbus_ControlReleased" xml:space="preserve"><value>Modbus: the client stopped controlling, inputs set to 0: {0}.</value></data>
+  <data name="Modbus_HeaderInterrupted" xml:space="preserve"><value>connection lost in the middle of the frame header.</value></data>
+  <data name="Modbus_HeaderInvalid" xml:space="preserve"><value>invalid Modbus TCP header (protocol {0}, length {1}).</value></data>
+  <data name="Modbus_ReasonFunction" xml:space="preserve"><value>unsupported function</value></data>
+  <data name="Modbus_ReasonAddress" xml:space="preserve"><value>address out of range</value></data>
+  <data name="Modbus_ReasonData" xml:space="preserve"><value>invalid data</value></data>
+  <data name="Modbus_RequestRejected" xml:space="preserve"><value>Modbus: request rejected (function {0}{1}) — {2}.</value></data>
+  <data name="Modbus_RequestRange" xml:space="preserve"><value>, address {0}</value></data>
+  <data name="Pcom_FrameInterrupted" xml:space="preserve"><value>Connection closed in the middle of a PCOM frame.</value></data>
+  <data name="Pcom_BinaryUnsupported" xml:space="preserve"><value>The simulator does not support the binary PCOM protocol (0x66).</value></data>
+  <data name="Pcom_FrameTooLong" xml:space="preserve"><value>The PCOM frame exceeds the limit of {0} bytes.</value></data>
+  <data name="Pcom_LengthOutOfRange" xml:space="preserve"><value>PCOM/TCP frame length {0} is outside the range 1..{1}.</value></data>
+
+  <data name="Profile_FileMissing" xml:space="preserve"><value>Profile file not found: {0}</value></data>
+  <data name="Profile_FileTooLarge" xml:space="preserve"><value>The profile file exceeds {0} bytes.</value></data>
+  <data name="Profile_Empty" xml:space="preserve"><value>The JSON profile is empty (null).</value></data>
+  <data name="Profile_InvalidJson" xml:space="preserve"><value>Invalid profile JSON: {0}</value></data>
+  <data name="Profile_Errors" xml:space="preserve"><value>Profile errors:</value></data>
+  <data name="Profile_EmptyEntry" xml:space="preserve"><value>{0}: empty entry.</value></data>
+  <data name="Profile_TimerInitialValue" xml:space="preserve"><value>{0}.address: timers and counters have no initial value in a profile ({1}).</value></data>
+  <data name="Profile_NotFinite" xml:space="preserve"><value>{0}: the value must be a finite number.</value></data>
+  <data name="Profile_BitValue" xml:space="preserve"><value>{0}.value: bit operand {1} accepts only 0 or 1.</value></data>
+  <data name="Profile_OneSource" xml:space="preserve"><value>{0}: exactly one source is required — sourceBit or sourceRegister.</value></data>
+  <data name="Profile_MinMax" xml:space="preserve"><value>{0}: min ≤ max is required.</value></data>
+  <data name="Profile_UnknownModel" xml:space="preserve"><value>model: unknown model '{0}'. Available: {1}.</value></data>
+  <data name="Profile_Range" xml:space="preserve"><value>{0}: allowed range 0..{1}.</value></data>
+  <data name="Profile_RangeMs" xml:space="preserve"><value>{0}: allowed range 0..{1} ms.</value></data>
+  <data name="Profile_InvalidAddress" xml:space="preserve"><value>{0}: invalid operand address '{1}' (example: "MI 10").</value></data>
+  <data name="Profile_OutsideMemory" xml:space="preserve"><value>{0}: address {1} is outside the memory layout (0..{2}).</value></data>
+  <data name="Profile_NotBit" xml:space="preserve"><value>{0}: {1} is not a bit operand.</value></data>
+  <data name="Profile_NotRegister" xml:space="preserve"><value>{0}: {1} is not a register (allowed: MI/SI/XI/ML/SL/XL/DW/SDW/XDW/MF).</value></data>
+
+  <data name="Ladder_AnomalyLocation" xml:space="preserve"><value>Element {0}: {1}</value></data>
+  <data name="Ladder_DivisionByZero" xml:space="preserve"><value>division by zero</value></data>
+  <data name="Ladder_NegativeShift" xml:space="preserve"><value>shift by a negative number of bits</value></data>
+  <data name="Ladder_BitsNeedTargetRegister" xml:space="preserve"><value>bit conversion requires a target register</value></data>
+  <data name="Ladder_BitsNeedSourceRegister" xml:space="preserve"><value>conversion to bits requires a source register</value></data>
+  <data name="Ladder_BitsNeedBitOperands" xml:space="preserve"><value>the conversion requires bit operands</value></data>
+  <data name="Ladder_ByteShiftNeedsWord" xml:space="preserve"><value>byte shift requires a 16-bit register</value></data>
+  <data name="Ladder_ByteSwapGroups" xml:space="preserve"><value>byte swap supports groups of 2 or 4 bytes</value></data>
+  <data name="Ladder_InvertNeedsBit" xml:space="preserve"><value>invert with offset requires a bit operand</value></data>
+  <data name="Ladder_NegativePreset" xml:space="preserve"><value>negative timer preset</value></data>
+  <data name="Ladder_PresetNeedsTimer" xml:space="preserve"><value>the preset requires a timer operand</value></data>
+  <data name="Ladder_TimerOutOfRange" xml:space="preserve"><value>timer number outside the memory range</value></data>
+  <data name="Ladder_JumpWithoutLabel" xml:space="preserve"><value>jump without a target label</value></data>
+  <data name="Ladder_JumpUnknownLabel" xml:space="preserve"><value>jump to a label that does not exist</value></data>
+  <data name="Ladder_JumpLimit" xml:space="preserve"><value>jump limit per scan exceeded</value></data>
+  <data name="Ladder_DisplayUnknownNumber" xml:space="preserve"><value>jump to a display with an unknown number</value></data>
+  <data name="Ladder_DisplayWithoutNumber" xml:space="preserve"><value>display jump without a display number</value></data>
+  <data name="Ladder_DisplayNotInProject" xml:space="preserve"><value>jump to a display that is not in the project</value></data>
+  <data name="Ladder_LinearizationX1X2" xml:space="preserve"><value>linearization with X1 equal to X2</value></data>
+  <data name="Ladder_CallDepth" xml:space="preserve"><value>maximum subroutine call depth exceeded</value></data>
+  <data name="Ladder_CallUnknownSubroutine" xml:space="preserve"><value>call to a subroutine that does not exist</value></data>
+  <data name="Ladder_OperandInvalid" xml:space="preserve"><value>operand outside the memory range or of the wrong type</value></data>
+  <data name="Ladder_WriteNotMemory" xml:space="preserve"><value>write to an operand that is not memory</value></data>
+  <data name="Ladder_ResultOutOfRange" xml:space="preserve"><value>result outside the number range</value></data>
+  <data name="Ladder_BcdOutOfRange" xml:space="preserve"><value>number outside the BCD code range</value></data>
+  <data name="Ladder_ByteNeedsRegister" xml:space="preserve"><value>byte operation requires a register</value></data>
+  <data name="Ladder_VectorOffsetOutOfRange" xml:space="preserve"><value>vector offset outside the memory range</value></data>
+  <data name="Ladder_IncompleteOperands" xml:space="preserve"><value>block with an incomplete set of operands</value></data>
+
+  <data name="Formula_DivisionByZero" xml:space="preserve"><value>division by zero in the formula</value></data>
+  <data name="Formula_NotFinite" xml:space="preserve"><value>the formula result is not a finite number</value></data>
+  <data name="Formula_NoParameters" xml:space="preserve"><value>formula parameters are missing or in an unknown format</value></data>
+  <data name="Formula_InconsistentLengths" xml:space="preserve"><value>inconsistent lengths in the formula parameters</value></data>
+  <data name="Formula_NameCount" xml:space="preserve"><value>the number of names in the formula differs from the number of operands</value></data>
+  <data name="Formula_TooLong" xml:space="preserve"><value>the formula text is too long</value></data>
+  <data name="Formula_NotInteger" xml:space="preserve"><value>the formula cannot be evaluated with integers</value></data>
+  <data name="Formula_TooFewOperands" xml:space="preserve"><value>too few formula operands</value></data>
+  <data name="Formula_UnexpectedCharacter" xml:space="preserve"><value>unexpected character in the formula</value></data>
+  <data name="Formula_TooDeep" xml:space="preserve"><value>the formula is nested too deeply</value></data>
+  <data name="Formula_UnexpectedEnd" xml:space="preserve"><value>the formula ends unexpectedly</value></data>
+  <data name="Formula_MissingParenthesis" xml:space="preserve"><value>missing closing parenthesis in the formula</value></data>
+  <data name="Formula_InvalidNumber" xml:space="preserve"><value>invalid number in the formula</value></data>
+  <data name="Formula_UnknownFunction" xml:space="preserve"><value>unknown function in the formula</value></data>
+  <data name="Formula_PowerArguments" xml:space="preserve"><value>the Power function requires two arguments</value></data>
+  <data name="Formula_InvalidArguments" xml:space="preserve"><value>invalid function argument list in the formula</value></data>
+  <data name="Formula_Unreadable" xml:space="preserve"><value>the formula could not be read from the project</value></data>
+  <data name="Formula_ResultOutOfRange" xml:space="preserve"><value>formula result outside the floating-point register range</value></data>
+
+  <data name="Layout_SubroutineInScan" xml:space="preserve"><value>{0} (FuncID {1}, executed in the scan)</value></data>
+  <data name="Layout_UsagePlace" xml:space="preserve"><value>{0}, rung {1} ({2})</value></data>
+  <data name="Layout_Rung" xml:space="preserve"><value>rung {0}</value></data>
+  <data name="Layout_Constant" xml:space="preserve"><value>constant</value></data>
+  <data name="Layout_JumpLabel" xml:space="preserve"><value>jump label</value></data>
+  <data name="Layout_Display" xml:space="preserve"><value>Display {0}</value></data>
+  <data name="Layout_Subroutine" xml:space="preserve"><value>subroutine</value></data>
+  <data name="Layout_UnknownOperandCode" xml:space="preserve"><value>unknown operand type code</value></data>
+
+  <data name="Compiler_DuplicateSubroutine" xml:space="preserve"><value>Duplicate subroutine id {0} ('{1}') — calls go to the first one.</value></data>
+  <data name="Compiler_UnknownOperandCodes" xml:space="preserve"><value>Operands with unknown type codes ({0}) are read as 0 and writes to them are skipped.</value></data>
+  <data name="Compiler_UnsupportedTypes" xml:space="preserve"><value>Unsupported element types ({0}): executed as no-op, they pass power in series.</value></data>
+  <data name="Compiler_ClampedSpans" xml:space="preserve"><value>The span of {0} elements exceeded {1} grid fields and was limited.</value></data>
+  <data name="Compiler_NoSubroutines" xml:space="preserve"><value>The project contains no LAD subroutines.</value></data>
+  <data name="Compiler_MainByName" xml:space="preserve"><value>Main program: subroutine '{0}' (FuncID {1}) selected by name.</value></data>
+  <data name="Compiler_MainByLegacyId" xml:space="preserve"><value>Main program: FuncID {0} ('{1}') — there is no subroutine named '{2}'.</value></data>
+  <data name="Compiler_MainFirst" xml:space="preserve"><value>Main program: first subroutine '{0}' (FuncID {1}) — there is no '{2}' and no FuncID {3}.</value></data>
+  <data name="Compiler_MainCallsOthers" xml:space="preserve"><value>The main program calls subroutines: only the main program is executed in the scan.</value></data>
+  <data name="Compiler_AllInOrder" xml:space="preserve"><value>The main program calls no subroutines: all subroutines ({0}) are executed one after another in the scan.</value></data>
+
+  <data name="Io_Unconfigured" xml:space="preserve"><value>Outside the hardware configuration</value></data>
+  <data name="Io_CentralUnit" xml:space="preserve"><value>Central unit: {0}</value></data>
+  <data name="Io_RailModule" xml:space="preserve"><value>Rail {0}, module {1}: {2}</value></data>
+  <data name="Io_Module" xml:space="preserve"><value>Module {0}: {1}</value></data>
+  <data name="Io_DigitalInput" xml:space="preserve"><value>digital input</value></data>
+  <data name="Io_DigitalOutput" xml:space="preserve"><value>digital output</value></data>
+  <data name="Io_AnalogInput" xml:space="preserve"><value>analog input</value></data>
+  <data name="Io_AnalogOutput" xml:space="preserve"><value>analog output</value></data>
+  <data name="Io_ThermocoupleJ" xml:space="preserve"><value>thermocouple J</value></data>
+  <data name="Io_Temperature" xml:space="preserve"><value>temperature</value></data>
+  <data name="Io_HighSpeedCounter" xml:space="preserve"><value>high-speed counter</value></data>
+  <data name="Io_LoadCell" xml:space="preserve"><value>load cell</value></data>
+  <data name="Io_Signal" xml:space="preserve"><value>signal</value></data>
+  <data name="Io_WithCode" xml:space="preserve"><value>{0} (code {1})</value></data>
+  <data name="Io_SkippedFunction" xml:space="preserve"><value>{0}: function {1}/{2}</value></data>
+  <data name="Io_SkippedFunctionOperand" xml:space="preserve"><value>{0}: function {1}/{2} with operand {3}</value></data>
+
+  <data name="Provider_InstallerMissing" xml:space="preserve"><value>The Access Database Engine installer was not found.</value></data>
+  <data name="Provider_InstallerNotStarted" xml:space="preserve"><value>The Access Database Engine installer could not be started.</value></data>
+  <data name="Provider_InstallerUnsigned" xml:space="preserve"><value>Installer '{0}' has no valid digital signature (WinVerifyTrust 0x{1:X8}).</value></data>
+  <data name="Provider_InstallerPublisher" xml:space="preserve"><value>Installer '{0}' is signed by '{1}', expected '{2}'.</value></data>
+  <data name="Provider_X86Only" xml:space="preserve"><value>Provider '{0}' exists only in an x86 process. Use the x86 version of the program or the ACE provider.</value></data>
+  <data name="Provider_NotInstalled" xml:space="preserve"><value>Provider '{0}' is not installed for the {1} process. Install Microsoft Access Database Engine 2016 Redistributable (x64) or run the x86 version of the program.</value></data>
+
+  <data name="Project_NotVisiLogic" xml:space="preserve"><value>'{0}' is not a VisiLogic project (neither a ZIP nor a Jet database).</value></data>
+  <data name="Project_NoDatabase" xml:space="preserve"><value>The .vlp archive contains no *.udb database.</value></data>
+  <data name="Project_DatabaseTooLarge" xml:space="preserve"><value>The database in the archive has {0} B, the limit is {1} B.</value></data>
+  <data name="Project_FileMissing" xml:space="preserve"><value>The project file was not found.</value></data>
+  <data name="Project_DatabaseSchema" xml:space="preserve"><value>database schema</value></data>
+  <data name="Project_UnsupportedTables" xml:space="preserve"><value>Tables not supported by the simulator ({0}): {1}.</value></data>
+  <data name="Project_SkippedIo" xml:space="preserve"><value>I/O functions not shown in the inputs and outputs panel ({0}): {1}.</value></data>
+  <data name="Project_UnresolvedConstants" xml:space="preserve"><value>LdrElmsOprs: {0} constants without a value in LdrOperands.</value></data>
+  <data name="Project_UnknownOperandCodes" xml:space="preserve"><value>LdrElmsOprs: unknown operand type codes: {0}.</value></data>
+  <data name="Project_Orphans" xml:space="preserve"><value>LAD: {0} rungs without a subroutine, {1} elements without a rung (skipped).</value></data>
+
+  <data name="Report_Title" xml:space="preserve"><value># VisiLogic database schema: {0}</value></data>
+  <data name="Report_Created" xml:space="preserve"><value>- Created: {0:yyyy-MM-dd HH:mm:ss} UTC</value></data>
+  <data name="Report_Environment" xml:space="preserve"><value>- Environment: {0}</value></data>
+  <data name="Report_Controller" xml:space="preserve"><value>- Controller: {0}</value></data>
+  <data name="Report_TableCount" xml:space="preserve"><value>- Tables: {0} (read by the simulator: {1})</value></data>
+  <data name="Report_Tables" xml:space="preserve"><value>## Tables</value></data>
+  <data name="Report_TableHeader" xml:space="preserve"><value>| Table | Rows | Columns | Read |</value></data>
+  <data name="Report_Yes" xml:space="preserve"><value>yes</value></data>
+  <data name="Report_No" xml:space="preserve"><value>no</value></data>
+  <data name="Report_UnreadColumns" xml:space="preserve"><value>## Columns of unsupported tables</value></data>
+  <data name="Report_Warnings" xml:space="preserve"><value>## Read warnings</value></data>
+  <data name="Report_None" xml:space="preserve"><value>None.</value></data>
+</root>

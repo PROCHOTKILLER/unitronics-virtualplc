@@ -24,8 +24,9 @@ public partial class MainWindow : Window
     {
         if (e.PropertyName == nameof(LadderViewModel.HighlightedRung) && _ladder.HighlightedRung is { } rung)
         {
-            // [INTENCJA I POWÓD DZIAŁANIA]
-            // Zakładka i lista szczebli powstają dopiero po wybraniu zakładki, więc przewijanie czeka na koniec układu okna.
+            // [INTENT AND RATIONALE]
+            // The tab and the rung list are created only after the tab is selected, so scrolling waits until the window
+            // layout is finished.
             Dispatcher.InvokeAsync(() => ScrollToRung(rung), DispatcherPriority.ContextIdle);
         }
     }
@@ -40,8 +41,9 @@ public partial class MainWindow : Window
 
         panel.BringIndexIntoViewPublic(index);
 
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Szczeble mają różną wysokość, a panel zna tylko już narysowane, więc pierwsze przewinięcie bywa niedokładne.
+        // [ERROR HANDLING AND EDGE CASES]
+        // Rungs have different heights and the panel knows only the ones already drawn, so the first scroll can be
+        // inaccurate.
         LadderRungs.UpdateLayout();
         (LadderRungs.ItemContainerGenerator.ContainerFromIndex(index) as FrameworkElement)?.BringIntoView();
     }

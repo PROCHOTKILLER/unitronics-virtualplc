@@ -7,28 +7,30 @@ using CommunityToolkit.Mvvm.Input;
 using VisionSimulator.App.Services;
 using VisionSimulator.Core.Hmi;
 using VisionSimulator.Core.Ladder;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Memory;
 using VisionSimulator.Core.Project;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.App.ViewModels;
 
-/// <summary>Pozycja listy ekranów HMI projektu; <c>Number</c> to numer widoczny w SI 252.</summary>
+/// <summary>Entry of the project HMI display list; <c>Number</c> is the number visible in SI 252.</summary>
 public sealed record DisplayChoice(int Id, int Number, string Name)
 {
-    public string Label => Name.Length == 0 ? $"Ekran {Number}" : $"{Number}: {Name}";
+    public string Label => Name.Length == 0 ? TextFormat.Format(AppText.Hmi_DisplayNumber, Number) : $"{Number}: {Name}";
 }
 
-/// <summary>Panel HMI: lista ekranów, bieżąca migawka ekranu, dotyk, wpis wartości i diagnostyka dotyku.</summary>
+/// <summary>HMI panel: display list, current display snapshot, touch, value entry and touch diagnostics.</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Migawkę buduje <see cref="CaptureScreen"/> pod blokadą pamięci (wołaną przez <see cref="MainViewModel"/>),
-/// a <see cref="ApplyScreen"/> publikuje ją do interfejsu już poza blokadą.
+/// [ARCHITECTURE AND ADR]
+/// <see cref="CaptureScreen"/> builds the snapshot under the memory lock (called by <see cref="MainViewModel"/>),
+/// and <see cref="ApplyScreen"/> publishes it to the interface outside of the lock.
 /// </remarks>
 public sealed partial class HmiPanelViewModel : ObservableObject
 {
-    // [INTENCJA I POWÓD DZIAŁANIA]
-    // Kliknięcie myszą trwa często krócej niż kilka cykli skanu; bit dotyku trzymamy co najmniej tyle,
-    // żeby drabinka (styk P, SET, skok do ekranu) na pewno go zobaczyła.
+    // [INTENT AND RATIONALE]
+    // A mouse click often lasts less than a few scan cycles; the touch bit is held at least this long, so that the
+    // ladder (P contact, SET, jump to a display) certainly sees it.
     private static readonly TimeSpan MinimumTouchHold = TimeSpan.FromMilliseconds(150);
 
     private readonly PlcMemory _memory;
@@ -58,13 +60,13 @@ public sealed partial class HmiPanelViewModel : ObservableObject
     [ObservableProperty]
     private bool _isPlcStopped = true;
 
-    /// <summary>Zasilanie sterownika wyłączone: ekran jest ciemny i nie reaguje na dotyk.</summary>
+    /// <summary>Controller power is off: the display is dark and does not react to touch.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsPowerOn))]
     private bool _isPowerOff;
 
     [ObservableProperty]
-    private string _touchStatus = "Dotyk: kliknij element ekranu.";
+    private string _touchStatus = AppText.Hmi_TouchPrompt;
 
     [ObservableProperty]
     private string _jumpSummary = string.Empty;
@@ -94,14 +96,14 @@ public sealed partial class HmiPanelViewModel : ObservableObject
         _valueEntry = valueEntry;
         _dispatcher = Dispatcher.CurrentDispatcher;
 
-        // [OSTRZEŻENIA I KONSEKWENCJE]
-        // DisplayChanged przychodzi z wątku skanu: obsługa tylko przekazuje pracę na wątek UI i nie blokuje.
+        // [WARNINGS AND CONSEQUENCES]
+        // DisplayChanged comes from the scan thread: the handler only passes the work to the UI thread and does not block.
         _hmi.DisplayChanged += OnDisplayChanged;
     }
 
     public ObservableCollection<DisplayChoice> Displays { get; } = [];
 
-    /// <summary>Podmienia listę ekranów i tablicę skoków po wczytaniu projektu i wybiera istniejący ekran.</summary>
+    /// <summary>Replaces the display list and jump table after a project is loaded and selects an existing display.</summary>
     public void SetProject(VisiLogicProject project)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -121,8 +123,8 @@ public sealed partial class HmiPanelViewModel : ObservableObject
         _asciiRefresh.Load(project.Displays);
         _trends.Load(project.HmiTrends);
         JumpSummary = _jumps.JumpCount == 0
-            ? "Skoki ekranów (HMIJumps): brak — nawigacja przez drabinkę (bit MB z przycisku → skok do ekranu, tylko w RUN)."
-            : string.Create(CultureInfo.CurrentCulture, $"Skoki ekranów (HMIJumps): {_jumps.JumpCount} — działają w RUN, na zbocze bitu.");
+            ? AppText.Hmi_JumpsNone
+            : string.Format(CultureInfo.CurrentCulture, AppText.Hmi_JumpsCount, _jumps.JumpCount);
 
         _isSyncingSelection = true;
         try
@@ -148,13 +150,13 @@ public sealed partial class HmiPanelViewModel : ObservableObject
         SyncSelection();
     }
 
-    /// <summary>Buduje migawkę bieżącego ekranu; wywołujący trzyma <c>lock (memory.SyncRoot)</c>.</summary>
+    /// <summary>Builds the snapshot of the current display; the caller holds <c>lock (memory.SyncRoot)</c>.</summary>
     public HmiScreen? CaptureScreen() =>
         IsPowerOn && _displaysById.TryGetValue(_hmi.CurrentDisplayId, out var display)
             ? HmiScreenBuilder.Build(display, _memory, _palette, _screenSize, _fonts, _trends)
             : null;
 
-    /// <summary>Publikuje migawkę do interfejsu; pomija zapis, gdy zawartość się nie zmieniła.</summary>
+    /// <summary>Publishes the snapshot to the interface; skips the write when the content has not changed.</summary>
     public void ApplyScreen(HmiScreen? screen)
     {
         if (Screen is { } current && screen is not null
@@ -196,32 +198,32 @@ public sealed partial class HmiPanelViewModel : ObservableObject
         }
 
         TouchStatus = written
-            ? $"Dotyk: element {item.ElementId} → {address} = 1 | {DescribeLadderUsage(address)}{StopHint()}"
-            : $"Dotyk: element {item.ElementId} → {address} poza układem pamięci (zignorowano).";
+            ? TextFormat.Format(AppText.Hmi_TouchSet, item.ElementId, address, DescribeLadderUsage(address), StopHint())
+            : TextFormat.Format(AppText.Hmi_TouchOutsideMemory, item.ElementId, address);
     }
 
-    // [INTENCJA I POWÓD DZIAŁANIA]
-    // Diagnostyka nawigacji: przycisk zmienia ekran tylko wtedy, gdy drabinka (lub tablica skoków) czyta jego bit.
-    // Brak użycia w LAD wskazuje, że akcja przycisku jest zapisana w danych projektu, których symulator nie czyta.
+    // [INTENT AND RATIONALE]
+    // Navigation diagnostics: a button changes the display only when the ladder (or the jump table) reads its bit.
+    // No use in LAD shows that the button action is stored in project data that the simulator does not read.
     private string DescribeLadderUsage(OperandAddress address)
     {
         var layout = _ladder.GetLayout();
         if (layout.Subroutines.Count == 0)
         {
-            return "drabinka niewczytana";
+            return AppText.Hmi_LadderNotLoaded;
         }
 
         var usages = layout.FindUsages(address);
         if (usages.Count == 0)
         {
-            return "bit nie występuje w drabince";
+            return AppText.Hmi_BitNotInLadder;
         }
 
         const int Shown = 3;
         var text = string.Join("; ", usages.Take(Shown));
         return usages.Count > Shown
-            ? string.Create(CultureInfo.CurrentCulture, $"w drabince: {text} i {usages.Count - Shown} więcej")
-            : $"w drabince: {text}";
+            ? string.Format(CultureInfo.CurrentCulture, AppText.Hmi_InLadderMore, text, usages.Count - Shown)
+            : TextFormat.Format(AppText.Hmi_InLadder, text);
     }
 
     [RelayCommand]
@@ -251,12 +253,13 @@ public sealed partial class HmiPanelViewModel : ObservableObject
             return;
         }
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Diagnostyka: kliknięty element bez operandu dotyku — projekt nie przypisał mu bitu (HMI_Elements / HMI_Operands),
-        // więc symulator nie ma czego ustawić. Zwykle akcja przycisku jest wtedy zapisana w danych, których symulator nie czyta.
+        // [INTENT AND RATIONALE]
+        // Diagnostics: the clicked element has no touch operand, because the project did not assign a bit to it
+        // (HMI_Elements / HMI_Operands), so the simulator has nothing to set. Usually the button action is then stored
+        // in data that the simulator does not read.
         TouchStatus = item.Kind == HmiElementKind.TouchButton
-            ? $"Dotyk: przycisk {item.ElementId} „{item.Text}” nie ma operandu dotyku w projekcie."
-            : $"Dotyk: element {item.ElementId} ({item.Kind}) nie jest dotykowy.";
+            ? TextFormat.Format(AppText.Hmi_ButtonWithoutOperand, item.ElementId, item.Text)
+            : TextFormat.Format(AppText.Hmi_NotTouchable, item.ElementId, item.Kind);
     }
 
     [RelayCommand]
@@ -288,7 +291,7 @@ public sealed partial class HmiPanelViewModel : ObservableObject
                 current = HmiScreenBuilder.FormatValue(_memory, address, item.EditDecimals);
             }
 
-            var text = _valueEntry.Ask($"{address} (element {item.ElementId})", current, error);
+            var text = _valueEntry.Ask(TextFormat.Format(AppText.Hmi_ValueEntryTitle, address, item.ElementId), current, error);
             if (text is null)
             {
                 return;
@@ -302,7 +305,7 @@ public sealed partial class HmiPanelViewModel : ObservableObject
 
             if (written)
             {
-                TouchStatus = $"Wpis: {address} = {text.Trim()}{StopHint()}";
+                TouchStatus = TextFormat.Format(AppText.Hmi_ValueEntered, address, text.Trim(), StopHint());
                 return;
             }
         }
@@ -319,7 +322,7 @@ public sealed partial class HmiPanelViewModel : ObservableObject
                 current = HmiAsciiText.Read(_memory, vector) ?? string.Empty;
             }
 
-            var title = string.Create(CultureInfo.CurrentCulture, $"Tekst, do {vector.Length} znaków (element {item.ElementId})");
+            var title = string.Format(CultureInfo.CurrentCulture, AppText.Hmi_TextEntryTitle, vector.Length, item.ElementId);
             var text = _valueEntry.Ask(title, current, error, isText: true);
             if (text is null)
             {
@@ -334,7 +337,7 @@ public sealed partial class HmiPanelViewModel : ObservableObject
 
             if (written)
             {
-                TouchStatus = $"Wpis tekstu: element {item.ElementId} = „{text}”{StopHint()}";
+                TouchStatus = TextFormat.Format(AppText.Hmi_TextEntered, item.ElementId, text, StopHint());
                 return;
             }
         }
@@ -349,16 +352,16 @@ public sealed partial class HmiPanelViewModel : ObservableObject
         }
 
         TouchStatus = written
-            ? $"Trend: następna krzywa na wierzchu ({address}){StopHint()}"
-            : $"Trend: nie można przełączyć krzywej ({address}).";
+            ? TextFormat.Format(AppText.Hmi_TrendNextCurve, address, StopHint())
+            : TextFormat.Format(AppText.Hmi_TrendCannotSwitch, address);
     }
 
-    /// <summary>Aktualizuje stan sterownika widoczny w panelu (wołane z wątku UI po odczycie stanu silnika).</summary>
+    /// <summary>Updates the controller state shown in the panel (called on the UI thread after reading the engine).</summary>
     public void ApplyRunState(bool isRunning) => IsPlcStopped = !isRunning && IsPowerOn;
 
     public bool IsPowerOn => !IsPowerOff;
 
-    /// <summary>Wyłącza panel razem ze sterownikiem i zwalnia trzymane bity dotyku.</summary>
+    /// <summary>Switches the panel off together with the controller and releases the held touch bits.</summary>
     public void PowerOff()
     {
         IsPowerOff = true;
@@ -367,18 +370,18 @@ public sealed partial class HmiPanelViewModel : ObservableObject
             ReleaseBit(address, touch.Generation);
         }
 
-        TouchStatus = "Dotyk: zasilanie sterownika wyłączone.";
+        TouchStatus = AppText.Hmi_TouchPowerOff;
     }
 
-    /// <summary>Włącza panel od ekranu startowego (pierwszego w projekcie).</summary>
+    /// <summary>Switches the panel on at the start display (the first one in the project).</summary>
     public void PowerOn()
     {
         IsPowerOff = false;
-        TouchStatus = "Dotyk: kliknij element ekranu.";
+        TouchStatus = AppText.Hmi_TouchPrompt;
         ShowStartDisplay();
     }
 
-    /// <summary>Przełącza na ekran startowy (pierwszy w projekcie), o ile projekt ma ekrany.</summary>
+    /// <summary>Switches to the start display (the first one in the project), if the project has displays.</summary>
     public void ShowStartDisplay()
     {
         if (Displays.Count > 0)
@@ -387,7 +390,7 @@ public sealed partial class HmiPanelViewModel : ObservableObject
         }
     }
 
-    private string StopHint() => IsPlcStopped ? " | sterownik w STOP — drabinka i skoki ekranów nie reagują" : string.Empty;
+    private string StopHint() => IsPlcStopped ? AppText.Hmi_StopSuffix : string.Empty;
 
     private async Task ReleaseLaterAsync(OperandAddress address, int generation, TimeSpan delay)
     {
@@ -397,8 +400,8 @@ public sealed partial class HmiPanelViewModel : ObservableObject
 
     private void ReleaseBit(OperandAddress address, int generation)
     {
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Ponowne wciśnięcie w czasie opóźnionego zwolnienia zwiększa generację — stare zwolnienie jest wtedy pomijane.
+        // [ERROR HANDLING AND EDGE CASES]
+        // A new press during a delayed release increases the generation; the old release is then skipped.
         if (!_touches.TryGetValue(address, out var touch) || touch.Generation != generation)
         {
             return;

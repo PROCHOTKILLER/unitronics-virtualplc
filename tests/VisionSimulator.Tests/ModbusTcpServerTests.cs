@@ -57,7 +57,7 @@ public sealed class ModbusTcpServerTests
     [Fact]
     public void Options_InvalidBindAddress_Throws()
     {
-        var options = new ModbusServerOptions { BindAddress = "nie-adres" };
+        var options = new ModbusServerOptions { BindAddress = "not-an-address" };
 
         Assert.Throws<InvalidOperationException>(options.ToEndPoint);
     }
@@ -207,7 +207,7 @@ public sealed class ModbusTcpServerTests
     public async Task StartAsync_OnBusyPort_ThrowsAndFirstServerKeepsWorking()
     {
         await using var fixture = await ServerFixture.StartAsync();
-        var endpoint = fixture.Server.LocalEndPoint ?? throw new InvalidOperationException("Serwer nie nasłuchuje.");
+        var endpoint = fixture.Server.LocalEndPoint ?? throw new InvalidOperationException("The server is not listening.");
         await using var second = new ModbusTcpServer(
             fixture.Engine,
             fixture.Inputs,
@@ -238,7 +238,7 @@ public sealed class ModbusTcpServerTests
         });
     }
 
-    /// <summary>Ramka Modbus TCP: nagłówek MBAP (protokół 0, długość = jednostka + PDU) i PDU.</summary>
+    /// <summary>Modbus TCP frame: MBAP header (protocol 0, length = unit + PDU) and PDU.</summary>
     private static byte[] Frame(ushort transaction, byte[] pdu)
     {
         var length = pdu.Length + 1;
@@ -323,7 +323,7 @@ public sealed class ModbusTcpServerTests
             var client = new TcpClient();
             try
             {
-                var endpoint = Server.LocalEndPoint ?? throw new InvalidOperationException("Serwer nie nasłuchuje.");
+                var endpoint = Server.LocalEndPoint ?? throw new InvalidOperationException("The server is not listening.");
                 using var cts = new CancellationTokenSource(Timeout);
                 await client.ConnectAsync(IPAddress.Loopback, endpoint.Port, cts.Token);
                 return client;

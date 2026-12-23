@@ -1,29 +1,29 @@
 namespace VisionSimulator.Core.Memory;
 
-/// <summary>Stan timera podtrzymany baterią.</summary>
+/// <summary>Battery-backed state of a timer.</summary>
 public sealed record RetainedTimer(long Preset, long Current, bool Output, bool Enabled);
 
-/// <summary>Stan licznika podtrzymany baterią, razem z pamięcią zbocza wejścia.</summary>
+/// <summary>Battery-backed state of a counter, including the input edge memory.</summary>
 public sealed record RetainedCounter(long Preset, long Current, bool Output, bool Input);
 
 /// <summary>
-/// Kopia pamięci podtrzymywanej baterią (MB, MI, ML, DW, MF, T, C). Zapisane są tylko wartości różne od zera,
-/// więc plik pozostaje mały i czytelny.
+/// Copy of the battery-backed retained memory (MB, MI, ML, DW, MF, T, C). Only non-zero values are stored,
+/// so the file stays small and readable.
 /// </summary>
 public sealed record RetainedMemorySnapshot
 {
     public const int CurrentFormat = 1;
 
-    /// <summary>Wersja formatu pliku; brak pola oznacza plik nierozpoznany.</summary>
+    /// <summary>File format version; a missing field means an unrecognized file.</summary>
     public required int Format { get; init; }
 
-    /// <summary>Układ pamięci, z którego pochodzi kopia (informacyjnie).</summary>
+    /// <summary>Memory layout the copy comes from (for information).</summary>
     public string Model { get; init; } = string.Empty;
 
-    /// <summary>Nazwa projektu (informacyjnie).</summary>
+    /// <summary>Project name (for information).</summary>
     public string Project { get; init; } = string.Empty;
 
-    /// <summary>Numery bitów MB o wartości 1.</summary>
+    /// <summary>Numbers of the MB bits with value 1.</summary>
     public IReadOnlyList<int> Mb { get; init; } = [];
 
     public IReadOnlyDictionary<int, long> Mi { get; init; } = new Dictionary<int, long>();
@@ -39,12 +39,12 @@ public sealed record RetainedMemorySnapshot
     public IReadOnlyDictionary<int, RetainedCounter> C { get; init; } = new Dictionary<int, RetainedCounter>();
 
     /// <summary>
-    /// Numery wejść I oznaczonych przez użytkownika jako styki NC. To ustawienie symulatora, a nie pamięć sterownika,
-    /// więc <see cref="Capture"/> i <see cref="Restore"/> go nie dotyczą.
+    /// Numbers of the I inputs marked by the user as NC contacts. This is a simulator setting, not controller memory,
+    /// so <see cref="Capture"/> and <see cref="Restore"/> do not concern it.
     /// </summary>
     public IReadOnlyList<int> NcInputs { get; init; } = [];
 
-    /// <summary>Odczytuje pamięć podtrzymywaną pod <see cref="PlcMemory.SyncRoot"/>.</summary>
+    /// <summary>Reads the retained memory under <see cref="PlcMemory.SyncRoot"/>.</summary>
     public static RetainedMemorySnapshot Capture(PlcMemory memory, string project)
     {
         ArgumentNullException.ThrowIfNull(memory);
@@ -69,8 +69,8 @@ public sealed record RetainedMemorySnapshot
     }
 
     /// <summary>
-    /// Wpisuje kopię do pamięci pod <see cref="PlcMemory.SyncRoot"/> i zwraca liczbę pominiętych adresów spoza układu.
-    /// Wartości zerowych kopia nie zawiera, więc pamięć trzeba wcześniej wyzerować.
+    /// Writes the copy to memory under <see cref="PlcMemory.SyncRoot"/> and returns the number of skipped addresses outside
+    /// the layout. The copy contains no zero values, so the memory must be cleared first.
     /// </summary>
     public int Restore(PlcMemory memory)
     {
@@ -100,8 +100,8 @@ public sealed record RetainedMemorySnapshot
                 }
             }
 
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Plik może być edytowany ręcznie, dlatego wpis null w słowniku liczymy jako pominięty.
+            // [ERROR HANDLING AND EDGE CASES]
+            // The file can be edited by hand, so a null entry in a dictionary is counted as skipped.
             foreach (var (index, timer) in T)
             {
                 if (CanRestore(memory, new OperandAddress(OperandType.T, index), ref skipped, timer is not null))

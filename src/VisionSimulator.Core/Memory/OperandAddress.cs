@@ -1,9 +1,11 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using VisionSimulator.Core.Localization;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Memory;
 
-/// <summary>Adres operandu, np. <c>MI 101</c>, <c>MB22</c>, <c>I 32</c>.</summary>
+/// <summary>Operand address, e.g. <c>MI 101</c>, <c>MB22</c>, <c>I 32</c>.</summary>
 public readonly record struct OperandAddress(OperandType Type, int Index)
 {
     public override string ToString() => $"{Type} {Index.ToString(CultureInfo.InvariantCulture)}";
@@ -11,7 +13,7 @@ public readonly record struct OperandAddress(OperandType Type, int Index)
     public static OperandAddress Parse(string text) =>
         TryParse(text, out var address)
             ? address
-            : throw new FormatException($"Niepoprawny adres operandu: '{text}'.");
+            : throw new FormatException(TextFormat.Format(CoreText.Memory_InvalidAddress, text));
 
     public static bool TryParse([NotNullWhen(true)] string? text, out OperandAddress address)
     {
@@ -28,8 +30,8 @@ public readonly record struct OperandAddress(OperandType Type, int Index)
             split++;
         }
 
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // VisiLogic zapisuje adresy raz ze spacją ("MI 101"), raz bez ("MI101"); obie formy są poprawne.
+        // [ERROR HANDLING AND EDGE CASES]
+        // VisiLogic writes addresses sometimes with a space ("MI 101") and sometimes without ("MI101"); both are valid.
         if (split == 0
             || !Enum.TryParse(span[..split], ignoreCase: true, out OperandType type)
             || !int.TryParse(span[split..].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var index))

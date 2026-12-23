@@ -5,13 +5,13 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <RootNamespace>VisionSimulator.App</RootNamespace>
-    <!-- Plik wykonywalny programu: virtualplc.exe (nazwa zgodna z repozytorium unitronics-virtualplc). -->
+    <!-- Program executable: virtualplc.exe (same name as the unitronics-virtualplc repository). -->
     <AssemblyName>virtualplc</AssemblyName>
-    <!-- Dwie architektury: domyślnie win-x64 (provider ACE 16.0, wymaga Access Database Engine x64),
-         wersja zapasowa win-x86 (wbudowany Jet 4.0) przez "-r win-x86". PlatformTarget wynika z RID. -->
+    <!-- Two architectures: win-x64 by default (ACE 16.0 provider, needs Access Database Engine x64),
+         win-x86 as the alternative (built-in Jet 4.0) with "-r win-x86". PlatformTarget follows the RID. -->
     <RuntimeIdentifiers>win-x64;win-x86</RuntimeIdentifiers>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
-    <!-- Self-contained: stacja nie musi mieć zainstalowanego runtime .NET 10. -->
+    <!-- Self-contained: the workstation does not need the .NET 10 runtime. -->
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
@@ -29,10 +29,10 @@
   <ItemGroup>
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Update="appsettings.Local.json" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Condition="Exists('appsettings.Local.json')" />
-    <!-- Przykładowy profil projektu JSON (Simulation:ProfilePath = "examples\\profile-example.json" albo „Wczytaj profil…”). -->
+    <!-- Sample project profile JSON (Simulation:ProfilePath = "examples\\profile-example.json" or the "Load profile…" button). -->
     <None Include="..\..\examples\profile-example.json" Link="examples\profile-example.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
-    <!-- Instalator Access Database Engine 2016 x64 (poza Git): src/VisionSimulator.App/redist/accessdatabaseengine_X64.exe
-         trafia obok exe do build i publish; tylko w wersji win-x64. -->
+    <!-- Access Database Engine 2016 x64 installer (not in Git): src/VisionSimulator.App/redist/accessdatabaseengine_X64.exe
+         is copied next to the exe on build and publish; win-x64 only. -->
     <None Update="redist\*.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Condition="'$(RuntimeIdentifier)' == 'win-x64'" />
   </ItemGroup>
 

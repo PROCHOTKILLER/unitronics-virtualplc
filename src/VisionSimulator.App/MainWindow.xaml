@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:VisionSimulator.App.ViewModels"
         xmlns:controls="clr-namespace:VisionSimulator.App.Controls"
+        xmlns:text="clr-namespace:VisionSimulator.Core.Resources;assembly=VisionSimulator.Core"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         Title="Unitronics Vision PLC-HMI Simulator"
@@ -15,7 +16,7 @@
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibility" />
 
-        <!-- Komunikat widoczny tylko wtedy, gdy projekt nie ma ekranów HMI -->
+        <!-- Message visible only when the project has no HMI displays -->
         <Style x:Key="NoDisplaysMessage" TargetType="TextBlock">
             <Setter Property="Visibility" Value="Collapsed" />
             <Style.Triggers>
@@ -26,48 +27,48 @@
         </Style>
     </Window.Resources>
 
-    <!-- ARCHITEKTURA I SEKCJE STRONY: pasek sterowania, podsumowanie, pasek stanu i zakładki robocze -->
+    <!-- PAGE ARCHITECTURE AND SECTIONS: control bar, summaries, status bar and working tabs -->
     <DockPanel Margin="12">
-        <!-- Pasek sterowania: wczytanie projektu i cykl skanu -->
+        <!-- Control bar: project loading and scan cycle -->
         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-            <Button Content="Wczytaj projekt…" Padding="12,0" Margin="0,0,8,4" Command="{Binding LoadProjectCommand}" />
-            <Button Content="Eksport schematu…" Padding="12,0" Margin="0,0,16,4" Command="{Binding ExportSchemaCommand}"
-                    ToolTip="Zapisuje nazwy tabel, kolumn, typy i liczby wierszy bazy projektu (bez wartości) do pliku .md" />
-            <Button Content="Wczytaj profil…" Padding="12,0" Margin="0,0,8,4" Command="{Binding LoadProfileCommand}"
-                    ToolTip="Profil JSON: wartości początkowe i symulacja obiektu (sprzężenia bitowe, analogi). Układ pamięci tylko przy starcie (Simulation:ProfilePath)" />
-            <Button Content="Wyłącz profil" Padding="12,0" Margin="0,0,16,4" Command="{Binding UnloadProfileCommand}" />
-            <Button Content="Zainstaluj ACE…" Padding="12,0" Margin="0,0,16,4" Command="{Binding InstallAceCommand}"
+            <Button Content="{x:Static text:AppText.Toolbar_LoadProject}" Padding="12,0" Margin="0,0,8,4" Command="{Binding LoadProjectCommand}" />
+            <Button Content="{x:Static text:AppText.Toolbar_ExportSchema}" Padding="12,0" Margin="0,0,16,4" Command="{Binding ExportSchemaCommand}"
+                    ToolTip="{x:Static text:AppText.Toolbar_ExportSchemaTip}" />
+            <Button Content="{x:Static text:AppText.Toolbar_LoadProfile}" Padding="12,0" Margin="0,0,8,4" Command="{Binding LoadProfileCommand}"
+                    ToolTip="{x:Static text:AppText.Toolbar_LoadProfileTip}" />
+            <Button Content="{x:Static text:AppText.Toolbar_UnloadProfile}" Padding="12,0" Margin="0,0,16,4" Command="{Binding UnloadProfileCommand}" />
+            <Button Content="{x:Static text:AppText.Toolbar_InstallAce}" Padding="12,0" Margin="0,0,16,4" Command="{Binding InstallAceCommand}"
                     Visibility="{Binding IsAceMissing, Converter={StaticResource BooleanToVisibility}}"
-                    ToolTip="Instaluje Microsoft Access Database Engine 2016 (x64) z katalogu redist obok programu (wymaga zgody administratora)" />
+                    ToolTip="{x:Static text:AppText.Toolbar_InstallAceTip}" />
             <Button Content="RUN" Width="80" Margin="0,0,8,4" Command="{Binding RunCommand}" />
             <Button Content="STOP" Width="80" Margin="0,0,8,4" Command="{Binding StopCommand}" />
             <Button Content="RESET" Width="80" Margin="0,0,8,4" Command="{Binding ResetCommand}"
-                    ToolTip="Zeruje całą pamięć razem z podtrzymywaną i zatrzymuje sterownik (jak „Initialize &amp; Reset”)" />
+                    ToolTip="{x:Static text:AppText.Toolbar_ResetTip}" />
             <Button Content="{Binding PowerButtonText}" Width="130" Margin="0,0,0,4" Command="{Binding TogglePowerCommand}"
-                    ToolTip="Wyłącza i włącza zasilanie sterownika: MB, MI, ML, DW, MF, timery i liczniki zostają, pozostałe operandy są zerowane, a pierwszy skan ma SB 2" />
+                    ToolTip="{x:Static text:AppText.Toolbar_PowerTip}" />
         </WrapPanel>
 
-        <!-- Podsumowanie wczytanego projektu -->
+        <!-- Summary of the loaded project -->
         <TextBlock DockPanel.Dock="Top" Text="{Binding ProjectSummary}" TextWrapping="Wrap" Margin="0,0,0,4" />
 
-        <!-- Podsumowanie profilu symulacji obiektu -->
+        <!-- Summary of the plant simulation profile -->
         <TextBlock DockPanel.Dock="Top" Text="{Binding ProfileSummary}" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="#475569" />
 
-        <!-- Pasek stanu -->
+        <!-- Status bar -->
         <StatusBar DockPanel.Dock="Bottom">
             <StatusBarItem>
-                <TextBlock Text="{Binding State, StringFormat='Stan: {0}'}" />
+                <TextBlock Text="{Binding State, StringFormat={x:Static text:AppText.Status_State}}" />
             </StatusBarItem>
             <StatusBarItem Visibility="{Binding IsPowerOff, Converter={StaticResource BooleanToVisibility}}">
-                <TextBlock Text="Zasilanie wyłączone" Foreground="#B91C1C" FontWeight="SemiBold" />
+                <TextBlock Text="{x:Static text:AppText.Status_PowerOff}" Foreground="#B91C1C" FontWeight="SemiBold" />
             </StatusBarItem>
             <Separator />
             <StatusBarItem>
-                <TextBlock Text="{Binding ScanCount, StringFormat='Skan: {0:N0}'}" />
+                <TextBlock Text="{Binding ScanCount, StringFormat={x:Static text:AppText.Status_Scan}}" />
             </StatusBarItem>
             <Separator />
             <StatusBarItem>
-                <TextBlock Text="{Binding AnomalyCount, StringFormat='Anomalie LAD: {0:N0}'}"
+                <TextBlock Text="{Binding AnomalyCount, StringFormat={x:Static text:AppText.Status_Anomalies}}"
                            ToolTip="{Binding LastAnomaly}" />
             </StatusBarItem>
             <Separator />
@@ -77,7 +78,7 @@
             <Separator />
             <StatusBarItem>
                 <TextBlock Text="{Binding ModbusStatus}"
-                           ToolTip="Serwer Modbus TCP dla zewnętrznej symulacji obiektu (np. Factory I/O). Adresy punktów: zakładka „Wejścia / wyjścia”, kolumna „Modbus”." />
+                           ToolTip="{x:Static text:AppText.Status_ModbusTip}" />
             </StatusBarItem>
             <Separator />
             <StatusBarItem>
@@ -86,8 +87,8 @@
         </StatusBar>
 
         <TabControl>
-            <!-- Zakładka 1: panel HMI w rozdzielczości sterownika, skalowany przez Viewbox -->
-            <TabItem Header="Panel HMI">
+            <!-- Tab 1: HMI panel in the controller resolution, scaled by a Viewbox -->
+            <TabItem Header="{x:Static text:AppText.Tab_Hmi}">
                 <Grid Margin="8">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -97,7 +98,7 @@
                     </Grid.RowDefinitions>
 
                     <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,4">
-                        <TextBlock Text="Ekran:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBlock Text="{x:Static text:AppText.Hmi_Display}" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <ComboBox MinWidth="280"
                                   IsEnabled="{Binding Hmi.IsPowerOn}"
                                   ItemsSource="{Binding Hmi.Displays}"
@@ -105,11 +106,11 @@
                                   DisplayMemberPath="Label" />
                     </StackPanel>
 
-                    <!-- Ostrzeżenie: w STOP drabinka nie działa, więc przyciski nawigacji z LAD nie przełączają ekranów -->
+                    <!-- Warning: in STOP the ladder does not run, so navigation buttons from LAD do not switch displays -->
                     <Border Grid.Row="1" Background="#FEF3C7" BorderBrush="#F59E0B" BorderThickness="1" Padding="8,4" Margin="0,0,0,4"
                             Visibility="{Binding Hmi.IsPlcStopped, Converter={StaticResource BooleanToVisibility}}">
                         <TextBlock TextWrapping="Wrap" Foreground="#78350F"
-                                   Text="Sterownik w STOP: dotyk ustawia bity, ale drabinka i skoki ekranów działają dopiero po RUN." />
+                                   Text="{x:Static text:AppText.Hmi_StoppedHint}" />
                     </Border>
 
                     <Border Grid.Row="2" Background="#0F172A" Padding="8">
@@ -123,27 +124,27 @@
                                                         ProbeCommand="{Binding Hmi.ProbeCommand}" />
                             </Viewbox>
                             <TextBlock Style="{StaticResource NoDisplaysMessage}"
-                                       Text="Wczytaj projekt, aby zobaczyć ekrany"
+                                       Text="{x:Static text:AppText.Hmi_NoProject}"
                                        Foreground="#CBD5E1" FontSize="16"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                             <Border Background="#0F172A" Visibility="{Binding Hmi.IsPowerOff, Converter={StaticResource BooleanToVisibility}}">
-                                <TextBlock Text="Zasilanie wyłączone" Foreground="#CBD5E1" FontSize="16"
+                                <TextBlock Text="{x:Static text:AppText.Status_PowerOff}" Foreground="#CBD5E1" FontSize="16"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                         </Grid>
                     </Border>
 
-                    <!-- Diagnostyka dotyku i tablicy skoków ekranów -->
+                    <!-- Diagnostics of the touch and of the display jump table -->
                     <StackPanel Grid.Row="3" Margin="0,6,0,0">
                         <TextBlock Text="{Binding Hmi.TouchStatus}" TextWrapping="Wrap" FontFamily="Consolas" />
                         <TextBlock Text="{Binding Hmi.JumpSummary}" TextWrapping="Wrap" Foreground="#475569"
-                                   ToolTip="Przycisk: kliknij. Zmienna liczbowa: dwuklik (z niebieską ramką: kliknięcie) otwiera wpis wartości." />
+                                   ToolTip="{x:Static text:AppText.Hmi_ScreenTip}" />
                     </StackPanel>
                 </Grid>
             </TabItem>
 
-            <!-- Zakładka 2: wejścia i wyjścia modułów (ręczne ustawianie wejść, wymuszanie wyjść, stan na żywo) -->
-            <TabItem Header="Wejścia / wyjścia" IsSelected="{Binding Io.IsActive, Mode=OneWayToSource}">
+            <!-- Tab 2: module inputs and outputs (manual setting of inputs, forcing of outputs, live state) -->
+            <TabItem Header="{x:Static text:AppText.Tab_Io}" IsSelected="{Binding Io.IsActive, Mode=OneWayToSource}">
                 <Grid Margin="8">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -153,52 +154,52 @@
                     </Grid.RowDefinitions>
 
                     <WrapPanel Grid.Row="0" Margin="0,0,0,4">
-                        <TextBlock Text="Szukaj:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBlock Text="{x:Static text:AppText.Common_Search}" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <TextBox Width="200" Margin="0,0,12,0" VerticalContentAlignment="Center"
-                                 ToolTip="Adres (np. I 3) albo fragment opisu lub sygnału"
+                                 ToolTip="{x:Static text:AppText.Io_SearchTip}"
                                  Text="{Binding Io.FilterText, UpdateSourceTrigger=PropertyChanged, Delay=250}" />
-                        <TextBlock Text="Moduł:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBlock Text="{x:Static text:AppText.Io_ModuleLabel}" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <ComboBox Width="240" Margin="0,0,12,0"
                                   ItemsSource="{Binding Io.Groups}"
                                   SelectedItem="{Binding Io.GroupFilter}" />
-                        <CheckBox Content="Tylko używane w LAD/HMI" VerticalAlignment="Center" Margin="0,0,12,0"
+                        <CheckBox Content="{x:Static text:AppText.Common_UsedOnly}" VerticalAlignment="Center" Margin="0,0,12,0"
                                   IsChecked="{Binding Io.UsedOnly}" />
-                        <Button Content="Wyczyść filtr" Padding="12,2" Margin="0,0,8,0" Command="{Binding Io.ClearFilterCommand}" />
-                        <Button Content="Zwolnij wszystkie wejścia" Padding="12,2" Margin="0,0,8,0" Command="{Binding Io.ReleaseAllCommand}" />
-                        <Button Content="Wejścia NC = 1" Padding="12,2" Margin="0,0,16,0"
-                                ToolTip="Ustawia 1 na wejściach zaznaczonych jako „NC” (styk rozwierny, np. STOP lub termik)"
+                        <Button Content="{x:Static text:AppText.Common_ClearFilter}" Padding="12,2" Margin="0,0,8,0" Command="{Binding Io.ClearFilterCommand}" />
+                        <Button Content="{x:Static text:AppText.Io_ReleaseAll}" Padding="12,2" Margin="0,0,8,0" Command="{Binding Io.ReleaseAllCommand}" />
+                        <Button Content="{x:Static text:AppText.Io_NormallyClosed}" Padding="12,2" Margin="0,0,16,0"
+                                ToolTip="{x:Static text:AppText.Io_NormallyClosedTip}"
                                 Command="{Binding Io.SetNormallyClosedCommand}" />
                         <TextBlock Text="{Binding Io.Summary}" VerticalAlignment="Center" Foreground="#475569" />
                     </WrapPanel>
 
                     <TextBlock Grid.Row="1" Text="{Binding Io.Message}" Foreground="#1D4ED8" Margin="0,0,0,4" MinHeight="16" TextWrapping="Wrap" />
 
-                    <!-- Ostrzeżenie: w STOP program nie czyta wejść, a wymuszenia nie są nakładane -->
+                    <!-- Warning: in STOP the program does not read inputs, and forces are not applied -->
                     <Border Grid.Row="2" Background="#FEF3C7" BorderBrush="#F59E0B" BorderThickness="1" Padding="8,4" Margin="0,0,0,4"
                             Visibility="{Binding Hmi.IsPlcStopped, Converter={StaticResource BooleanToVisibility}}">
                         <TextBlock TextWrapping="Wrap" Foreground="#78350F"
-                                   Text="Sterownik w STOP: stan wejść zapisuje się od razu, ale program odczyta go po RUN; wymuszenia wyjść też zadziałają po RUN." />
+                                   Text="{x:Static text:AppText.Io_StoppedHint}" />
                     </Border>
 
-                    <!-- Punkty I/O: wirtualizacja bez ponownego użycia wierszy, aby suwaki i przyciski nie zmieniały punktu -->
+                    <!-- I/O points: virtualization without row reuse, so that sliders and buttons do not change their point -->
                     <DataGrid Grid.Row="3" ItemsSource="{Binding Io.Rows}" AutoGenerateColumns="False"
                               IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
                               GridLinesVisibility="Horizontal" AlternatingRowBackground="#F8FAFC"
                               SelectionUnit="FullRow" SelectionMode="Single"
                               EnableRowVirtualization="True" VirtualizingPanel.VirtualizationMode="Standard">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Moduł" Binding="{Binding GroupTitle}" MaxWidth="200" />
-                            <DataGridTextColumn Header="Adres" Binding="{Binding AddressText}" />
+                            <DataGridTextColumn Header="{x:Static text:AppText.Io_ColumnModule}" Binding="{Binding GroupTitle}" MaxWidth="200" />
+                            <DataGridTextColumn Header="{x:Static text:AppText.Common_Address}" Binding="{Binding AddressText}" />
                             <DataGridTextColumn Header="Modbus" Binding="{Binding ModbusText}" />
-                            <DataGridTemplateColumn Header="Opis" Width="*" MinWidth="140" SortMemberPath="Description">
+                            <DataGridTemplateColumn Header="{x:Static text:AppText.Common_Description}" Width="*" MinWidth="140" SortMemberPath="Description">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding Description}" ToolTip="{Binding UsageDetails}" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="Sygnał" Binding="{Binding SignalText}" />
-                            <DataGridTemplateColumn Header="Stan" MinWidth="120">
+                            <DataGridTextColumn Header="{x:Static text:AppText.Io_ColumnSignal}" Binding="{Binding SignalText}" />
+                            <DataGridTemplateColumn Header="{x:Static text:AppText.Io_ColumnState}" MinWidth="120">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -221,40 +222,40 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <!-- Stałe szerokości trybu i sterowania: napis lub przycisk „Zwolnij” nie może przesunąć przycisku trzymanego myszą -->
-                            <DataGridTemplateColumn Header="Tryb" Width="150">
+                            <!-- Fixed widths of mode and control: a label or the release button must not move a button held by the mouse -->
+                            <DataGridTemplateColumn Header="{x:Static text:AppText.Io_ColumnMode}" Width="150">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBlock Text="ręcznie" Margin="0,0,6,0"
+                                            <TextBlock Text="{x:Static text:AppText.Io_Manual}" Margin="0,0,6,0"
                                                        Visibility="{Binding IsHeld, Converter={StaticResource BooleanToVisibility}}" />
                                             <TextBlock Text="{Binding ForceText}" FontWeight="Bold" Foreground="#B45309" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Sterowanie" Width="Auto" MinWidth="470">
+                            <DataGridTemplateColumn Header="{x:Static text:AppText.Io_ColumnControl}" Width="Auto" MinWidth="470">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal">
-                                            <!-- Wejście cyfrowe: przełącznik i przycisk chwilowy -->
+                                            <!-- Digital input: toggle and momentary button -->
                                             <StackPanel Orientation="Horizontal"
                                                         Visibility="{Binding IsDigitalInput, Converter={StaticResource BooleanToVisibility}}">
                                                 <CheckBox Content="NC" VerticalAlignment="Center" Margin="0,0,8,0"
-                                                          ToolTip="Styk rozwierny: w spoczynku 1. Zaznaczenie jest pamiętane razem z projektem."
+                                                          ToolTip="{x:Static text:AppText.Io_NcTip}"
                                                           IsChecked="{Binding IsNormallyClosed, UpdateSourceTrigger=PropertyChanged}" />
-                                                <Button Content="Przełącz" Padding="8,1" Margin="0,0,4,0"
+                                                <Button Content="{x:Static text:AppText.Common_Toggle}" Padding="8,1" Margin="0,0,4,0"
                                                         IsEnabled="{Binding CanDrive}"
                                                         Command="{Binding DataContext.Io.ToggleCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}" />
-                                                <controls:MomentaryButton Content="Przytrzymaj" Padding="8,1" Margin="0,0,4,0"
+                                                <controls:MomentaryButton Content="{x:Static text:AppText.Io_Hold}" Padding="8,1" Margin="0,0,4,0"
                                                         IsEnabled="{Binding CanDrive}"
-                                                        ToolTip="Odwraca stan wejścia na czas trzymania (działa też dla styku NC)"
+                                                        ToolTip="{x:Static text:AppText.Io_HoldTip}"
                                                         PressCommand="{Binding DataContext.Io.PressCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         ReleaseCommand="{Binding DataContext.Io.ReleasePressCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}" />
                                             </StackPanel>
-                                            <!-- Rejestr wejścia lub licznika: suwak, wpis wartości i rozdzielczość -->
+                                            <!-- Input or counter register: slider, value entry and resolution -->
                                             <StackPanel Orientation="Horizontal"
                                                         Visibility="{Binding IsWritableRegister, Converter={StaticResource BooleanToVisibility}}">
                                                 <Slider Width="160" Margin="0,0,4,0" VerticalAlignment="Center"
@@ -271,30 +272,30 @@
                                                                     CommandParameter="{Binding}" />
                                                     </TextBox.InputBindings>
                                                 </TextBox>
-                                                <Button Content="Ustaw" Padding="8,1" Margin="0,0,4,0"
+                                                <Button Content="{x:Static text:AppText.Io_Set}" Padding="8,1" Margin="0,0,4,0"
                                                         Command="{Binding DataContext.Io.WriteValueCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}" />
                                                 <ComboBox Width="56" Margin="0,0,4,0"
                                                           Visibility="{Binding HasResolution, Converter={StaticResource BooleanToVisibility}}"
-                                                          ToolTip="Rozdzielczość wejścia w bitach — domyślnie według modelu modułu"
+                                                          ToolTip="{x:Static text:AppText.Io_ResolutionTip}"
                                                           ItemsSource="{Binding Resolutions}"
                                                           SelectedItem="{Binding Resolution, UpdateSourceTrigger=PropertyChanged}" />
                                             </StackPanel>
-                                            <Button Content="Zwolnij" Padding="8,1" Margin="0,0,4,0"
+                                            <Button Content="{x:Static text:AppText.Common_Release}" Padding="8,1" Margin="0,0,4,0"
                                                     Visibility="{Binding IsHeld, Converter={StaticResource BooleanToVisibility}}"
                                                     Command="{Binding DataContext.Io.ReleaseCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}" />
-                                            <!-- Wyjście cyfrowe: wymuszenie stanu -->
+                                            <!-- Digital output: forcing of the state -->
                                             <StackPanel Orientation="Horizontal"
                                                         Visibility="{Binding IsDigitalOutput, Converter={StaticResource BooleanToVisibility}}">
-                                                <Button Content="Wymuś 1" Padding="8,1" Margin="0,0,4,0"
+                                                <Button Content="{x:Static text:AppText.Common_ForceOn}" Padding="8,1" Margin="0,0,4,0"
                                                         Command="{Binding DataContext.Io.ForceOnCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}" />
-                                                <Button Content="Wymuś 0" Padding="8,1" Margin="0,0,4,0"
+                                                <Button Content="{x:Static text:AppText.Common_ForceOff}" Padding="8,1" Margin="0,0,4,0"
                                                         Command="{Binding DataContext.Io.ForceOffCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}" />
                                             </StackPanel>
-                                            <Button Content="Zwolnij wymuszenie" Padding="8,1" Margin="0,0,4,0"
+                                            <Button Content="{x:Static text:AppText.Io_ReleaseForce}" Padding="8,1" Margin="0,0,4,0"
                                                     Visibility="{Binding IsForced, Converter={StaticResource BooleanToVisibility}}"
                                                     Command="{Binding DataContext.Io.ReleaseForceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}" />
@@ -308,8 +309,8 @@
                 </Grid>
             </TabItem>
 
-            <!-- Zakładka 3: drabinka LAD wybranego podprogramu z zasileniem elementów i wartościami operandów na żywo -->
-            <TabItem Header="Drabinka" IsSelected="{Binding LadderView.IsActive, Mode=TwoWay}">
+            <!-- Tab 3: LAD ladder of the selected subroutine with element power flow and live operand values -->
+            <TabItem Header="{x:Static text:AppText.Tab_Ladder}" IsSelected="{Binding LadderView.IsActive, Mode=TwoWay}">
                 <Grid Margin="8">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -318,7 +319,7 @@
                     </Grid.RowDefinitions>
 
                     <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,4">
-                        <TextBlock Text="Podprogram:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBlock Text="{x:Static text:AppText.Ladder_SubroutineLabel}" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <ComboBox MinWidth="360"
                                   ItemsSource="{Binding LadderView.Subroutines}"
                                   SelectedItem="{Binding LadderView.SelectedSubroutine}"
@@ -326,9 +327,9 @@
                     </StackPanel>
 
                     <TextBlock Grid.Row="1" Text="{Binding LadderView.Summary}" TextWrapping="Wrap" Foreground="#475569" Margin="0,0,0,4"
-                               ToolTip="Najedź na element, aby zobaczyć operandy z opisami, wartości oraz zasilenie wejścia i wyjścia." />
+                               ToolTip="{x:Static text:AppText.Ladder_RungTip}" />
 
-                    <!-- Lista szczebli: wirtualizacja z przewijaniem pikselowym, bo program może mieć setki szczebli -->
+                    <!-- Rung list: virtualization with pixel scrolling, because a program can have hundreds of rungs -->
                     <Border Grid.Row="2" BorderBrush="#CBD5E1" BorderThickness="1" Background="White">
                         <ItemsControl x:Name="LadderRungs"
                                       ItemsSource="{Binding LadderView.Rungs}"
@@ -377,8 +378,8 @@
                 </Grid>
             </TabItem>
 
-            <!-- Zakładka 4: tabela operandów projektu (opis, użycie w LAD/HMI, wartość na żywo, zapis i przełączanie) -->
-            <TabItem Header="Tabela operandów" IsSelected="{Binding Operands.IsActive, Mode=OneWayToSource}">
+            <!-- Tab 4: project operand table (description, use in LAD/HMI, live value, writing and toggling) -->
+            <TabItem Header="{x:Static text:AppText.Tab_Operands}" IsSelected="{Binding Operands.IsActive, Mode=OneWayToSource}">
                 <Grid Margin="8">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -387,56 +388,56 @@
                     </Grid.RowDefinitions>
 
                     <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,4">
-                        <TextBlock Text="Szukaj:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBlock Text="{x:Static text:AppText.Common_Search}" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <TextBox Width="220" Margin="0,0,12,0" VerticalContentAlignment="Center"
-                                 ToolTip="Adres (np. MB 10) albo fragment opisu"
+                                 ToolTip="{x:Static text:AppText.Operand_SearchTip}"
                                  Text="{Binding Operands.FilterText, UpdateSourceTrigger=PropertyChanged, Delay=250}" />
-                        <TextBlock Text="Typ:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBlock Text="{x:Static text:AppText.Operand_TypeLabel}" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <ComboBox Width="110" Margin="0,0,12,0"
                                   ItemsSource="{Binding Operands.Types}"
                                   SelectedItem="{Binding Operands.TypeFilter}" />
-                        <CheckBox Content="Tylko używane w LAD/HMI" VerticalAlignment="Center" Margin="0,0,12,0"
+                        <CheckBox Content="{x:Static text:AppText.Common_UsedOnly}" VerticalAlignment="Center" Margin="0,0,12,0"
                                   IsChecked="{Binding Operands.UsedOnly}" />
-                        <Button Content="Wyczyść filtr" Padding="12,2" Margin="0,0,16,0" Command="{Binding Operands.ClearFilterCommand}" />
+                        <Button Content="{x:Static text:AppText.Common_ClearFilter}" Padding="12,2" Margin="0,0,16,0" Command="{Binding Operands.ClearFilterCommand}" />
                         <TextBlock Text="{Binding Operands.Summary}" VerticalAlignment="Center" Foreground="#475569" />
                     </StackPanel>
 
                     <TextBlock Grid.Row="1" Text="{Binding Operands.Message}" Foreground="#1D4ED8" Margin="0,0,0,4" TextWrapping="Wrap" />
 
-                    <!-- Lista operandów: wirtualizacja wierszy, bo projekt może mieć tysiące operandów -->
+                    <!-- Operand list: row virtualization, because a project can have thousands of operands -->
                     <DataGrid Grid.Row="2" ItemsSource="{Binding Operands.Rows}" AutoGenerateColumns="False"
                               IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
                               GridLinesVisibility="Horizontal" AlternatingRowBackground="#F8FAFC"
                               SelectionUnit="FullRow" SelectionMode="Single"
                               EnableRowVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Adres" Binding="{Binding AddressText}" />
-                            <DataGridTextColumn Header="Opis" Binding="{Binding Description}" Width="*" />
-                            <DataGridTextColumn Header="Wartość" Binding="{Binding Value}" MinWidth="80" />
-                            <DataGridTemplateColumn Header="Użycie" SortMemberPath="Usage">
+                            <DataGridTextColumn Header="{x:Static text:AppText.Common_Address}" Binding="{Binding AddressText}" />
+                            <DataGridTextColumn Header="{x:Static text:AppText.Common_Description}" Binding="{Binding Description}" Width="*" />
+                            <DataGridTextColumn Header="{x:Static text:AppText.Operand_ColumnValue}" Binding="{Binding Value}" MinWidth="80" />
+                            <DataGridTemplateColumn Header="{x:Static text:AppText.Operand_ColumnUsage}" SortMemberPath="Usage">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding Usage}" ToolTip="{Binding UsageDetails}" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="Wymuszenie" Binding="{Binding ForceText}" />
-                            <DataGridTemplateColumn Header="Akcje" Width="Auto">
+                            <DataGridTextColumn Header="{x:Static text:AppText.Operand_ColumnForce}" Binding="{Binding ForceText}" />
+                            <DataGridTemplateColumn Header="{x:Static text:AppText.Common_Actions}" Width="Auto">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal">
-                                            <!-- Bity: przełączenie stanu i przeniesienie do tabeli wymuszeń -->
+                                            <!-- Bits: state toggle and transfer to the force table -->
                                             <StackPanel Orientation="Horizontal"
                                                         Visibility="{Binding IsBit, Converter={StaticResource BooleanToVisibility}}">
-                                                <Button Content="Przełącz" Padding="8,1" Margin="0,0,4,0"
+                                                <Button Content="{x:Static text:AppText.Common_Toggle}" Padding="8,1" Margin="0,0,4,0"
                                                         Command="{Binding DataContext.Operands.ToggleCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}" />
-                                                <Button Content="Wymuś" Padding="8,1" Margin="0,0,4,0"
-                                                        ToolTip="Wymusza bieżącą wartość; zmiana i zwolnienie w zakładce „Tabela wymuszeń”"
+                                                <Button Content="{x:Static text:AppText.Operand_Force}" Padding="8,1" Margin="0,0,4,0"
+                                                        ToolTip="{x:Static text:AppText.Operand_ForceTip}"
                                                         Command="{Binding DataContext.Operands.ForceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}" />
                                             </StackPanel>
-                                            <!-- Rejestry: zapis wartości (timery i liczniki tylko do odczytu) -->
+                                            <!-- Registers: value writing (timers and counters are read-only) -->
                                             <StackPanel Orientation="Horizontal"
                                                         Visibility="{Binding IsWritable, Converter={StaticResource BooleanToVisibility}}">
                                                 <TextBox Width="90" Margin="0,0,4,0" VerticalContentAlignment="Center"
@@ -447,7 +448,7 @@
                                                                     CommandParameter="{Binding}" />
                                                     </TextBox.InputBindings>
                                                 </TextBox>
-                                                <Button Content="Zapisz" Padding="8,1" Margin="0,0,4,0"
+                                                <Button Content="{x:Static text:AppText.Operand_Write}" Padding="8,1" Margin="0,0,4,0"
                                                         Command="{Binding DataContext.Operands.WriteCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}" />
                                             </StackPanel>
@@ -461,8 +462,8 @@
                 </Grid>
             </TabItem>
 
-            <!-- Zakładka 5: tabela wymuszeń bitów (dodawanie po adresie, zmiana 1/0, zwalnianie) -->
-            <TabItem Header="Tabela wymuszeń" IsSelected="{Binding Forces.IsActive, Mode=OneWayToSource}">
+            <!-- Tab 5: bit force table (adding by address, changing 1/0, releasing) -->
+            <TabItem Header="{x:Static text:AppText.Tab_Forces}" IsSelected="{Binding Forces.IsActive, Mode=OneWayToSource}">
                 <Grid Margin="8">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -472,27 +473,27 @@
                     </Grid.RowDefinitions>
 
                     <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,4">
-                        <TextBlock Text="Adres bitu:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBlock Text="{x:Static text:AppText.Force_AddressLabel}" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <TextBox Width="140" Margin="0,0,8,0" VerticalContentAlignment="Center"
-                                 ToolTip="I, O, MB, SB lub XB, np. I 3"
+                                 ToolTip="{x:Static text:AppText.Force_AddressTip}"
                                  Text="{Binding Forces.AddressInput, UpdateSourceTrigger=PropertyChanged}">
                             <TextBox.InputBindings>
                                 <KeyBinding Key="Return" Command="{Binding Forces.AddOnCommand}" />
                             </TextBox.InputBindings>
                         </TextBox>
-                        <Button Content="Wymuś 1" Padding="12,2" Margin="0,0,8,0" Command="{Binding Forces.AddOnCommand}" />
-                        <Button Content="Wymuś 0" Padding="12,2" Margin="0,0,16,0" Command="{Binding Forces.AddOffCommand}" />
-                        <Button Content="Zwolnij wszystkie" Padding="12,2" Margin="0,0,16,0" Command="{Binding Forces.ReleaseAllCommand}" />
+                        <Button Content="{x:Static text:AppText.Common_ForceOn}" Padding="12,2" Margin="0,0,8,0" Command="{Binding Forces.AddOnCommand}" />
+                        <Button Content="{x:Static text:AppText.Common_ForceOff}" Padding="12,2" Margin="0,0,16,0" Command="{Binding Forces.AddOffCommand}" />
+                        <Button Content="{x:Static text:AppText.Force_ReleaseAll}" Padding="12,2" Margin="0,0,16,0" Command="{Binding Forces.ReleaseAllCommand}" />
                         <TextBlock Text="{Binding Forces.Summary}" VerticalAlignment="Center" Foreground="#475569" />
                     </StackPanel>
 
                     <TextBlock Grid.Row="1" Text="{Binding Forces.Message}" Foreground="#1D4ED8" Margin="0,0,0,4" TextWrapping="Wrap" />
 
-                    <!-- Ostrzeżenie: wymuszenia nakłada skan, więc w STOP stan w pamięci się nie zmienia -->
+                    <!-- Warning: forces are applied by the scan, so in STOP the state in memory does not change -->
                     <Border Grid.Row="2" Background="#FEF3C7" BorderBrush="#F59E0B" BorderThickness="1" Padding="8,4" Margin="0,0,0,4"
                             Visibility="{Binding Hmi.IsPlcStopped, Converter={StaticResource BooleanToVisibility}}">
                         <TextBlock TextWrapping="Wrap" Foreground="#78350F"
-                                   Text="Sterownik w STOP: wymuszenia zadziałają w pamięci dopiero po RUN." />
+                                   Text="{x:Static text:AppText.Force_StoppedHint}" />
                     </Border>
 
                     <DataGrid Grid.Row="3" ItemsSource="{Binding Forces.Rows}" AutoGenerateColumns="False"
@@ -500,11 +501,11 @@
                               GridLinesVisibility="Horizontal" AlternatingRowBackground="#F8FAFC"
                               SelectionUnit="FullRow" SelectionMode="Single">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Adres" Binding="{Binding AddressText}" />
-                            <DataGridTextColumn Header="Opis" Binding="{Binding Description}" Width="*" />
-                            <DataGridTextColumn Header="Wymuszenie" Binding="{Binding ForcedText}" />
-                            <DataGridTextColumn Header="Stan w pamięci" Binding="{Binding MemoryValue}" />
-                            <DataGridTemplateColumn Header="Akcje" Width="Auto">
+                            <DataGridTextColumn Header="{x:Static text:AppText.Common_Address}" Binding="{Binding AddressText}" />
+                            <DataGridTextColumn Header="{x:Static text:AppText.Common_Description}" Binding="{Binding Description}" Width="*" />
+                            <DataGridTextColumn Header="{x:Static text:AppText.Operand_ColumnForce}" Binding="{Binding ForcedText}" />
+                            <DataGridTextColumn Header="{x:Static text:AppText.Force_ColumnMemory}" Binding="{Binding MemoryValue}" />
+                            <DataGridTemplateColumn Header="{x:Static text:AppText.Common_Actions}" Width="Auto">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal">
@@ -514,7 +515,7 @@
                                             <Button Content="0" Width="32" Margin="0,0,4,0"
                                                     Command="{Binding DataContext.Forces.SetOffCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}" />
-                                            <Button Content="Zwolnij" Padding="8,1"
+                                            <Button Content="{x:Static text:AppText.Common_Release}" Padding="8,1"
                                                     Command="{Binding DataContext.Forces.ReleaseCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}" />
                                         </StackPanel>
@@ -526,7 +527,7 @@
                 </Grid>
             </TabItem>
 
-            <!-- Zakładka 6: podprogramy LAD, ostrzeżenia odczytu projektu i lista braków symulatora -->
+            <!-- Tab 6: LAD subroutines, project reading warnings and the simulator gap list -->
             <TabItem Header="{Binding ProjectTabTitle}">
                 <Grid Margin="8">
                     <Grid.RowDefinitions>
@@ -538,19 +539,19 @@
                         <ColumnDefinition Width="3*" />
                     </Grid.ColumnDefinitions>
 
-                    <GroupBox Grid.Column="0" Header="Podprogramy" Margin="0,0,8,0">
+                    <GroupBox Grid.Column="0" Header="{x:Static text:AppText.Project_Subroutines}" Margin="0,0,8,0">
                         <DataGrid ItemsSource="{Binding Subroutines}" AutoGenerateColumns="False" IsReadOnly="True"
                                   HeadersVisibility="Column" CanUserAddRows="False" GridLinesVisibility="Horizontal">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="ID" Binding="{Binding Id}" />
-                                <DataGridTextColumn Header="Nazwa" Binding="{Binding Name}" Width="*" />
-                                <DataGridTextColumn Header="Rungi" Binding="{Binding Rungs}" />
-                                <DataGridTextColumn Header="Elementy" Binding="{Binding Elements}" />
+                                <DataGridTextColumn Header="{x:Static text:AppText.Project_ColumnName}" Binding="{Binding Name}" Width="*" />
+                                <DataGridTextColumn Header="{x:Static text:AppText.Project_ColumnRungs}" Binding="{Binding Rungs}" />
+                                <DataGridTextColumn Header="{x:Static text:AppText.Project_ColumnElements}" Binding="{Binding Elements}" />
                             </DataGrid.Columns>
                         </DataGrid>
                     </GroupBox>
 
-                    <GroupBox Grid.Column="1" Header="Ostrzeżenia">
+                    <GroupBox Grid.Column="1" Header="{x:Static text:AppText.Project_Warnings}">
                         <ListBox ItemsSource="{Binding Warnings}" BorderThickness="0"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                             <ListBox.ItemTemplate>
@@ -561,8 +562,8 @@
                         </ListBox>
                     </GroupBox>
 
-                    <!-- Lista braków: miejsca, które w symulatorze zadziałają inaczej niż w sterowniku -->
-                    <GroupBox Grid.Row="1" Grid.ColumnSpan="2" Header="Lista braków" Margin="0,8,0,0">
+                    <!-- Gap list: places that behave differently in the simulator than in the controller -->
+                    <GroupBox Grid.Row="1" Grid.ColumnSpan="2" Header="{x:Static text:AppText.Project_Issues}" Margin="0,8,0,0">
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Text="{Binding IssuesSummary}" TextWrapping="Wrap"
                                        Foreground="#475569" Margin="4,4,4,4" />
@@ -570,16 +571,16 @@
                                       HeadersVisibility="Column" CanUserAddRows="False" GridLinesVisibility="Horizontal"
                                       EnableRowVirtualization="True">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Rodzaj" Binding="{Binding Category}" Width="100" />
-                                    <DataGridTextColumn Header="Miejsce" Binding="{Binding Location}" Width="2*" />
-                                    <DataGridTextColumn Header="Brak" Binding="{Binding Description}" Width="3*" />
-                                    <DataGridTextColumn Header="Szt." Binding="{Binding Count}" Width="Auto" />
-                                    <DataGridTextColumn Header="Skutek" Binding="{Binding Effect}" Width="3*" />
-                                    <DataGridTemplateColumn Header="Drabinka" Width="Auto">
+                                    <DataGridTextColumn Header="{x:Static text:AppText.Project_ColumnCategory}" Binding="{Binding Category}" Width="100" />
+                                    <DataGridTextColumn Header="{x:Static text:AppText.Project_ColumnLocation}" Binding="{Binding Location}" Width="2*" />
+                                    <DataGridTextColumn Header="{x:Static text:AppText.Project_ColumnIssue}" Binding="{Binding Description}" Width="3*" />
+                                    <DataGridTextColumn Header="{x:Static text:AppText.Project_ColumnCount}" Binding="{Binding Count}" Width="Auto" />
+                                    <DataGridTextColumn Header="{x:Static text:AppText.Project_ColumnEffect}" Binding="{Binding Effect}" Width="3*" />
+                                    <DataGridTemplateColumn Header="{x:Static text:AppText.Tab_Ladder}" Width="Auto">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
-                                                <Button Content="Pokaż" Padding="8,1"
-                                                        ToolTip="Otwiera zakładkę „Drabinka” na tym szczeblu"
+                                                <Button Content="{x:Static text:AppText.Project_Show}" Padding="8,1"
+                                                        ToolTip="{x:Static text:AppText.Project_ShowTip}"
                                                         Visibility="{Binding HasRung, Converter={StaticResource BooleanToVisibility}}"
                                                         Command="{Binding DataContext.ShowIssueCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}" />
@@ -593,12 +594,12 @@
                 </Grid>
             </TabItem>
 
-            <!-- Zakładka 7: dziennik zdarzeń (PCOM, skan, błędy wczytywania) -->
-            <TabItem Header="Dziennik">
+            <!-- Tab 7: event log (PCOM, scan, loading errors) -->
+            <TabItem Header="{x:Static text:AppText.Tab_Log}">
                 <ListBox Margin="8" ItemsSource="{Binding Log.Entries}" FontFamily="Consolas"
                          ScrollViewer.HorizontalScrollBarVisibility="Auto" />
             </TabItem>
         </TabControl>
     </DockPanel>
-    <!-- /ARCHITEKTURA I SEKCJE STRONY: pasek sterowania, podsumowanie, pasek stanu i zakładki robocze -->
+    <!-- /PAGE ARCHITECTURE AND SECTIONS: control bar, summaries, status bar and working tabs -->
 </Window>

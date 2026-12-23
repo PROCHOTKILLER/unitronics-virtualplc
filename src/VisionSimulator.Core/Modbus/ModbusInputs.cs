@@ -3,19 +3,19 @@ using VisionSimulator.Core.Memory;
 
 namespace VisionSimulator.Core.Modbus;
 
-/// <summary>Obraz wejść sterownika zapisanych przez klientów Modbus, nakładany na pamięć w każdym skanie.</summary>
+/// <summary>Image of the controller inputs written by Modbus clients, applied to memory in every scan.</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Etap skanu po symulacji obiektu, a przed <see cref="VirtualInputs"/>: czujnik z zewnętrznej symulacji ma
-/// pierwszeństwo przed profilem, a wejście ustawione ręcznie i wymuszenie przed nim. Obraz jest trzymany według numerów
-/// Modbus, więc przeżywa RESET i zmianę projektu — klient, który wysyła tylko zmiany, nie powtórzy stanu czujników.
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// Stan chroni wyłącznie <see cref="PlcMemory.SyncRoot"/>. Po rozłączeniu klienta zapisane przez niego wejścia
-/// spadają do 0 (przerwany przewód), a sterowanie nimi wraca do profilu i panelu.
+/// [ARCHITECTURE AND ADR]
+/// A scan stage after the plant simulation and before <see cref="VirtualInputs"/>: a sensor from an external simulation
+/// takes precedence over the profile, and a manual setting and a force take precedence over it. The image is kept by
+/// Modbus numbers, so it survives RESET and a project change; a client that sends only changes will not repeat sensor states.
+/// [WARNINGS AND CONSEQUENCES]
+/// The state is protected only by <see cref="PlcMemory.SyncRoot"/>. After a client disconnects, the inputs it wrote
+/// drop to 0 (broken wire), and control over them returns to the profile and the panel.
 /// </remarks>
 public sealed class ModbusInputs : IScanStep
 {
-    /// <summary>Liczba dostępnych rejestrów; rejestry bez punktu I/O są zapamiętywane, ale nie trafiają do sterownika.</summary>
+    /// <summary>Number of available registers; registers without an I/O point are stored but do not reach the controller.</summary>
     public const int RegisterCount = 64;
 
     private readonly PlcMemory _memory;
@@ -25,9 +25,9 @@ public sealed class ModbusInputs : IScanStep
     private readonly Dictionary<int, (short Value, int Owner)> _registers = [];
     private ModbusIoMap _map = ModbusIoMap.Empty;
 
-    /// <param name="memory">Pamięć sterownika.</param>
-    /// <param name="manual">Wejścia ustawione ręcznie — zapis z Modbus ich nie zmienia.</param>
-    /// <param name="fullScale">Wartość rejestru dla końca zakresu analogowego (zob. <see cref="ModbusServerOptions.AnalogFullScale"/>).</param>
+    /// <param name="memory">Controller memory.</param>
+    /// <param name="manual">Manually set inputs; a Modbus write does not change them.</param>
+    /// <param name="fullScale">Register value for the end of the analog range (see <see cref="ModbusServerOptions.AnalogFullScale"/>).</param>
     public ModbusInputs(PlcMemory memory, VirtualInputs manual, int fullScale)
     {
         ArgumentNullException.ThrowIfNull(memory);
@@ -37,10 +37,10 @@ public sealed class ModbusInputs : IScanStep
         _fullScale = fullScale;
     }
 
-    /// <summary>Liczba wejść cyfrowych dostępnych jako cewki.</summary>
+    /// <summary>Number of digital inputs available as coils.</summary>
     public int BitCount => _memory.GetCapacity(OperandType.I);
 
-    /// <summary>Mapa rejestrów bieżącego projektu.</summary>
+    /// <summary>Register map of the current project.</summary>
     public ModbusIoMap Map
     {
         get
@@ -52,7 +52,7 @@ public sealed class ModbusInputs : IScanStep
         }
     }
 
-    /// <summary>Ustawia mapę rejestrów i zapisuje obraz wejść do pamięci (także po jej wyczyszczeniu przy zmianie projektu).</summary>
+    /// <summary>Sets the register map and writes the input image to memory (also after it is cleared on a project change).</summary>
     public void SetMap(ModbusIoMap map)
     {
         ArgumentNullException.ThrowIfNull(map);
@@ -63,10 +63,10 @@ public sealed class ModbusInputs : IScanStep
         }
     }
 
-    /// <summary>Zapisuje stan wejścia I o podanym numerze.</summary>
-    /// <param name="index">Numer cewki = numer wejścia, 0..<see cref="BitCount"/>-1.</param>
-    /// <param name="value">Stan czujnika.</param>
-    /// <param name="owner">Identyfikator połączenia, do którego należy zapis.</param>
+    /// <summary>Writes the state of the I input with the given number.</summary>
+    /// <param name="index">Coil number = input number, 0..<see cref="BitCount"/>-1.</param>
+    /// <param name="value">Sensor state.</param>
+    /// <param name="owner">Identifier of the connection that owns the write.</param>
     public void SetBit(int index, bool value, int owner)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
@@ -78,10 +78,10 @@ public sealed class ModbusInputs : IScanStep
         }
     }
 
-    /// <summary>Zapisuje wartość wejścia analogowego o podanym numerze rejestru.</summary>
-    /// <param name="index">Numer rejestru holding, 0..<see cref="RegisterCount"/>-1.</param>
-    /// <param name="value">Wartość w skali Modbus.</param>
-    /// <param name="owner">Identyfikator połączenia, do którego należy zapis.</param>
+    /// <summary>Writes the value of the analog input with the given register number.</summary>
+    /// <param name="index">Holding register number, 0..<see cref="RegisterCount"/>-1.</param>
+    /// <param name="value">Value in the Modbus scale.</param>
+    /// <param name="owner">Identifier of the connection that owns the write.</param>
     public void SetRegister(int index, short value, int owner)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
@@ -93,7 +93,7 @@ public sealed class ModbusInputs : IScanStep
         }
     }
 
-    /// <summary>Stan wejścia I widziany przez program.</summary>
+    /// <summary>State of the I input as seen by the program.</summary>
     public bool ReadBit(int index)
     {
         lock (_memory.SyncRoot)
@@ -102,7 +102,7 @@ public sealed class ModbusInputs : IScanStep
         }
     }
 
-    /// <summary>Wartość wejścia analogowego w skali Modbus; rejestr bez punktu I/O zwraca ostatni zapis lub 0.</summary>
+    /// <summary>Analog input value in the Modbus scale; a register without an I/O point returns the last write or 0.</summary>
     public short ReadRegister(int index)
     {
         lock (_memory.SyncRoot)
@@ -117,8 +117,8 @@ public sealed class ModbusInputs : IScanStep
         }
     }
 
-    /// <summary>Kończy sterowanie wejściami przez dane połączenie: jego wejścia spadają do 0.</summary>
-    /// <returns>Liczba zwolnionych wejść.</returns>
+    /// <summary>Ends input control by the given connection: its inputs drop to 0.</summary>
+    /// <returns>Number of released inputs.</returns>
     public int Release(int owner)
     {
         lock (_memory.SyncRoot)
@@ -135,8 +135,8 @@ public sealed class ModbusInputs : IScanStep
             {
                 _registers.Remove(index);
 
-                // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-                // Zero operandu, a nie zero skali Modbus: wejście 4–20 mA bez prądu ma wartość poniżej 4 mA.
+                // [ALGORITHM AND MATH]
+                // Operand zero, not Modbus scale zero: a 4–20 mA input without current has a value below 4 mA.
                 if (index < _map.Inputs.Count)
                 {
                     WriteOperand(_map.Inputs[index].Address, 0);
@@ -147,7 +147,7 @@ public sealed class ModbusInputs : IScanStep
         }
     }
 
-    /// <summary>Zapisuje obraz wejść do pamięci; wołać po jej wyczyszczeniu (RESET).</summary>
+    /// <summary>Writes the input image to memory; call after memory is cleared (RESET).</summary>
     public void Reapply()
     {
         lock (_memory.SyncRoot)
@@ -184,9 +184,9 @@ public sealed class ModbusInputs : IScanStep
         }
     }
 
-    // [INTENCJA I POWÓD DZIAŁANIA]
-    // Zapis trafia do pamięci od razu, także w STOP. Wejście ustawione ręcznie jest pomijane, aby jego wartość
-    // nie migotała między zapisem klienta a najbliższym skanem.
+    // [INTENT AND RATIONALE]
+    // A write reaches memory immediately, also in STOP. A manually set input is skipped so that its value
+    // does not flicker between the client write and the next scan.
     private void WriteOperand(OperandAddress address, long value)
     {
         if (_memory.Contains(address) && !_manual.IsHeld(address))

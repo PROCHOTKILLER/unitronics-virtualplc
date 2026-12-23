@@ -1,4 +1,6 @@
 using System.IO.Compression;
+using VisionSimulator.Core.Localization;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Project;
 
@@ -9,7 +11,7 @@ internal enum ProjectContainerKind
     JetDatabase,
 }
 
-/// <summary>Kopia bazy Jet projektu w katalogu tymczasowym; usuwana przy Dispose.</summary>
+/// <summary>Copy of the project Jet database in a temporary directory; deleted on Dispose.</summary>
 internal sealed class TemporaryDatabase : IDisposable
 {
     internal const string PreferredEntryName = "Current_OPLC.udb";
@@ -25,9 +27,9 @@ internal sealed class TemporaryDatabase : IDisposable
 
     public string FilePath { get; }
 
-    // [INTENCJA I POWÓD DZIAŁANIA]
-    // Jet blokuje otwarty plik (.ldb) i nie czyta z ZIP. Pracujemy zawsze na prywatnej kopii, dzięki czemu
-    // projekt może być jednocześnie otwarty w VisiLogic, a oryginał nigdy nie jest modyfikowany.
+    // [INTENT AND RATIONALE]
+    // Jet locks an open file (.ldb) and does not read from a ZIP. We always work on a private copy, so the project
+    // can be open in VisiLogic at the same time, and the original is never modified.
     public static TemporaryDatabase Create(string sourcePath)
     {
         var directory = Path.Combine(Path.GetTempPath(), "VisionSimulator", Guid.NewGuid().ToString("N"));
@@ -50,7 +52,7 @@ internal sealed class TemporaryDatabase : IDisposable
 
                     break;
                 default:
-                    throw new InvalidDataException($"'{Path.GetFileName(sourcePath)}' nie jest projektem VisiLogic (ani ZIP, ani baza Jet).");
+                    throw new InvalidDataException(TextFormat.Format(CoreText.Project_NotVisiLogic, Path.GetFileName(sourcePath)));
             }
 
             return new TemporaryDatabase(directory, target);
@@ -64,7 +66,7 @@ internal sealed class TemporaryDatabase : IDisposable
 
     public void Dispose() => TryDeleteDirectory(_directory);
 
-    /// <summary>Rozpoznaje kontener po sygnaturze; pozycja strumienia wraca na początek.</summary>
+    /// <summary>Recognizes the container by its signature; the stream position returns to the start.</summary>
     internal static ProjectContainerKind Detect(Stream stream)
     {
         Span<byte> header = stackalloc byte[4];
@@ -85,7 +87,7 @@ internal sealed class TemporaryDatabase : IDisposable
         };
     }
 
-    /// <summary>Wybiera wpis bazy: Current_OPLC.udb, a w razie braku pierwszy plik *.udb.</summary>
+    /// <summary>Selects the database entry: Current_OPLC.udb, or if missing, the first *.udb file.</summary>
     internal static ZipArchiveEntry? SelectDatabaseEntry(ZipArchive archive) =>
         archive.Entries.FirstOrDefault(e => string.Equals(e.Name, PreferredEntryName, StringComparison.OrdinalIgnoreCase))
         ?? archive.Entries.FirstOrDefault(e => e.Name.EndsWith(".udb", StringComparison.OrdinalIgnoreCase));
@@ -94,14 +96,14 @@ internal sealed class TemporaryDatabase : IDisposable
     {
         using var archive = new ZipArchive(source, ZipArchiveMode.Read, leaveOpen: true);
         var entry = SelectDatabaseEntry(archive)
-            ?? throw new InvalidDataException("Archiwum .vlp nie zawiera bazy *.udb.");
+            ?? throw new InvalidDataException(CoreText.Project_NoDatabase);
 
-        // [OSTRZEŻENIA I KONSEKWENCJE]
-        // Nazwa wpisu służy tylko do wyboru; plik docelowy ma stałą ścieżkę (brak Zip Slip).
-        // Limit rozmiaru chroni przed archiwum, które po rozpakowaniu zapełni dysk.
+        // [WARNINGS AND CONSEQUENCES]
+        // The entry name is used only for selection; the target file has a fixed path (no Zip Slip).
+        // The size limit protects against an archive that would fill the disk after extraction.
         if (entry.Length > MaxDatabaseBytes)
         {
-            throw new InvalidDataException($"Baza w archiwum ma {entry.Length} B, limit to {MaxDatabaseBytes} B.");
+            throw new InvalidDataException(TextFormat.Format(CoreText.Project_DatabaseTooLarge, entry.Length, MaxDatabaseBytes));
         }
 
         using var input = entry.Open();
@@ -120,8 +122,8 @@ internal sealed class TemporaryDatabase : IDisposable
         }
         catch (IOException)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Jet może chwilę trzymać plik .ldb po zamknięciu połączenia; resztę usuwa system z %TEMP%.
+            // [ERROR HANDLING AND EDGE CASES]
+            // Jet may hold the .ldb file for a moment after the connection closes; the system removes the rest from %TEMP%.
         }
         catch (UnauthorizedAccessException)
         {

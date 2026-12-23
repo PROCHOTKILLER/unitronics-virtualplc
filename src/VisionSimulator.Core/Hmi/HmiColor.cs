@@ -1,14 +1,14 @@
 namespace VisionSimulator.Core.Hmi;
 
-/// <summary>Kolory domyślne ekranu HMI w ARGB (<see cref="uint"/>); kody z projektu zamienia <see cref="HmiPalette"/>.</summary>
+/// <summary>Default HMI display colors in ARGB (<see cref="uint"/>); <see cref="HmiPalette"/> converts project codes.</summary>
 public static class HmiColor
 {
-    /// <summary>Domyślne tło ekranu, gdy projekt nie podaje koloru.</summary>
+    /// <summary>Default display background when the project gives no color.</summary>
     public const uint DefaultBackground = 0xFFE6EBF0;
 
-    /// <summary>Domyślny kolor tekstu i obrysu.</summary>
+    /// <summary>Default text and outline color.</summary>
     public const uint DefaultForeground = 0xFF1E232D;
 
-    /// <summary>Brak wypełnienia.</summary>
+    /// <summary>No fill.</summary>
     public const uint Transparent = 0x00000000;
 }

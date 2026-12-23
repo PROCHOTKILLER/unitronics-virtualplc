@@ -5,7 +5,7 @@ using static VisionSimulator.Tests.LadderTestKit;
 
 namespace VisionSimulator.Tests;
 
-/// <summary>Blok formuły: dekoder parametrów binarnych, parser, obliczenie i wykonanie w drabince.</summary>
+/// <summary>Formula block: decoder of binary parameters, parser, calculation and execution in the ladder.</summary>
 public sealed class FormulaExpressionTests
 {
     private const int FormulaOpcode = 1636;

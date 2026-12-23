@@ -1,15 +1,16 @@
-using System.Globalization;
 using System.Text;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Memory;
 using VisionSimulator.Core.Project;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Hmi;
 
-/// <summary>Tekst ASCII trzymany w wektorze rejestrów sterownika.</summary>
+/// <summary>ASCII text kept in a vector of controller registers.</summary>
 /// <remarks>
-/// [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-/// Każdy bajt rejestru to jeden znak (strona kodowa 1250), najmłodszy bajt pierwszy: MI mieści 2 znaki, ML i DW po 4.
-/// Tekst kończy się po podanej liczbie znaków albo na bajcie zerowym.
+/// [ALGORITHM AND MATH]
+/// Each register byte is one character (code page 1250), least significant byte first: MI holds 2 characters, ML and DW hold
+/// 4 each. The text ends after the given number of characters or at a zero byte.
 /// </remarks>
 public static class HmiAsciiText
 {
@@ -20,9 +21,9 @@ public static class HmiAsciiText
         ?? Encoding.Latin1;
 
     /// <summary>
-    /// Czyta tekst z wektora. Wywołujący musi trzymać <c>lock (memory.SyncRoot)</c>.
+    /// Reads the text from the vector. The caller must hold <c>lock (memory.SyncRoot)</c>.
     /// </summary>
-    /// <returns>Tekst albo null, gdy wektor nie leży w pamięci lub nie składa się z rejestrów MI, ML albo DW.</returns>
+    /// <returns>The text, or null when the vector is not in memory or does not consist of MI, ML or DW registers.</returns>
     public static string? Read(PlcMemory memory, HmiAsciiSettings settings)
     {
         ArgumentNullException.ThrowIfNull(memory);
@@ -46,15 +47,15 @@ public static class HmiAsciiText
             bytes.Add(character);
         }
 
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Wektor może zawierać zwykłe liczby zamiast tekstu; znaki sterujące zepsułyby układ wiersza.
+        // [ERROR HANDLING AND EDGE CASES]
+        // The vector may contain plain numbers instead of text; control characters would break the line layout.
         return string.Concat(TextEncoding.GetString([.. bytes]).Select(c => char.IsControl(c) ? ' ' : c));
     }
 
     /// <summary>
-    /// Zapisuje tekst do wektora i zeruje pozostałe znaki. Wywołujący musi trzymać <c>lock (memory.SyncRoot)</c>.
+    /// Writes the text to the vector and zeroes the remaining characters. The caller must hold <c>lock (memory.SyncRoot)</c>.
     /// </summary>
-    /// <returns>True po zapisie; false z opisem w <paramref name="error"/>, wtedy pamięć pozostaje bez zmian.</returns>
+    /// <returns>True after the write; false with a description in <paramref name="error"/>, and memory stays unchanged.</returns>
     public static bool TryWrite(PlcMemory memory, HmiAsciiSettings settings, string? text, out string error)
     {
         ArgumentNullException.ThrowIfNull(memory);
@@ -62,7 +63,7 @@ public static class HmiAsciiText
 
         if (!TryGetVector(memory, settings, out var type, out var bytesPerRegister))
         {
-            error = "Wektor tekstu jest poza układem pamięci.";
+            error = CoreText.Entry_TextOutsideMemory;
             return false;
         }
 
@@ -73,21 +74,21 @@ public static class HmiAsciiText
         }
         catch (EncoderFallbackException)
         {
-            error = "Tekst zawiera znak, którego nie ma w stronie kodowej sterownika (CP1250).";
+            error = CoreText.Entry_TextCharacter;
             return false;
         }
 
         if (bytes.Length > settings.Length)
         {
-            error = string.Create(CultureInfo.InvariantCulture, $"Za długi tekst: {bytes.Length} znaków, dozwolone {settings.Length}.");
+            error = TextFormat.Format(CoreText.Entry_TextTooLong, bytes.Length, settings.Length);
             return false;
         }
 
         for (var first = 0; first < settings.Length; first += bytesPerRegister)
         {
-            // [OSTRZEŻENIA I KONSEKWENCJE]
-            // Przy długości niepodzielnej przez rozmiar rejestru ostatni rejestr tylko częściowo należy do tekstu;
-            // jego pozostałe bajty muszą przetrwać zapis.
+            // [WARNINGS AND CONSEQUENCES]
+            // When the length is not divisible by the register size, the last register belongs to the text only in part;
+            // its remaining bytes must survive the write.
             var address = new OperandAddress(type, settings.VectorAddress + (first / bytesPerRegister));
             var value = memory.GetNumber(address);
             for (var n = 0; n < bytesPerRegister && first + n < settings.Length; n++)

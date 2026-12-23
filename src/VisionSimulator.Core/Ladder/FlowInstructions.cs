@@ -1,13 +1,14 @@
 using VisionSimulator.Core.Project;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Ladder;
 
-/// <summary>Sterowanie przebiegiem i transfer danych: skok (600), CALL (601), Load HMI Display (603), MOV (900), LIN/timer (1300).</summary>
+/// <summary>Flow control and data transfer: jump (600), CALL (601), Load HMI Display (603), MOV (900), LIN/timer (1300).</summary>
 internal static class FlowInstructions
 {
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Bloki mogą stykać się bez przewodu, więc szerokość domyślna musi być rzeczywistą szerokością w siatce:
-    // od niej zależy węzeł wyjściowy, do którego dochodzi następny element.
+    // [ALGORITHM AND MATH]
+    // Blocks can touch each other without a wire, so the default width must be the real width in the grid:
+    // the output node, to which the next element connects, depends on it.
     private const int FlowWidth = 6;
     private const int DataWidth = 19;
 
@@ -38,16 +39,16 @@ internal static class FlowInstructions
         }
         else
         {
-            execution.ReportAnomaly(element, "skok bez wskazanej etykiety");
+            execution.ReportAnomaly(element, CoreText.Ladder_JumpWithoutLabel);
         }
     }
 
-    /// <summary>Czy element wywołuje podprogram (z operandu albo z parametru MoreParamsLng); używane do wyboru programu głównego.</summary>
+    /// <summary>Whether the element calls a subroutine (from an operand or from MoreParamsLng); used to choose the main program.</summary>
     public static bool IsSubroutineCall(int opcode, int operandCount, int moreParamsLng) =>
         (opcode == CallOpcode && (operandCount == 1 || moreParamsLng > 0))
         || (opcode == StoreOpcode && operandCount < 2 && moreParamsLng > 0);
 
-    /// <summary>Numer wywoływanego podprogramu; null, gdy element nie jest wywołaniem.</summary>
+    /// <summary>Number of the called subroutine; null when the element is not a call.</summary>
     public static int? FindSubroutineTarget(LadderElement element)
     {
         ArgumentNullException.ThrowIfNull(element);
@@ -66,8 +67,8 @@ internal static class FlowInstructions
     }
 
     /// <summary>
-    /// Identyfikator ekranu wskazany przez skok; null, gdy element nie jest skokiem albo numer pochodzi z rejestru.
-    /// Wartość niedodatnia oznacza skok bez wskazanego ekranu.
+    /// Display identifier given by a jump; null when the element is not a jump or the number comes from a register.
+    /// A non-positive value means a jump without a given display.
     /// </summary>
     public static int? FindDisplayTarget(LadderElement element)
     {
@@ -86,9 +87,9 @@ internal static class FlowInstructions
         return operand.Kind == ElementOperandKind.HmiPage ? operand.Address : null;
     }
 
-    // [ARCHITEKTURA I ADR]
-    // VisiLogic zapisuje wywołanie podprogramu raz z operandem typu „podprogram” (jeden operand), raz z numerem
-    // w parametrze elementu (MoreParamsLng, zero operandów). Dwa operandy to przypisanie wartości.
+    // [ARCHITECTURE AND ADR]
+    // VisiLogic stores a subroutine call sometimes with an operand of type "subroutine" (one operand), sometimes with
+    // the number in the element parameter (MoreParamsLng, zero operands). Two operands mean a value assignment.
     private static void CallOrStore(CompiledElement element, LadderExecution execution, bool power)
     {
         if (!power)
@@ -147,9 +148,10 @@ internal static class FlowInstructions
             return;
         }
 
-        // [ARCHITEKTURA I ADR]
-        // Operand typu „ekran” niesie identyfikator projektu (Pages.Id) w adresie, inny operand — numer ekranu ze sterownika
-        // w wartości. Element bez operandu ma identyfikator w parametrze MoreParamsLng (tak jak wywołanie podprogramu).
+        // [ARCHITECTURE AND ADR]
+        // An operand of type "display" carries the project identifier (Pages.Id) in the address, any other operand carries
+        // the controller display number in its value. An element without an operand has the identifier in the
+        // MoreParamsLng parameter (the same as a subroutine call).
         var id = element.MoreParamsLng;
         if (element.Operands.Length >= 1)
         {
@@ -163,7 +165,7 @@ internal static class FlowInstructions
                 var number = execution.ReadLong(operand);
                 if (number is <= 0 or > int.MaxValue || !execution.Hmi.TryFindByNumber((int)number, out id))
                 {
-                    execution.ReportAnomaly(element, "skok do ekranu o nieznanym numerze");
+                    execution.ReportAnomaly(element, CoreText.Ladder_DisplayUnknownNumber);
                     return;
                 }
             }
@@ -171,13 +173,13 @@ internal static class FlowInstructions
 
         if (id <= 0)
         {
-            execution.ReportAnomaly(element, "skok do ekranu bez numeru ekranu");
+            execution.ReportAnomaly(element, CoreText.Ladder_DisplayWithoutNumber);
         }
         else if (!execution.Hmi.IsKnownDisplay(id))
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Ekran usunięty z projektu: zostajemy na bieżącym, żeby panel nie został pusty.
-            execution.ReportAnomaly(element, "skok do ekranu, którego nie ma w projekcie");
+            // [ERROR HANDLING AND EDGE CASES]
+            // A display removed from the project: stay on the current one, so that the panel is not left empty.
+            execution.ReportAnomaly(element, CoreText.Ladder_DisplayNotInProject);
         }
         else
         {
@@ -185,10 +187,10 @@ internal static class FlowInstructions
         }
     }
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Sześć operandów: linearyzacja Y = Y1 + (X - X1) * (Y2 - Y1) / (X2 - X1) z dzieleniem całkowitym;
-    // X2 = X1 oznacza dzielenie przez zero (brak zapisu, anomalia). Mniej operandów: blok timera,
-    // gdzie operand 0 to T, a opcjonalny operand 1 to nastawa w jednostkach 10 ms.
+    // [ALGORITHM AND MATH]
+    // Six operands: linearization Y = Y1 + (X - X1) * (Y2 - Y1) / (X2 - X1) with integer division;
+    // X2 = X1 means division by zero (nothing written, anomaly). Fewer operands: a timer block,
+    // where operand 0 is T and the optional operand 1 is the preset in units of 10 ms.
     private static void LinearizeOrTimer(CompiledElement element, LadderExecution execution, bool power)
     {
         var operands = element.Operands;
@@ -206,7 +208,7 @@ internal static class FlowInstructions
             var x = execution.ReadLong(operands[4]);
             if (x2 == x1)
             {
-                execution.ReportAnomaly(element, "linearyzacja z X1 równym X2");
+                execution.ReportAnomaly(element, CoreText.Ladder_LinearizationX1X2);
                 return;
             }
 

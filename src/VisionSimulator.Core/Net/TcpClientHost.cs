@@ -1,14 +1,16 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
+using VisionSimulator.Core.Localization;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Net;
 
-/// <summary>Nasłuch TCP z limitem klientów: przyjmuje połączenia, pilnuje ich zadań i zamyka je przy zatrzymaniu.</summary>
+/// <summary>TCP listener with a client limit: accepts connections, tracks their tasks and closes them on stop.</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Wspólna część serwerów protokołów. Protokół dostarcza tylko obsługę jednego połączenia; błąd klienta kończy
-/// jego połączenie i trafia do <see cref="Log"/>, a nasłuch działa dalej.
+/// [ARCHITECTURE AND ADR]
+/// Common part of the protocol servers. A protocol supplies only the handling of one connection; a client error ends
+/// its connection and goes to <see cref="Log"/>, and listening continues.
 /// </remarks>
 public sealed class TcpClientHost : IAsyncDisposable
 {
@@ -25,10 +27,10 @@ public sealed class TcpClientHost : IAsyncDisposable
     private int _clientCount;
     private int _clientSequence;
 
-    /// <param name="name">Nazwa protokołu w komunikatach.</param>
-    /// <param name="endPoint">Adres nasłuchu z konfiguracji; błędna konfiguracja zgłasza <see cref="InvalidOperationException"/>.</param>
-    /// <param name="maxClients">Limit równoczesnych klientów (co najmniej 1).</param>
-    /// <param name="handleClient">Obsługa jednego połączenia do jego zamknięcia lub anulowania tokenu serwera.</param>
+    /// <param name="name">Protocol name used in messages.</param>
+    /// <param name="endPoint">Listening address from configuration; a bad configuration throws <see cref="InvalidOperationException"/>.</param>
+    /// <param name="maxClients">Limit of concurrent clients (at least 1).</param>
+    /// <param name="handleClient">Handles one connection until it is closed or the server token is cancelled.</param>
     public TcpClientHost(string name, Func<IPEndPoint> endPoint, int maxClients, Func<TcpClient, CancellationToken, Task> handleClient)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
@@ -41,10 +43,10 @@ public sealed class TcpClientHost : IAsyncDisposable
         _handleClient = handleClient;
     }
 
-    /// <summary>Komunikaty diagnostyczne (połączenia, błędy protokołu); wywoływane z wątków puli.</summary>
+    /// <summary>Diagnostic messages (connections, protocol errors); raised from pool threads.</summary>
     public event EventHandler<string>? Log;
 
-    /// <summary>Adres, na którym serwer nasłuchuje (po starcie; zawiera port przydzielony przy Port = 0).</summary>
+    /// <summary>Address the server listens on (after start; contains the port assigned when Port = 0).</summary>
     public IPEndPoint? LocalEndPoint { get; private set; }
 
     public int ConnectedClients => Volatile.Read(ref _clientCount);
@@ -60,7 +62,7 @@ public sealed class TcpClientHost : IAsyncDisposable
         }
     }
 
-    /// <summary>Rozpoczyna nasłuch. Token służy tylko do przerwania samego startu — czas życia serwera kończy <see cref="StopAsync"/>.</summary>
+    /// <summary>Starts listening. The token only cancels the start itself; <see cref="StopAsync"/> ends the server lifetime.</summary>
     public Task StartAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -69,7 +71,7 @@ public sealed class TcpClientHost : IAsyncDisposable
         {
             if (_listener is not null)
             {
-                throw new InvalidOperationException($"Serwer {_name} już działa.");
+                throw new InvalidOperationException(TextFormat.Format(CoreText.Net_AlreadyRunning, _name));
             }
 
             var listener = new TcpListener(_endPoint());
@@ -83,11 +85,11 @@ public sealed class TcpClientHost : IAsyncDisposable
             _acceptLoop = Task.Run(() => AcceptLoopAsync(listener, token), CancellationToken.None);
         }
 
-        Raise($"nasłuch na {LocalEndPoint}.");
+        Raise(TextFormat.Format(CoreText.Net_Listening, LocalEndPoint));
         return Task.CompletedTask;
     }
 
-    /// <summary>Zatrzymuje nasłuch, zamyka klientów i czeka na zakończenie ich zadań.</summary>
+    /// <summary>Stops listening, closes clients and waits for their tasks to finish.</summary>
     public async Task StopAsync()
     {
         TcpListener? listener;
@@ -120,7 +122,7 @@ public sealed class TcpClientHost : IAsyncDisposable
         _clients.Clear();
         cts.Dispose();
         LocalEndPoint = null;
-        Raise("serwer zatrzymany.");
+        Raise(CoreText.Net_Stopped);
     }
 
     public async ValueTask DisposeAsync() => await StopAsync().ConfigureAwait(false);
@@ -140,9 +142,9 @@ public sealed class TcpClientHost : IAsyncDisposable
             }
             catch (SocketException ex)
             {
-                // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-                // Błąd pojedynczego accept (np. reset w trakcie handshake) nie może zabić nasłuchu; krótka pauza chroni przed pętlą.
-                Raise($"błąd accept: {ex.SocketErrorCode}.");
+                // [ERROR HANDLING AND EDGE CASES]
+                // A single accept error (e.g. reset during the handshake) must not kill listening; a short pause prevents a loop.
+                Raise(TextFormat.Format(CoreText.Net_AcceptError, ex.SocketErrorCode));
                 try
                 {
                     await Task.Delay(TimeSpan.FromMilliseconds(100), token).ConfigureAwait(false);
@@ -158,7 +160,7 @@ public sealed class TcpClientHost : IAsyncDisposable
             if (Interlocked.Increment(ref _clientCount) > _maxClients)
             {
                 Interlocked.Decrement(ref _clientCount);
-                Raise($"odrzucono połączenie — limit klientów ({_maxClients}).");
+                Raise(TextFormat.Format(CoreText.Net_ClientLimit, _maxClients));
                 client.Dispose();
                 continue;
             }
@@ -178,27 +180,27 @@ public sealed class TcpClientHost : IAsyncDisposable
             try
             {
                 remote = client.Client.RemoteEndPoint?.ToString() ?? remote;
-                Raise($"połączono {remote}.");
+                Raise(TextFormat.Format(CoreText.Net_Connected, remote));
                 client.NoDelay = true;
                 await _handleClient(client, serverToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (serverToken.IsCancellationRequested)
             {
-                // [INTENCJA I POWÓD DZIAŁANIA]
-                // Anulowanie tokenu serwera to normalne zatrzymanie (StopAsync) — bez wpisu o błędzie.
+                // [INTENT AND RATIONALE]
+                // Cancelling the server token is a normal stop (StopAsync), so no error is logged.
             }
-#pragma warning disable CA1031 // Błąd jednego klienta nie może przerwać serwera ani zadania zatrzymania.
+#pragma warning disable CA1031 // An error of one client must not break the server or the stop task.
             catch (Exception ex)
             {
                 Raise(ex is InvalidDataException or IOException or SocketException or TimeoutException
                     ? $"{remote} — {ex.Message}"
-                    : $"{remote} — nieoczekiwany błąd: {ex.Message}");
+                    : TextFormat.Format(CoreText.Net_UnexpectedError, remote, ex.Message));
             }
 #pragma warning restore CA1031
             finally
             {
                 Interlocked.Decrement(ref _clientCount);
-                Raise($"rozłączono {remote}.");
+                Raise(TextFormat.Format(CoreText.Net_Disconnected, remote));
             }
         }
     }

@@ -1,34 +1,36 @@
 using System.Net;
+using VisionSimulator.Core.Localization;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Pcom;
 
-/// <summary>Ustawienia serwera PCOM (sekcja <c>Pcom</c> w appsettings.json).</summary>
+/// <summary>PCOM server settings (the <c>Pcom</c> section in appsettings.json).</summary>
 public sealed class PcomServerOptions
 {
     public const string SectionName = "Pcom";
 
-    /// <summary>Czy serwer PCOM ma być uruchamiany razem z aplikacją.</summary>
+    /// <summary>Whether the PCOM server is started together with the application.</summary>
     public bool Enabled { get; set; } = true;
 
-    // [OSTRZEŻENIA I KONSEKWENCJE]
-    // PCOM nie ma uwierzytelnienia: każdy, kto dosięgnie portu, czyta i zapisuje pamięć symulatora.
-    // Domyślnie nasłuch tylko na pętli zwrotnej; adres LAN ustawia się świadomie w appsettings.Local.json.
+    // [WARNINGS AND CONSEQUENCES]
+    // PCOM has no authentication: anyone who can reach the port reads and writes the simulator memory.
+    // By default it listens only on loopback; a LAN address is set deliberately in appsettings.Local.json.
     public string BindAddress { get; set; } = "127.0.0.1";
 
-    /// <summary>Maksymalna długość ramki PCOM (bajty); dłuższa ramka kończy połączenie.</summary>
+    /// <summary>Maximum PCOM frame length (bytes); a longer frame ends the connection.</summary>
     public const int MaxFrameLength = 4096;
 
-    /// <summary>Port TCP; 0 oznacza port przydzielony przez system (odczyt: <c>PcomServer.LocalEndPoint</c>).</summary>
+    /// <summary>TCP port; 0 means a port assigned by the system (read it from <c>PcomServer.LocalEndPoint</c>).</summary>
     public int Port { get; set; } = 20256;
 
-    /// <summary>Maksymalna liczba równoczesnych klientów; kolejne połączenia są zamykane od razu.</summary>
+    /// <summary>Maximum number of concurrent clients; further connections are closed immediately.</summary>
     public int MaxClients { get; set; } = 4;
 
-    /// <summary>Czas bezczynności połączenia w sekundach, po którym serwer je zamyka; 0 wyłącza limit.</summary>
+    /// <summary>Connection idle time in seconds after which the server closes it; 0 disables the limit.</summary>
     public int IdleTimeoutSeconds { get; set; } = 60;
 
     /// <summary>
-    /// Dane odpowiedzi <c>ID</c> podane na stałe; puste = według modelu z wczytanego projektu, a bez niego <c>virtual</c>.
+    /// Fixed data of the <c>ID</c> response; empty = by the model from the loaded project, and without one <c>virtual</c>.
     /// </summary>
     public string? PlcName { get; set; }
 
@@ -36,12 +38,12 @@ public sealed class PcomServerOptions
     {
         if (!IPAddress.TryParse(BindAddress, out var address))
         {
-            throw new InvalidOperationException($"Pcom:BindAddress '{BindAddress}' nie jest adresem IP.");
+            throw new InvalidOperationException(TextFormat.Format(CoreText.Net_BindAddressInvalid, "Pcom:BindAddress", BindAddress));
         }
 
         if (Port is < 0 or > 65535)
         {
-            throw new InvalidOperationException($"Pcom:Port {Port} poza zakresem 0..65535.");
+            throw new InvalidOperationException(TextFormat.Format(CoreText.Net_OptionOutOfRange, "Pcom:Port", Port, 65535));
         }
 
         return new IPEndPoint(address, Port);

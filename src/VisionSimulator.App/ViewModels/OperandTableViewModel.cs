@@ -6,25 +6,25 @@ using CommunityToolkit.Mvvm.Input;
 using VisionSimulator.Core.Engine;
 using VisionSimulator.Core.Hmi;
 using VisionSimulator.Core.Ladder;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Memory;
 using VisionSimulator.Core.Project;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.App.ViewModels;
 
-/// <summary>Tabela operandów projektu: wszystkie operandy z opisem, użyciem w LAD/HMI i wartością na żywo.</summary>
+/// <summary>Project operand table: all operands with description, use in LAD/HMI and live value.</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Wiersze powstają przy wczytaniu projektu (<see cref="SetProject"/>), filtr podmienia całą listę <see cref="Rows"/>
-/// naraz (jedno powiadomienie zamiast tysięcy zdarzeń kolekcji). Odczyt wartości dzieli się na
-/// <see cref="CaptureValues"/> (pod blokadą pamięci) i <see cref="ApplyValues"/> (poza nią).
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// Przełączenie bitu wymuszonego jest nadpisywane w następnym skanie — wtedy wiersz pokazuje komunikat.
-/// Operand trzymany w <see cref="VirtualInputs"/> zapisuje się przez nie, inaczej skan cofnąłby zmianę.
+/// [ARCHITECTURE AND ADR]
+/// The rows are created when the project is loaded (<see cref="SetProject"/>), and the filter replaces the whole
+/// <see cref="Rows"/> list at once (one notification instead of thousands of collection events). Reading values is split
+/// into <see cref="CaptureValues"/> (under the memory lock) and <see cref="ApplyValues"/> (outside of it).
+/// [WARNINGS AND CONSEQUENCES]
+/// A toggle of a forced bit is overwritten in the next scan; the row then shows a message.
+/// An operand held in <see cref="VirtualInputs"/> is written through it, otherwise the scan would undo the change.
 /// </remarks>
 public sealed partial class OperandTableViewModel : ObservableObject
 {
-    public const string AllTypes = "Wszystkie";
-
     private readonly PlcMemory _memory;
     private readonly ForceTable _force;
     private readonly VirtualInputs _inputs;
@@ -44,12 +44,12 @@ public sealed partial class OperandTableViewModel : ObservableObject
     private bool _usedOnly;
 
     [ObservableProperty]
-    private string _summary = "Wczytaj projekt, aby zobaczyć operandy.";
+    private string _summary = AppText.Operand_NoProject;
 
     [ObservableProperty]
     private string _message = string.Empty;
 
-    /// <summary>Zakładka widoczna — tylko wtedy wartości są odczytywane co tick timera UI.</summary>
+    /// <summary>The tab is visible; only then the values are read on every tick of the UI timer.</summary>
     [ObservableProperty]
     private bool _isActive;
 
@@ -63,14 +63,17 @@ public sealed partial class OperandTableViewModel : ObservableObject
         _inputs = inputs;
         _dispatcher = Dispatcher.CurrentDispatcher;
 
-        // [OSTRZEŻENIA I KONSEKWENCJE]
-        // Changed może przyjść z dowolnego wątku; modyfikacja wierszy tylko na wątku UI.
+        // [WARNINGS AND CONSEQUENCES]
+        // Changed can come from any thread; rows are modified only on the UI thread.
         _force.Changed += (_, _) => _dispatcher.InvokeAsync(RefreshForced);
     }
 
+    /// <summary>The type filter entry that shows every operand type.</summary>
+    public static string AllTypes => AppText.Common_All;
+
     public ObservableCollection<string> Types { get; } = [AllTypes];
 
-    /// <summary>Buduje wiersze z operandów projektu; <paramref name="layout"/> to układ wczytanej drabinki.</summary>
+    /// <summary>Builds the rows from the project operands; <paramref name="layout"/> is the loaded ladder layout.</summary>
     public void SetProject(VisiLogicProject project, LadderLayout layout)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -103,7 +106,7 @@ public sealed partial class OperandTableViewModel : ObservableObject
         RefreshForced();
     }
 
-    /// <summary>Odczytuje wartości widocznych wierszy; wywołujący trzyma <c>lock (memory.SyncRoot)</c>.</summary>
+    /// <summary>Reads the values of the visible rows; the caller holds <c>lock (memory.SyncRoot)</c>.</summary>
     public IReadOnlyList<KeyValuePair<OperandRow, string>>? CaptureValues()
     {
         if (!IsActive)
@@ -111,8 +114,8 @@ public sealed partial class OperandTableViewModel : ObservableObject
             return null;
         }
 
-        // [OPTYMALIZACJA WYDAJNOŚCI (PERFORMANCE)]
-        // Odczyt tylko wierszy po filtrze; formatowanie kilku tysięcy wartości mieści się w ułamku milisekundy.
+        // [PERFORMANCE]
+        // Only the rows left by the filter are read; formatting a few thousand values takes a fraction of a millisecond.
         var rows = Rows;
         var values = new List<KeyValuePair<OperandRow, string>>(rows.Count);
         foreach (var row in rows)
@@ -123,7 +126,7 @@ public sealed partial class OperandTableViewModel : ObservableObject
         return values;
     }
 
-    /// <summary>Zapisuje odczytane wartości w wierszach; wołać poza blokadą pamięci.</summary>
+    /// <summary>Writes the read values to the rows; call outside the memory lock.</summary>
     public static void ApplyValues(IReadOnlyList<KeyValuePair<OperandRow, string>>? values)
     {
         if (values is null)
@@ -174,7 +177,7 @@ public sealed partial class OperandTableViewModel : ObservableObject
         }
 
         row.Message = _force.Snapshot().ContainsKey(row.Address)
-            ? "Bit jest wymuszony — skan przywróci wartość wymuszenia."
+            ? AppText.Operand_BitForced
             : string.Empty;
         Message = $"{row.Address} = {(value ? 1 : 0)}";
     }
@@ -194,7 +197,7 @@ public sealed partial class OperandTableViewModel : ObservableObject
         }
 
         _force.Force(row.Address, value);
-        Message = $"Wymuszono {row.Address} = {(value ? 1 : 0)} — zmień lub zwolnij w zakładce „Tabela wymuszeń”.";
+        Message = TextFormat.Format(AppText.Operand_Forced, row.Address, value ? 1 : 0);
     }
 
     [RelayCommand]
@@ -234,8 +237,9 @@ public sealed partial class OperandTableViewModel : ObservableObject
         var hasType = TypeFilter != AllTypes && Enum.TryParse<OperandType>(TypeFilter, out _);
         var type = hasType ? Enum.Parse<OperandType>(TypeFilter) : default;
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Wpis adresu („MB 10”, „mb10”) filtruje po dokładnym adresie; inny tekst — po fragmencie adresu lub opisu.
+        // [INTENT AND RATIONALE]
+        // A typed address ("MB 10", "mb10") filters by the exact address; other text filters by a fragment of the address
+        // or description.
         OperandAddress? exact = OperandAddress.TryParse(text, out var parsed) ? parsed : null;
 
         var rows = _all.Where(r =>
@@ -250,8 +254,8 @@ public sealed partial class OperandTableViewModel : ObservableObject
 
         Rows = rows;
         Summary = _all.Length == 0
-            ? "Projekt nie ma operandów w pamięci sterownika."
-            : string.Create(CultureInfo.CurrentCulture, $"Operandy projektu: {_all.Length:N0} | pokazane: {rows.Length:N0}");
+            ? AppText.Operand_NoOperands
+            : string.Format(CultureInfo.CurrentCulture, AppText.Operand_Summary, _all.Length, rows.Length);
     }
 
     private void RefreshForced()
@@ -259,7 +263,9 @@ public sealed partial class OperandTableViewModel : ObservableObject
         var forced = _force.Snapshot();
         foreach (var row in _all)
         {
-            row.ForceText = forced.TryGetValue(row.Address, out var value) ? (value ? "WYMUSZONY = 1" : "WYMUSZONY = 0") : string.Empty;
+            row.ForceText = forced.TryGetValue(row.Address, out var value)
+                ? TextFormat.Format(AppText.Operand_ForcedState, value ? 1 : 0)
+                : string.Empty;
         }
     }
 }

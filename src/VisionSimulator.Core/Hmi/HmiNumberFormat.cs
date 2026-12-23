@@ -2,18 +2,18 @@ using System.Globalization;
 
 namespace VisionSimulator.Core.Hmi;
 
-/// <summary>Stałoprzecinkowy zapis rejestrów całkowitych na ekranie HMI (format zmiennej, np. <c>999.9</c>).</summary>
+/// <summary>Fixed-point notation of integer registers on the HMI display (variable format, e.g. <c>999.9</c>).</summary>
 /// <remarks>
-/// [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-/// Rejestr trzyma liczbę całkowitą, a format zmiennej wskazuje tylko położenie kropki: 1200 w formacie 999.9 to 120.0.
-/// Liczba cyfr przed kropką nie ogranicza tekstu — wartość dłuższa niż format jest pokazywana w całości.
+/// [ALGORITHM AND MATH]
+/// The register holds an integer, and the variable format only gives the position of the decimal point: 1200 in the format
+/// 999.9 is 120.0. The number of digits before the point does not limit the text; a value longer than the format is shown in full.
 /// </remarks>
 public static class HmiNumberFormat
 {
-    /// <summary>Rejestr 32-bitowy ma najwyżej 10 cyfr, więc więcej miejsc po kropce nie ma znaczenia.</summary>
+    /// <summary>A 32-bit register has at most 10 digits, so more decimal places have no meaning.</summary>
     public const int MaxDecimals = 9;
 
-    /// <summary>Liczba miejsc po kropce w formacie zmiennej; 0 dla braku formatu lub formatu bez kropki.</summary>
+    /// <summary>Number of decimal places in the variable format; 0 for no format or a format without a point.</summary>
     public static int CountDecimals(string? format)
     {
         var dot = format?.IndexOf('.', StringComparison.Ordinal) ?? -1;
@@ -31,7 +31,7 @@ public static class HmiNumberFormat
         return Math.Min(count, MaxDecimals);
     }
 
-    /// <summary>Mnożnik między wartością na ekranie a rejestrem (10 do potęgi liczby miejsc po kropce).</summary>
+    /// <summary>Multiplier between the displayed value and the register (10 to the power of the number of decimal places).</summary>
     public static decimal Scale(int decimals)
     {
         var scale = 1m;
@@ -43,7 +43,7 @@ public static class HmiNumberFormat
         return scale;
     }
 
-    /// <summary>Tekst wartości rejestru z podaną liczbą miejsc po kropce (<c>InvariantCulture</c>).</summary>
+    /// <summary>Text of a register value with the given number of decimal places (<c>InvariantCulture</c>).</summary>
     public static string Format(long value, int decimals) =>
         decimals <= 0
             ? value.ToString(CultureInfo.InvariantCulture)

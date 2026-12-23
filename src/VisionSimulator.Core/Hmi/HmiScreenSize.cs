@@ -2,18 +2,18 @@ using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Core.Hmi;
 
-/// <summary>Rozdzielczość panelu HMI w pikselach; współrzędne elementów projektu są podane w tym układzie.</summary>
-/// <param name="Width">Szerokość ekranu.</param>
-/// <param name="Height">Wysokość ekranu.</param>
+/// <summary>HMI panel resolution in pixels; project element coordinates are given in this system.</summary>
+/// <param name="Width">Screen width.</param>
+/// <param name="Height">Screen height.</param>
 public readonly record struct HmiScreenSize(int Width, int Height)
 {
-    /// <summary>Rozmiar przyjmowany bez wczytanego projektu.</summary>
+    /// <summary>Size assumed when no project is loaded.</summary>
     public static readonly HmiScreenSize Default = new(320, 240);
 
-    // Rozmiary paneli kolorowych od najmniejszego; z nich dobierany jest ekran nieznanego modelu.
+    // Color panel sizes from the smallest; the screen of an unknown model is chosen from them.
     private static readonly HmiScreenSize[] StandardSizes = [Default, new(480, 272), new(800, 480), new(800, 600)];
 
-    // Początek nazwy modelu bez myślników i spacji (np. „V1040”, „SM70JR20”).
+    // Start of the model name without hyphens and spaces (e.g. "V1040", "SM70JR20").
     private static readonly (string Prefix, HmiScreenSize Size)[] Models =
     [
         ("V1210", new(800, 600)),
@@ -36,9 +36,9 @@ public readonly record struct HmiScreenSize(int Width, int Height)
         ("SM35", Default),
     ];
 
-    /// <summary>Dobiera rozdzielczość do modelu sterownika, a dla nieznanego modelu do zasięgu elementów ekranów.</summary>
-    /// <param name="controllerModel">Model z konfiguracji sprzętu, np. „V350-35-RA22” albo „V-1040”; może być pusty.</param>
-    /// <param name="displays">Ekrany projektu.</param>
+    /// <summary>Picks the resolution by controller model, or for an unknown model by the extent of the display elements.</summary>
+    /// <param name="controllerModel">Model from the hardware configuration, e.g. "V350-35-RA22" or "V-1040"; may be empty.</param>
+    /// <param name="displays">Project displays.</param>
     public static HmiScreenSize Resolve(string? controllerModel, IReadOnlyList<HmiDisplay> displays)
     {
         ArgumentNullException.ThrowIfNull(displays);
@@ -57,9 +57,9 @@ public readonly record struct HmiScreenSize(int Width, int Height)
         return FromElements(displays);
     }
 
-    // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-    // Plik bez konfiguracji sprzętu (np. eksport .vld) nie podaje modelu: wybieramy najmniejszy standardowy ekran,
-    // w którym mieszczą się wszystkie elementy. Zasięg liczony jest w long, bo dane mogą być uszkodzone.
+    // [ERROR HANDLING AND EDGE CASES]
+    // A file without a hardware configuration (e.g. a .vld export) gives no model: the smallest standard screen that holds all
+    // elements is chosen. The extent is computed in long, because the data may be damaged.
     private static HmiScreenSize FromElements(IReadOnlyList<HmiDisplay> displays)
     {
         long right = 0;

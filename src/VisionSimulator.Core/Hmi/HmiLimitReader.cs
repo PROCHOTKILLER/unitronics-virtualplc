@@ -3,13 +3,13 @@ using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Core.Hmi;
 
-/// <summary>Odczyt granic z projektu: limitów wpisu i zakresu osi krzywych trendu.</summary>
+/// <summary>Reads limits from the project: entry limits and axis ranges of trend curves.</summary>
 internal static class HmiLimitReader
 {
     /// <summary>
-    /// Bieżąca wartość granicy. Wywołujący musi trzymać <c>lock (memory.SyncRoot)</c>.
+    /// Current value of a limit. The caller must hold <c>lock (memory.SyncRoot)</c>.
     /// </summary>
-    /// <returns>Wartość albo null, gdy granica nie jest stałą ani rejestrem całkowitym w pamięci.</returns>
+    /// <returns>The value, or null when the limit is neither a constant nor an integer register in memory.</returns>
     public static long? Read(PlcMemory memory, HmiLimit limit)
     {
         if (limit.ConstantValue is { } constant)

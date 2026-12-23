@@ -6,16 +6,16 @@ using VisionSimulator.Core.Project;
 namespace VisionSimulator.Core.Ladder;
 
 /// <summary>
-/// Interpreter drabinki (LAD) jako etap cyklu skanu. Projekt kompilowany jest przy <see cref="Load"/> do niezmiennej
-/// struktury i podmieniany atomowo, więc <see cref="Load"/> i <see cref="Unload"/> można wołać z wątku UI w trakcie pracy.
+/// Ladder (LAD) interpreter as a stage of the scan cycle. The project is compiled on <see cref="Load"/> into an immutable
+/// structure and replaced atomically, so <see cref="Load"/> and <see cref="Unload"/> can be called from the UI thread while running.
 /// </summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Interpreter nie zawiera logiki specyficznej dla projektu — wykonuje wyłącznie semantykę instrukcji z
-/// <see cref="InstructionRegistry"/>. Stan zbocza kontaktów P/N jest per element i resetowany przy każdym Load.
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// Typy elementów spoza rejestru są wykonywane jako no-op i przepuszczają moc (zob. <see cref="UnsupportedElementTypes"/>).
-/// Wywołanie <see cref="Execute"/> wymaga blokady <see cref="PlcMemory.SyncRoot"/> (zapewnia ją <see cref="ScanLoop"/>).
+/// [ARCHITECTURE AND ADR]
+/// The interpreter contains no project-specific logic; it only executes the semantics of the instructions from
+/// <see cref="InstructionRegistry"/>. The edge state of P/N contacts is per element and reset on every Load.
+/// [WARNINGS AND CONSEQUENCES]
+/// Element types outside the registry are executed as no-op and pass power (see <see cref="UnsupportedElementTypes"/>).
+/// Calling <see cref="Execute"/> requires the <see cref="PlcMemory.SyncRoot"/> lock (provided by <see cref="ScanLoop"/>).
 /// </remarks>
 public sealed class LadderInterpreter : IScanStep
 {
@@ -32,22 +32,22 @@ public sealed class LadderInterpreter : IScanStep
         _hmi = hmi;
     }
 
-    /// <summary>Czy wczytano program.</summary>
+    /// <summary>Whether a program is loaded.</summary>
     public bool IsLoaded => Volatile.Read(ref _loaded) is not null;
 
-    /// <summary>Typy elementów z projektu, które interpreter traktuje jako no-op.</summary>
+    /// <summary>Element types of the project that the interpreter treats as no-op.</summary>
     public IReadOnlyCollection<int> UnsupportedElementTypes => Volatile.Read(ref _unsupportedElementTypes);
 
-    /// <summary>Opis wyboru programu głównego oraz ostrzeżenia z kompilacji projektu.</summary>
+    /// <summary>Description of the main program selection and warnings from the project compilation.</summary>
     public IReadOnlyList<string> LoadDiagnostics => Volatile.Read(ref _loadDiagnostics);
 
-    /// <summary>Liczba anomalii wykonania od ostatniego <see cref="Load"/> (dzielenie przez zero, operand poza zakresem itp.).</summary>
+    /// <summary>Number of execution anomalies since the last <see cref="Load"/> (division by zero, operand out of range, etc.).</summary>
     public long AnomalyCount => _anomalies.Count;
 
-    /// <summary>Opis ostatniej anomalii wykonania albo null.</summary>
+    /// <summary>Description of the last execution anomaly, or null.</summary>
     public string? LastAnomaly => _anomalies.LastMessage;
 
-    /// <summary>Kompiluje projekt i atomowo podmienia program; presety T/C trafią do pamięci przy najbliższym skanie.</summary>
+    /// <summary>Compiles the project and replaces the program atomically; T/C presets reach the memory in the next scan.</summary>
     public void Load(VisiLogicProject project)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -60,17 +60,17 @@ public sealed class LadderInterpreter : IScanStep
         Volatile.Write(ref _loaded, new LoadedProgram(program, layout));
     }
 
-    /// <summary>Układ drabinki wczytanego programu (pusty bez programu); niezmienny, bezpieczny z dowolnego wątku.</summary>
+    /// <summary>Ladder layout of the loaded program (empty without a program); immutable, safe from any thread.</summary>
     public LadderLayout GetLayout() => Volatile.Read(ref _loaded)?.Layout ?? LadderLayout.Empty;
 
     /// <summary>
-    /// Stan szczebli podprogramu po ostatnim skanie: zasilenie elementów i bieżące wartości operandów.
-    /// Zwraca null, gdy <paramref name="subroutine"/> nie należy do wczytanego programu (np. po ponownym Load).
+    /// State of the subroutine rungs after the last scan: element power and current operand values.
+    /// Returns null when <paramref name="subroutine"/> does not belong to the loaded program (e.g. after another Load).
     /// </summary>
     /// <remarks>
-    /// [OSTRZEŻENIA I KONSEKWENCJE]
-    /// Wywołujący musi trzymać <c>lock (memory.SyncRoot)</c> — ślad i pamięć zapisuje wątek skanu pod tą blokadą.
-    /// Podprogram wywołany w skanie kilka razy pokazuje stan ostatniego wywołania.
+    /// [WARNINGS AND CONSEQUENCES]
+    /// The caller must hold <c>lock (memory.SyncRoot)</c>; the scan thread writes the trace and the memory under this lock.
+    /// A subroutine called several times in a scan shows the state of the last call.
     /// </remarks>
     public LadderSubroutineState? CaptureState(PlcMemory memory, LadderSubroutineLayout subroutine)
     {
@@ -111,8 +111,8 @@ public sealed class LadderInterpreter : IScanStep
         return new LadderSubroutineState(subroutine, rungs);
     }
 
-    // [INTENCJA I POWÓD DZIAŁANIA]
-    // Timer i licznik: wartość bieżąca / nastawa oraz bit wyjścia; pozostałe typy jak na ekranie HMI.
+    // [INTENT AND RATIONALE]
+    // Timer and counter: current value / preset and the output bit; other types as on the display.
     private static string FormatValue(PlcMemory memory, OperandAddress address)
     {
         if (!memory.Contains(address))
@@ -133,7 +133,7 @@ public sealed class LadderInterpreter : IScanStep
         }
     }
 
-    /// <summary>Usuwa program; kolejne skany nie wykonują drabinki.</summary>
+    /// <summary>Removes the program; subsequent scans do not execute the ladder.</summary>
     public void Unload()
     {
         Volatile.Write(ref _loaded, null);
@@ -154,9 +154,9 @@ public sealed class LadderInterpreter : IScanStep
 
         var program = loaded.Program;
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Nastawy timerów/liczników i wartości power-up stosujemy w pierwszym skanie sterownika oraz w pierwszym
-        // skanie po Load (projekt wczytany, gdy sterownik już pracuje).
+        // [INTENT AND RATIONALE]
+        // Timer/counter presets and power-up values are applied in the first scan of the controller and in the first
+        // scan after Load (a project loaded while the controller is already running).
         if (!loaded.Initialized || context.IsFirstScan)
         {
             PowerUpInitializer.ApplyPresets(program.Presets, memory);
@@ -164,9 +164,9 @@ public sealed class LadderInterpreter : IScanStep
             loaded.Initialized = true;
         }
 
-        // [ZADANIA DO WYKONANIA (TODO)]
-        // Pamięć zboczy styków P/N zerowana w pierwszym skanie: sygnał obecny od włączenia zasilania daje zbocze P.
-        // Pomoc VisiLogic nie opisuje tego przypadku, więc zachowanie trzeba potwierdzić na sterowniku.
+        // [TODO]
+        // The edge memory of P/N contacts is cleared in the first scan: a signal present since power-on gives a P edge.
+        // VisiLogic help does not describe this case, so the behaviour has to be confirmed on the controller.
         if (context.IsFirstScan)
         {
             Array.Clear(loaded.EdgeState);
@@ -185,13 +185,13 @@ public sealed class LadderInterpreter : IScanStep
 
         public bool[] EdgeState { get; } = new bool[program.EdgeSlotCount];
 
-        /// <summary>Ślady szczebli indeksowane <see cref="CompiledRung.TraceIndex"/>; zapis tylko w wątku skanu.</summary>
+        /// <summary>Rung traces indexed by <see cref="CompiledRung.TraceIndex"/>; written only on the scan thread.</summary>
         public RungTrace[] Traces { get; } = CreateTraces(program);
 
-        /// <summary>Numer wykonania programu; zapis w wątku skanu, odczyt pod <c>lock (memory.SyncRoot)</c>.</summary>
+        /// <summary>Program execution number; written on the scan thread, read under <c>lock (memory.SyncRoot)</c>.</summary>
         public long Stamp { get; set; }
 
-        /// <summary>Dostępne wyłącznie z wątku skanu.</summary>
+        /// <summary>Accessible only from the scan thread.</summary>
         public bool Initialized { get; set; }
 
         private static RungTrace[] CreateTraces(CompiledProgram program)

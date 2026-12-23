@@ -1,11 +1,13 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Memory;
 using VisionSimulator.Core.Project;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.App.ViewModels;
 
-/// <summary>Wiersz panelu wejść i wyjść: punkt I/O, bieżąca wartość i pola sterowania.</summary>
+/// <summary>Row of the input and output panel: I/O point, current value and control fields.</summary>
 public sealed partial class IoRow : ObservableObject
 {
     private readonly Action<IoRow, long> _setValue;
@@ -35,7 +37,7 @@ public sealed partial class IoRow : ObservableObject
     [ObservableProperty]
     private string _forceText = string.Empty;
 
-    /// <summary>Tekst wpisywany przez użytkownika do zapisu wartości rejestru.</summary>
+    /// <summary>Text typed by the user to write a register value.</summary>
     [ObservableProperty]
     private string _input = string.Empty;
 
@@ -45,20 +47,20 @@ public sealed partial class IoRow : ObservableObject
     [ObservableProperty]
     private double _sliderValue;
 
-    /// <summary>Czy użytkownik oznaczył wejście cyfrowe jako styk NC (w spoczynku 1).</summary>
+    /// <summary>Whether the user marked the digital input as an NC contact (1 when idle).</summary>
     [ObservableProperty]
     private bool _isNormallyClosed;
 
-    /// <summary>Adres punktu dla klienta Modbus w nazwach Factory I/O (np. „Coil 3”).</summary>
+    /// <summary>Point address for a Modbus client in Factory I/O names (for example "Coil 3").</summary>
     [ObservableProperty]
     private string _modbusText = string.Empty;
 
-    /// <param name="point">Punkt I/O.</param>
-    /// <param name="groupTitle">Tytuł modułu.</param>
-    /// <param name="description">Opis operandu z projektu.</param>
-    /// <param name="usage">Skrót użyć w LAD/HMI.</param>
-    /// <param name="usageDetails">Lista miejsc użycia.</param>
-    /// <param name="setValue">Zapis wartości rejestru ustawionej suwakiem.</param>
+    /// <param name="point">I/O point.</param>
+    /// <param name="groupTitle">Module title.</param>
+    /// <param name="description">Operand description from the project.</param>
+    /// <param name="usage">Short summary of uses in LAD/HMI.</param>
+    /// <param name="usageDetails">List of places of use.</param>
+    /// <param name="setValue">Writes a register value set with the slider.</param>
     public IoRow(IoPoint point, string groupTitle, string description, string usage, string usageDetails, Action<IoRow, long> setValue)
     {
         ArgumentNullException.ThrowIfNull(point);
@@ -96,7 +98,7 @@ public sealed partial class IoRow : ObservableObject
 
     public bool IsDigitalOutput => Point.Kind == IoPointKind.DigitalOutput;
 
-    /// <summary>Rejestr wejścia, którego wartość można trzymać w każdym skanie.</summary>
+    /// <summary>Input register whose value can be held in every scan.</summary>
     public bool IsHoldableRegister => Point.Kind is IoPointKind.AnalogInput or IoPointKind.Temperature or IoPointKind.LoadCell;
 
     public bool IsCounter => Point.Kind == IoPointKind.Counter;
@@ -109,17 +111,17 @@ public sealed partial class IoRow : ObservableObject
 
     public IReadOnlyList<int> Resolutions { get; } = IoSignal.InputResolutions;
 
-    /// <summary>Skala sygnału dla wybranej rozdzielczości; null, gdy zakres nie jest znany.</summary>
+    /// <summary>Signal scale for the selected resolution; null when the range is not known.</summary>
     public IoScale? Scale { get; private set; }
 
     public double SliderMinimum => Scale?.RawMinimum ?? 0;
 
     public double SliderMaximum => Scale?.RawMaximum ?? 0;
 
-    /// <summary>Przyciski wejścia cyfrowego są aktywne, gdy bit nie jest wymuszony.</summary>
+    /// <summary>The digital input buttons are active when the bit is not forced.</summary>
     public bool CanDrive => !IsForced;
 
-    /// <summary>Pokazuje w wierszu stan odczytany ze sterownika.</summary>
+    /// <summary>Shows the state read from the controller in the row.</summary>
     public void Apply(long raw, bool isHeld, bool? forced)
     {
         _raw = raw;
@@ -131,8 +133,8 @@ public sealed partial class IoRow : ObservableObject
         IsForced = forced.HasValue;
         ForceText = forced switch
         {
-            true => "WYMUSZONE = 1",
-            false => "WYMUSZONE = 0",
+            true => TextFormat.Format(AppText.Io_ForcedState, 1),
+            false => TextFormat.Format(AppText.Io_ForcedState, 0),
             null => string.Empty,
         };
 
@@ -143,8 +145,8 @@ public sealed partial class IoRow : ObservableObject
 
     partial void OnResolutionChanged(int value)
     {
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Kontrolka po wyrzuceniu z drzewa potrafi zapisać pustą wartość; bez poprawnej liczby bitów skala zostaje.
+        // [ERROR HANDLING AND EDGE CASES]
+        // A control removed from the tree can write an empty value; without a valid number of bits the scale is kept.
         if (value is < 1 or > 15)
         {
             return;
@@ -152,8 +154,8 @@ public sealed partial class IoRow : ObservableObject
 
         Scale = IoSignal.GetScale(Point, value);
 
-        // [OSTRZEŻENIA I KONSEKWENCJE]
-        // Zmiana zakresu suwaka nie może sama zapisać wartości, więc powiadomienia idą pod strażnikiem.
+        // [WARNINGS AND CONSEQUENCES]
+        // A change of the slider range must not write a value by itself, so the notifications run under the guard.
         _isApplying = true;
         OnPropertyChanged(nameof(SliderMinimum));
         OnPropertyChanged(nameof(SliderMaximum));

@@ -1,22 +1,25 @@
 using System.Globalization;
 using VisionSimulator.Core.Ladder;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Memory;
 using VisionSimulator.Core.Project;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.App.ViewModels;
 
-/// <summary>Operand projektu z opisem i miejscami użycia w drabince oraz na ekranach HMI.</summary>
+/// <summary>Project operand with description and places of use in the ladder and on the HMI displays.</summary>
 public sealed record ProjectOperand(
     OperandAddress Address,
     string Description,
     IReadOnlyList<LadderOperandUsage> LadderUsages,
     IReadOnlyList<int> HmiDisplays);
 
-/// <summary>Katalog operandów wczytanego projektu: suma operandów z tabeli operandów, drabinki i ekranów HMI.</summary>
+/// <summary>Operand catalog of the loaded project: union of operands from the operand table, ladder and displays.</summary>
 /// <remarks>
-/// [INTENCJA I POWÓD DZIAŁANIA]
-/// Tabela operandów VisiLogic (LdrOperands) zawiera tylko operandy z opisem lub wartością początkową, więc
-/// dokładamy adresy użyte w drabince i na ekranach — inaczej tabela pomijałaby bity przycisków bez opisu.
+/// [INTENT AND RATIONALE]
+/// The VisiLogic operand table (LdrOperands) contains only operands with a description or an initial value, so the
+/// addresses used in the ladder and on the displays are added; otherwise the table would skip button bits without a
+/// description.
 /// </remarks>
 public static class ProjectOperandCatalog
 {
@@ -46,8 +49,8 @@ public static class ProjectOperandCatalog
         addresses.UnionWith(layout.UsedAddresses);
         addresses.UnionWith(displays.Keys);
 
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Adresy spoza układu pamięci (np. profil z mniejszą liczbą rejestrów) nie mają wartości — pomijamy je.
+        // [ERROR HANDLING AND EDGE CASES]
+        // Addresses outside the memory layout (for example a profile with fewer registers) have no value and are skipped.
         return addresses
             .Where(memory.Contains)
             .OrderBy(a => a.Type)
@@ -60,7 +63,7 @@ public static class ProjectOperandCatalog
             .ToArray();
     }
 
-    /// <summary>Opisy operandów z tabeli operandów projektu.</summary>
+    /// <summary>Operand descriptions from the project operand table.</summary>
     public static IReadOnlyDictionary<OperandAddress, string> Descriptions(VisiLogicProject project)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -70,8 +73,8 @@ public static class ProjectOperandCatalog
         {
             if (info.Memory is { } address)
             {
-                // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-                // Pierwszy niepusty opis wygrywa; operand bez opisu też trafia do katalogu.
+                // [ERROR HANDLING AND EDGE CASES]
+                // The first non-empty description wins; an operand without a description also goes into the catalog.
                 if (!descriptions.TryGetValue(address, out var existing) || existing.Length == 0)
                 {
                     descriptions[address] = info.Description;
@@ -82,7 +85,7 @@ public static class ProjectOperandCatalog
         return descriptions;
     }
 
-    /// <summary>Skrót użyć do kolumny tabeli.</summary>
+    /// <summary>Short summary of uses for the table column.</summary>
     public static string FormatUsage(ProjectOperand operand)
     {
         ArgumentNullException.ThrowIfNull(operand);
@@ -101,7 +104,7 @@ public static class ProjectOperandCatalog
         return parts.Count == 0 ? "—" : string.Join(" | ", parts);
     }
 
-    /// <summary>Pełna lista użyć do podpowiedzi.</summary>
+    /// <summary>Full list of uses for the tooltip.</summary>
     public static string FormatUsageDetails(ProjectOperand operand)
     {
         ArgumentNullException.ThrowIfNull(operand);
@@ -109,15 +112,15 @@ public static class ProjectOperandCatalog
         var lines = operand.LadderUsages.Select(u => $"LAD: {u}").ToList();
         if (operand.HmiDisplays.Count > 0)
         {
-            lines.Add($"HMI: ekrany {string.Join(", ", operand.HmiDisplays)}");
+            lines.Add(TextFormat.Format(AppText.Operand_UsageDisplays, string.Join(", ", operand.HmiDisplays)));
         }
 
-        return lines.Count == 0 ? "Operand tylko w tabeli operandów projektu (nieużywany w drabince i na ekranach)." : string.Join(Environment.NewLine, lines);
+        return lines.Count == 0 ? AppText.Operand_Unused : string.Join(Environment.NewLine, lines);
     }
 
-    // [INTENCJA I POWÓD DZIAŁANIA]
-    // Rejestry tekstu ASCII i krzywych trendu nie są operandami elementu, tylko jego ustawieniami. Bez nich tabela nie
-    // pokazywałaby, skąd ekran bierze tekst i wykres.
+    // [INTENT AND RATIONALE]
+    // ASCII text registers and trend curve registers are not element operands, only element settings. Without them the
+    // table would not show where a display takes its text and chart from.
     private static void AddStyleOperands(
         Dictionary<OperandAddress, SortedSet<int>> displays, HmiElementStyle? style, VisiLogicProject project, int displayId)
     {

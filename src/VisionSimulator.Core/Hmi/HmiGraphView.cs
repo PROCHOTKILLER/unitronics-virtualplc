@@ -1,6 +1,6 @@
 namespace VisionSimulator.Core.Hmi;
 
-/// <summary>Kierunek zapełniania bargrafu.</summary>
+/// <summary>Fill direction of a bargraph.</summary>
 public enum HmiBargraphDirection
 {
     Up,
@@ -8,28 +8,28 @@ public enum HmiBargraphDirection
     Right,
 }
 
-/// <summary>Bargraf z diod gotowy do narysowania.</summary>
-/// <param name="Direction">Kierunek zapełniania.</param>
-/// <param name="SegmentArgb">Kolory diod od wartości najmniejszej do największej.</param>
+/// <summary>Segmented bargraph ready to be drawn.</summary>
+/// <param name="Direction">Fill direction.</param>
+/// <param name="SegmentArgb">Segment colors from the lowest value to the highest.</param>
 public sealed record HmiBargraphView(HmiBargraphDirection Direction, EquatableCollection<uint> SegmentArgb);
 
-/// <summary>Wykres trendu gotowy do narysowania.</summary>
-/// <param name="IsRunning">Czy trend zbiera próbki (napis Run/Stop).</param>
-/// <param name="PointCount">Liczba punktów na całą szerokość wykresu.</param>
-/// <param name="PointDistance">Odstęp punktów w pikselach.</param>
-/// <param name="TicksX">Liczba działek osi czasu.</param>
-/// <param name="TicksY">Liczba działek osi wartości.</param>
-/// <param name="ShowGrid">Czy rysować siatkę.</param>
-/// <param name="DrawLines">Czy łączyć punkty liniami.</param>
-/// <param name="GridArgb">Kolor siatki.</param>
-/// <param name="TextArgb">Kolor opisów.</param>
-/// <param name="AxisArgb">Kolor osi czasu.</param>
-/// <param name="FrontName">Nazwa krzywej na wierzchu.</param>
-/// <param name="FrontMinimum">Dolna granica osi krzywej na wierzchu.</param>
-/// <param name="FrontMaximum">Górna granica osi krzywej na wierzchu.</param>
-/// <param name="FrontArgb">Kolor krzywej na wierzchu; w tym kolorze jest oś wartości.</param>
-/// <param name="Lines">Krzywe w kolejności rysowania; ostatnia leży na wierzchu.</param>
-/// <param name="CurveCount">Liczba krzywych w projekcie, razem z ukrytymi; zakres przełączania dotykiem.</param>
+/// <summary>Trend graph ready to be drawn.</summary>
+/// <param name="IsRunning">Whether the trend is collecting samples (the Run/Stop label).</param>
+/// <param name="PointCount">Number of points across the full width of the graph.</param>
+/// <param name="PointDistance">Distance between points in pixels.</param>
+/// <param name="TicksX">Number of divisions of the time axis.</param>
+/// <param name="TicksY">Number of divisions of the value axis.</param>
+/// <param name="ShowGrid">Whether to draw the grid.</param>
+/// <param name="DrawLines">Whether to connect the points with lines.</param>
+/// <param name="GridArgb">Grid color.</param>
+/// <param name="TextArgb">Label color.</param>
+/// <param name="AxisArgb">Time axis color.</param>
+/// <param name="FrontName">Name of the front curve.</param>
+/// <param name="FrontMinimum">Lower axis limit of the front curve.</param>
+/// <param name="FrontMaximum">Upper axis limit of the front curve.</param>
+/// <param name="FrontArgb">Color of the front curve; the value axis uses this color.</param>
+/// <param name="Lines">Curves in drawing order; the last one is on top.</param>
+/// <param name="CurveCount">Number of curves in the project, including hidden ones; the range of switching by touch.</param>
 public sealed record HmiTrendView(
     bool IsRunning,
     int PointCount,
@@ -48,5 +48,5 @@ public sealed record HmiTrendView(
     EquatableCollection<HmiTrendLine> Lines,
     int CurveCount);
 
-/// <summary>Krzywa trendu: punkty od najstarszego, 0 = dół osi, 1 = góra, null = brak wartości.</summary>
+/// <summary>Trend curve: points from the oldest, 0 = bottom of the axis, 1 = top, null = no value.</summary>
 public sealed record HmiTrendLine(uint Argb, EquatableCollection<double?> Points);

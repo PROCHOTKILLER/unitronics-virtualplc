@@ -2,12 +2,12 @@ using VisionSimulator.Core.Memory;
 
 namespace VisionSimulator.Core.Engine;
 
-/// <summary>Przepisuje zegar sterownika do rejestrów systemowych SI 30–38 (liczby dziesiętne, nie BCD).</summary>
+/// <summary>Copies the controller clock to the system registers SI 30–38 (decimal numbers, not BCD).</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// SI 30 sekunda, SI 31 HHMM, SI 32 DDMM, SI 33 rok, SI 34 dzień tygodnia (1 = niedziela), SI 35 godzina,
-/// SI 36 minuta, SI 37 dzień miesiąca, SI 38 miesiąc. Znaczenie rejestrów pochodzi z opisów operandów systemowych
-/// VisiLogic; pomoc VisiLogic podaje miesiąc omyłkowo jako drugi wpis SI 36.
+/// [ARCHITECTURE AND ADR]
+/// SI 30 second, SI 31 HHMM, SI 32 DDMM, SI 33 year, SI 34 day of week (1 = Sunday), SI 35 hour,
+/// SI 36 minute, SI 37 day of month, SI 38 month. The meaning of the registers comes from the VisiLogic system operand
+/// descriptions; VisiLogic help gives the month by mistake as a second SI 36 entry.
 /// </remarks>
 public sealed class SystemClockStep(PlcClock clock) : IScanStep
 {
@@ -17,8 +17,8 @@ public sealed class SystemClockStep(PlcClock clock) : IScanStep
     {
         ArgumentNullException.ThrowIfNull(memory);
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Jeden odczyt zegara na skan, żeby wszystkie rejestry opisywały tę samą chwilę.
+        // [INTENT AND RATIONALE]
+        // One clock read per scan, so that all registers describe the same moment.
         var now = _clock.Now;
         Write(memory, 30, now.Second);
         Write(memory, 31, (now.Hour * 100) + now.Minute);

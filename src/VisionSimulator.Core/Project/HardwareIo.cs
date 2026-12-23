@@ -1,8 +1,10 @@
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Memory;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Project;
 
-/// <summary>Rodzaj punktu I/O widziany przez użytkownika.</summary>
+/// <summary>Kind of I/O point as seen by the user.</summary>
 public enum IoPointKind
 {
     DigitalInput,
@@ -14,14 +16,14 @@ public enum IoPointKind
     AnalogOutput,
 }
 
-/// <summary>Punkt I/O z konfiguracji sprzętu projektu: moduł, rodzaj sygnału i operand, pod którym widzi go program.</summary>
-/// <param name="RailIndex">Szyna modułu; -1 dla jednostki centralnej.</param>
-/// <param name="ModulePosition">Pozycja modułu na szynie; -1 dla jednostki centralnej.</param>
-/// <param name="ModuleModel">Model modułu, np. IO-DI8-TO8.</param>
-/// <param name="Kind">Rodzaj punktu.</param>
-/// <param name="SignalCode">Kod sygnału VisiLogic (IOType), np. 12 = 0-10 V; 0 dla I/O cyfrowych.</param>
-/// <param name="IsFastMode">Tryb Fast wejścia analogowego (niższa rozdzielczość).</param>
-/// <param name="Address">Operand: I/O albo rejestr z wartością.</param>
+/// <summary>I/O point from the project hardware configuration: module, signal kind and the operand the program sees it under.</summary>
+/// <param name="RailIndex">Module rail; -1 for the central unit.</param>
+/// <param name="ModulePosition">Module position on the rail; -1 for the central unit.</param>
+/// <param name="ModuleModel">Module model, e.g. IO-DI8-TO8.</param>
+/// <param name="Kind">Point kind.</param>
+/// <param name="SignalCode">VisiLogic signal code (IOType), e.g. 12 = 0-10 V; 0 for digital I/O.</param>
+/// <param name="IsFastMode">Fast mode of an analog input (lower resolution).</param>
+/// <param name="Address">Operand: an I/O or the register with the value.</param>
 public sealed record IoPoint(
     int RailIndex,
     int ModulePosition,
@@ -31,17 +33,17 @@ public sealed record IoPoint(
     bool IsFastMode,
     OperandAddress Address);
 
-/// <summary>Wiersz HW_Elements połączony z HW_Elements_Operands w postaci surowej.</summary>
-/// <param name="RailIndex">Szyna modułu (RailIndex).</param>
-/// <param name="ModulePosition">Pozycja modułu (ElementPosition); -1 dla jednostki centralnej.</param>
+/// <summary>A HW_Elements row joined with HW_Elements_Operands in raw form.</summary>
+/// <param name="RailIndex">Module rail (RailIndex).</param>
+/// <param name="ModulePosition">Module position (ElementPosition); -1 for the central unit.</param>
 /// <param name="ModuleModel">Model (ElementModel).</param>
-/// <param name="FunctionCode">Rodzaj funkcji (IOGeneralType).</param>
-/// <param name="SignalCode">Rodzaj sygnału (IOType).</param>
-/// <param name="OperandIndex">Numer argumentu funkcji (OperandIndex), od 1; -1 dla I/O cyfrowych.</param>
-/// <param name="OperandTypeCode">Kod typu operandu VisiLogic.</param>
-/// <param name="OperandAddress">Adres operandu.</param>
-/// <param name="NetworkId">Węzeł sieci; 0 oznacza operand lokalny.</param>
-/// <param name="UnitsCode">Kolumna Units; dla wejść analogowych 1 = tryb Fast.</param>
+/// <param name="FunctionCode">Function kind (IOGeneralType).</param>
+/// <param name="SignalCode">Signal kind (IOType).</param>
+/// <param name="OperandIndex">Function argument number (OperandIndex), from 1; -1 for digital I/O.</param>
+/// <param name="OperandTypeCode">VisiLogic operand type code.</param>
+/// <param name="OperandAddress">Operand address.</param>
+/// <param name="NetworkId">Network node; 0 means a local operand.</param>
+/// <param name="UnitsCode">The Units column; for analog inputs 1 = Fast mode.</param>
 public sealed record HardwareIoRow(
     int RailIndex,
     int ModulePosition,
@@ -54,7 +56,7 @@ public sealed record HardwareIoRow(
     int NetworkId,
     int UnitsCode);
 
-/// <summary>Rozpoznaje punkty I/O w konfiguracji sprzętu projektu VisiLogic.</summary>
+/// <summary>Recognizes I/O points in the hardware configuration of a VisiLogic project.</summary>
 public static class HardwareIoMap
 {
     private const int DigitalInputFunction = 1;
@@ -66,9 +68,9 @@ public static class HardwareIoMap
     private const int LoadCellFunction = 9;
     private const int LoadCellSignal = 44;
 
-    /// <summary>Zamienia wiersze konfiguracji na punkty I/O; nieobsługiwane funkcje zgłasza w <paramref name="skippedFunctions"/>.</summary>
-    /// <param name="rows">Wiersze konfiguracji sprzętu.</param>
-    /// <param name="skippedFunctions">Moduł i kod funkcji, których panel I/O nie pokazuje (np. PWM, przeładowanie licznika).</param>
+    /// <summary>Converts configuration rows to I/O points; reports unsupported functions in <paramref name="skippedFunctions"/>.</summary>
+    /// <param name="rows">Hardware configuration rows.</param>
+    /// <param name="skippedFunctions">Module and function code that the I/O panel does not show (e.g. PWM, counter reload).</param>
     public static IReadOnlyList<IoPoint> Build(IEnumerable<HardwareIoRow> rows, out IReadOnlyList<string> skippedFunctions)
     {
         ArgumentNullException.ThrowIfNull(rows);
@@ -82,13 +84,13 @@ public static class HardwareIoMap
                 continue;
             }
 
-            // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-            // Wartość funkcji leży w argumencie nr 1; kolejne to parametry sterujące. Operand z innego węzła sieci
-            // nie należy do pamięci tego sterownika.
+            // [ALGORITHM AND MATH]
+            // The function value is in argument no. 1; the next ones are control parameters. An operand from another
+            // network node does not belong to the memory of this controller.
             var kind = Classify(row.FunctionCode, row.SignalCode);
             if (kind is null || row.NetworkId != 0)
             {
-                skipped.Add($"{row.ModuleModel}: funkcja {row.FunctionCode}/{row.SignalCode}");
+                skipped.Add(TextFormat.Format(CoreText.Io_SkippedFunction, row.ModuleModel, row.FunctionCode, row.SignalCode));
                 continue;
             }
 
@@ -100,7 +102,7 @@ public static class HardwareIoMap
 
             if (!Matches(kind.Value, type))
             {
-                skipped.Add($"{row.ModuleModel}: funkcja {row.FunctionCode}/{row.SignalCode} z operandem {type}");
+                skipped.Add(TextFormat.Format(CoreText.Io_SkippedFunctionOperand, row.ModuleModel, row.FunctionCode, row.SignalCode, type));
                 continue;
             }
 
@@ -118,9 +120,9 @@ public static class HardwareIoMap
         return points.Distinct().ToArray();
     }
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Funkcja 3 obejmuje w katalogu modułów nie tylko napięcie i prąd, ale też temperaturę, licznik i tensometr,
-    // więc o rodzaju punktu decyduje kod sygnału.
+    // [ALGORITHM AND MATH]
+    // In the module catalog function 3 covers not only voltage and current, but also temperature, counter and load cell,
+    // so the signal code decides the point kind.
     private static IoPointKind? Classify(int function, int signal) => function switch
     {
         DigitalInputFunction => IoPointKind.DigitalInput,

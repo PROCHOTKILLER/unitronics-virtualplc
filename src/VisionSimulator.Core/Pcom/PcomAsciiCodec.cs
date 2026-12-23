@@ -3,14 +3,14 @@ using System.Globalization;
 namespace VisionSimulator.Core.Pcom;
 
 /// <summary>
-/// Kodek ramek PCOM ASCII: <c>/UUCCdane KK\r</c>, gdzie UU to identyfikator jednostki (2 cyfry hex), CC to polecenie
-/// (2 lub 3 litery), KK to suma kontrolna (2 cyfry hex). Odpowiedź ma przedrostek <c>/A</c>, a błąd <c>/E</c>.
+/// Codec of PCOM ASCII frames: <c>/UUCCdata KK\r</c>, where UU is the unit identifier (2 hex digits), CC is the command
+/// (2 or 3 letters), KK is the checksum (2 hex digits). A response has the <c>/A</c> prefix, and an error <c>/E</c>.
 /// </summary>
 /// <remarks>
-/// [INTENCJA I POWÓD DZIAŁANIA]
-/// Suma kontrolna to suma kodów znaków między „/” a sumą (bez nich) modulo 256, zapisana wielkimi literami hex.
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// Zgodność algorytmu sumy z dokumentacją Unitronics potwierdzono wyłącznie na przykładowej ramce z testów.
+/// [INTENT AND RATIONALE]
+/// The checksum is the sum of the character codes between "/" and the checksum (excluding both) modulo 256, in uppercase hex.
+/// [WARNINGS AND CONSEQUENCES]
+/// Agreement of the checksum algorithm with the Unitronics documentation was confirmed only on the sample frame from the tests.
 /// </remarks>
 public static class PcomAsciiCodec
 {
@@ -19,7 +19,7 @@ public static class PcomAsciiCodec
 
     private const int MinimumFrameLength = 7;
 
-    /// <summary>Suma kontrolna (2 znaki hex, wielkie litery) dla treści między „/” a sumą.</summary>
+    /// <summary>Checksum (2 hex characters, uppercase) of the content between "/" and the checksum.</summary>
     public static string Checksum(ReadOnlySpan<char> body)
     {
         var sum = 0;
@@ -32,8 +32,8 @@ public static class PcomAsciiCodec
     }
 
     /// <summary>
-    /// Polecenia trzyliterowe PCOM ASCII. Rozpoznawane przed dwuliterowymi, bo adres hex po poleceniu może zaczynać się
-    /// literą A–F (np. <c>SNL</c> vs <c>SN</c> + adres), więc długości polecenia nie da się ustalić z samych liter.
+    /// Three-letter PCOM ASCII commands. They are recognized before two-letter ones, because the hex address after a command
+    /// may start with a letter A–F (e.g. <c>SNL</c> vs <c>SN</c> + address), so letters alone do not give the command length.
     /// </summary>
     public static readonly IReadOnlySet<string> ThreeLetterCommands = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -41,14 +41,14 @@ public static class PcomAsciiCodec
     };
 
     /// <summary>
-    /// Składa ramkę odpowiedzi <c>/A</c> z zakończeniem CR; suma kontrolna obejmuje identyfikator, polecenie i dane
-    /// (bez znaku <c>A</c>).
+    /// Builds an <c>/A</c> response frame ending with CR; the checksum covers the identifier, the command and the data
+    /// (without the <c>A</c> character).
     /// </summary>
     /// <remarks>
-    /// [OSTRZEŻENIA I KONSEKWENCJE]
-    /// Odpowiedź powtarza tylko dwa pierwsze znaki polecenia (<c>RNL</c> → <c>RN</c>), tak odpowiada sterownik V350.
-    /// Zakres sumy w odpowiedzi przyjęto wg opisu protokołu PCOM ASCII; do potwierdzenia klientem Unitronics
-    /// (Remote Operator / UniDownloader) lub bibliotekę PCOM.
+    /// [WARNINGS AND CONSEQUENCES]
+    /// The response repeats only the first two characters of the command (<c>RNL</c> → <c>RN</c>), as a V350 controller does.
+    /// The checksum range in a response follows the PCOM ASCII protocol description; to be confirmed with a Unitronics client
+    /// (Remote Operator / UniDownloader) or a PCOM library.
     /// </remarks>
     public static string BuildResponse(string unitId, string command, string data)
     {
@@ -58,19 +58,19 @@ public static class PcomAsciiCodec
         return $"{StartMarker}A{body}{Checksum(body)}{Terminator}";
     }
 
-    /// <summary>Składa ramkę błędu <c>/E</c> z kodem w dwóch cyfrach hex.</summary>
+    /// <summary>Builds an <c>/E</c> error frame with the code in two hex digits.</summary>
     public static string BuildError(string unitId, PcomErrorCode code) =>
         Seal($"E{unitId}{((byte)code).ToString("X2", CultureInfo.InvariantCulture)}");
 
-    /// <summary>Składa ramkę żądania (używane przez klientów i testy).</summary>
+    /// <summary>Builds a request frame (used by clients and tests).</summary>
     public static string BuildRequest(string unitId, string command, string data) =>
         Seal($"{unitId}{command}{data}");
 
-    /// <summary>Zapis liczby jako hex o stałej liczbie cyfr (wielkie litery).</summary>
+    /// <summary>Writes a number as hex with a fixed number of digits (uppercase).</summary>
     public static string FormatHex(uint value, int digits) =>
         value.ToString("X" + digits.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
 
-    /// <summary>Odczyt liczby hex; odrzuca znaki spoza cyfr szesnastkowych (spacje, znaki, prefiksy).</summary>
+    /// <summary>Reads a hex number; rejects characters other than hex digits (spaces, signs, prefixes).</summary>
     public static bool TryParseHex(ReadOnlySpan<char> text, out uint value)
     {
         value = 0;
@@ -91,8 +91,8 @@ public static class PcomAsciiCodec
     }
 
     /// <summary>
-    /// Parsuje ramkę żądania (z CR/LF na końcu lub bez). Przy błędzie sumy kontrolnej <paramref name="request"/>
-    /// zawiera rozpoznane pola, aby serwer mógł odpowiedzieć na właściwy identyfikator jednostki.
+    /// Parses a request frame (with or without a trailing CR/LF). On a checksum error <paramref name="request"/>
+    /// contains the recognized fields, so that the server can answer to the correct unit identifier.
     /// </summary>
     public static bool TryParse(ReadOnlySpan<char> frame, out PcomRequest request, out PcomErrorCode error)
     {

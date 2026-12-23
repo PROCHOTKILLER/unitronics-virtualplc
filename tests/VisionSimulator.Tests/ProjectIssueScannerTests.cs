@@ -5,7 +5,7 @@ using static VisionSimulator.Tests.LadderTestKit;
 
 namespace VisionSimulator.Tests;
 
-/// <summary>Lista braków: miejsca projektu, które symulator obsługuje inaczej niż sterownik.</summary>
+/// <summary>Gap list: places of the project that the simulator handles differently than the controller.</summary>
 public sealed class ProjectIssueScannerTests
 {
     private const int CodeMb = 1;
@@ -28,7 +28,7 @@ public sealed class ProjectIssueScannerTests
         new(1, type, varType, string.Empty, 0, 0, 40, 20, 0, 0, varOperandType, varAddress,
             HmiElement.DefaultTouchOperandType, touchAddress, hideAddress, false);
 
-    private static HmiDisplay Display(int id, params HmiElement[] elements) => new(id, $"Ekran testowy {id}", 0, elements, []);
+    private static HmiDisplay Display(int id, params HmiElement[] elements) => new(id, $"Test display {id}", 0, elements, []);
 
     private static VisiLogicProject WithDisplays(VisiLogicProject project, params HmiDisplay[] displays) =>
         project with { Displays = displays };
@@ -43,7 +43,7 @@ public sealed class ProjectIssueScannerTests
                     Rung(Linear(1, 200, Mem(OperandType.MB, 0)), Linear(2, 204, Mem(OperandType.MB, 1))),
                     Rung(Linear(3, CallOpcode, Sub(5))),
                     Rung(Linear(4, LoadDisplayOpcode, Page(1)))),
-                new LadderSubroutine(5, "Podprogram", []),
+                new LadderSubroutine(5, "Subroutine", []),
             ]),
             Display(1, Element(4), Element(5, varType: 8, varAddress: 10), Element(11, touchAddress: 20, hideAddress: 21)));
 
@@ -56,14 +56,14 @@ public sealed class ProjectIssueScannerTests
         var project = Project(
         [
             MainRoutine(),
-            new LadderSubroutine(5, "Komunikacja", [Rung(), Rung(Linear(1, UnknownOpcode), Linear(2, UnknownOpcode))]),
+            new LadderSubroutine(5, "Communication", [Rung(), Rung(Linear(1, UnknownOpcode), Linear(2, UnknownOpcode))]),
         ]);
 
         var issue = Assert.Single(Scan(project));
 
         Assert.Equal(ProjectIssueKind.LadderElement, issue.Kind);
-        Assert.Equal("Komunikacja, szczebel 2", issue.Location);
-        Assert.Equal("element nr 9999", issue.Description);
+        Assert.Equal("Communication, rung 2", issue.Location);
+        Assert.Equal("element no. 9999", issue.Description);
         Assert.Equal(2, issue.Count);
         Assert.Equal(1, issue.SubroutineIndex);
         Assert.Equal(2, issue.RungNumber);
@@ -72,8 +72,8 @@ public sealed class ProjectIssueScannerTests
 
     [Theory]
     [InlineData(1400, "COM Init (1400)")]
-    [InlineData(160101, "blok MODBUS (160101)")]
-    [InlineData(160108, "blok MODBUS (160108)")]
+    [InlineData(160101, "MODBUS block (160101)")]
+    [InlineData(160108, "MODBUS block (160108)")]
     public void Scan_KnownUnsupportedElement_IsNamed(int opcode, string expected) =>
         Assert.Equal(expected, Assert.Single(Scan(MainProject(Rung(Linear(1, opcode))))).Description);
 
@@ -107,7 +107,7 @@ public sealed class ProjectIssueScannerTests
             Linear(3, 200, Mem(OperandType.MB, 8192)))));
 
         Assert.Equal(
-            ["operand nieznanego typu (kod 26, adres 4)", "MB 8192 poza pamięcią układu V350"],
+            ["operand of unknown type (code 26, address 4)", "MB 8192 outside the memory of the V350 layout"],
             issues.Select(issue => issue.Description));
         Assert.All(issues, issue => Assert.Equal(ProjectIssueKind.LadderOperand, issue.Kind));
     }
@@ -118,7 +118,7 @@ public sealed class ProjectIssueScannerTests
         var issue = Assert.Single(Scan(MainProject(Rung(Linear(1, 1636, Mem(OperandType.MI, 0))))));
 
         Assert.Equal(ProjectIssueKind.LadderElement, issue.Kind);
-        Assert.StartsWith("formuła, której nie udało się odczytać", issue.Description, StringComparison.Ordinal);
+        Assert.StartsWith("formula that could not be read", issue.Description, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public sealed class ProjectIssueScannerTests
         var issue = Assert.Single(Scan(MainProject(Rung(Linear(1, CallOpcode, Sub(77))))));
 
         Assert.Equal(ProjectIssueKind.MissingTarget, issue.Kind);
-        Assert.Equal("podprogram o numerze 77", issue.Description);
+        Assert.Equal("subroutine number 77", issue.Description);
     }
 
     [Fact]
@@ -135,12 +135,12 @@ public sealed class ProjectIssueScannerTests
     {
         var call = new LadderElement(1, CallOpcode, 0, 0, 0, 0, string.Empty, 78, []);
 
-        Assert.Equal("podprogram o numerze 78", Assert.Single(Scan(MainProject(Rung(call)))).Description);
+        Assert.Equal("subroutine number 78", Assert.Single(Scan(MainProject(Rung(call)))).Description);
     }
 
     [Theory]
-    [InlineData(9, "ekran o identyfikatorze 9")]
-    [InlineData(0, "skok bez wskazanego ekranu")]
+    [InlineData(9, "display with id 9")]
+    [InlineData(0, "jump without a target display")]
     public void Scan_LoadOfMissingDisplay_IsReported(int displayId, string expected)
     {
         var project = WithDisplays(MainProject(Rung(Linear(1, LoadDisplayOpcode, Page(displayId)))), Display(1));
@@ -169,9 +169,9 @@ public sealed class ProjectIssueScannerTests
 
         var issues = Scan(project);
 
-        Assert.Equal(["linia", "pole hasła", "linia"], issues.Select(issue => issue.Description));
+        Assert.Equal(["line", "password field", "line"], issues.Select(issue => issue.Description));
         Assert.Equal([2, 1, 1], issues.Select(issue => issue.Count));
-        Assert.Equal("Ekran 4: Ekran testowy 4", issues[0].Location);
+        Assert.Equal("Display 4: Test display 4", issues[0].Location);
         Assert.All(issues, issue => Assert.Equal(ProjectIssueKind.HmiElement, issue.Kind));
         Assert.All(issues, issue => Assert.False(issue.HasRung));
     }
@@ -192,10 +192,10 @@ public sealed class ProjectIssueScannerTests
 
         Assert.Equal(
             [
-                "operand nieznanego typu (kod 26, adres 4)",
-                "MI 4096 poza pamięcią układu V350",
-                "MB 8192 poza pamięcią układu V350",
-                "MB 8193 poza pamięcią układu V350",
+                "operand of unknown type (code 26, address 4)",
+                "MI 4096 outside the memory of the V350 layout",
+                "MB 8192 outside the memory of the V350 layout",
+                "MB 8193 outside the memory of the V350 layout",
             ],
             issues.Select(issue => issue.Description));
         Assert.All(issues, issue => Assert.Equal(ProjectIssueKind.HmiOperand, issue.Kind));
@@ -217,6 +217,6 @@ public sealed class ProjectIssueScannerTests
         var issue = Assert.Single(Scan(WithDisplays(MainProject(), display)));
 
         Assert.Equal(ProjectIssueKind.MissingTarget, issue.Kind);
-        Assert.Equal("ekran o identyfikatorze 30", issue.Description);
+        Assert.Equal("display with id 30", issue.Description);
     }
 }

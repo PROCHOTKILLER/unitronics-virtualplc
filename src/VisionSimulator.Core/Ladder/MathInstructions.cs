@@ -1,8 +1,9 @@
+using VisionSimulator.Core.Resources;
 using static VisionSimulator.Core.Ladder.VectorInstructions;
 
 namespace VisionSimulator.Core.Ladder;
 
-/// <summary>Matematyka: POW, SQRT, SIN, COS, FMUL, FDIV, INV, RAD, FSTORE i NUM→BCD.</summary>
+/// <summary>Math: POW, SQRT, SIN, COS, FMUL, FDIV, INV, RAD, FSTORE and NUM→BCD.</summary>
 internal static class MathInstructions
 {
     private const long MaxBcd16 = 9_999;
@@ -50,7 +51,7 @@ internal static class MathInstructions
             var right = execution.ReadDouble(element.Operands[1]);
             if (rejectZeroDivisor && right == 0)
             {
-                execution.ReportAnomaly(element, "dzielenie przez zero");
+                execution.ReportAnomaly(element, CoreText.Ladder_DivisionByZero);
                 return;
             }
 
@@ -58,8 +59,8 @@ internal static class MathInstructions
             WriteFinite(element, execution, element.Operands[2], result);
         });
 
-    // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-    // NaN (np. pierwiastek z liczby ujemnej) i nieskończoność nie trafiają do pamięci.
+    // [ERROR HANDLING AND EDGE CASES]
+    // NaN (e.g. the square root of a negative number) and infinity do not reach the memory.
     private static void WriteFinite(CompiledElement element, LadderExecution execution, CompiledOperand destination, double value)
     {
         if (double.IsFinite(value))
@@ -68,20 +69,20 @@ internal static class MathInstructions
         }
         else
         {
-            execution.ReportAnomaly(element, "wynik poza zakresem liczb");
+            execution.ReportAnomaly(element, CoreText.Ladder_ResultOutOfRange);
         }
     }
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Część całkowita do operandu 1, ułamkowa przeskalowana do operandu 2: razy 1000 dla celu 16-bitowego,
-    // razy 1 000 000 dla 32-bitowego, zaokrąglona i ograniczona do skali pomniejszonej o 1. Znak jak w liczbie.
+    // [ALGORITHM AND MATH]
+    // The integer part goes to operand 1, the fractional part, scaled, to operand 2: times 1000 for a 16-bit target,
+    // times 1 000 000 for a 32-bit one, rounded and limited to the scale minus 1. The sign is that of the number.
     private static void SplitNumber(CompiledElement element, LadderExecution execution)
     {
         var operands = element.Operands;
         var value = execution.ReadDouble(operands[0]);
         if (!double.IsFinite(value))
         {
-            execution.ReportAnomaly(element, "wynik poza zakresem liczb");
+            execution.ReportAnomaly(element, CoreText.Ladder_ResultOutOfRange);
             return;
         }
 
@@ -100,7 +101,7 @@ internal static class MathInstructions
         var limit = RegisterBytes.Size(destination.Address.Type) == 2 ? MaxBcd16 : MaxBcd32;
         if (value < 0 || value > limit)
         {
-            execution.ReportAnomaly(element, "liczba poza zakresem kodu BCD");
+            execution.ReportAnomaly(element, CoreText.Ladder_BcdOutOfRange);
             return;
         }
 

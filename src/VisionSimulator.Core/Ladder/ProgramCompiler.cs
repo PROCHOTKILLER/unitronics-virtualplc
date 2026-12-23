@@ -1,11 +1,12 @@
-using System.Globalization;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Project;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Ladder;
 
 /// <summary>
-/// Kompiluje projekt VisiLogic do niezmiennej struktury wykonawczej: rozwiązuje opcody, operandy i numerację
-/// węzłów siatki 2D oraz wybiera program główny.
+/// Compiles a VisiLogic project into an immutable execution structure: resolves opcodes, operands and the numbering
+/// of 2D grid nodes, and selects the main program.
 /// </summary>
 internal static class ProgramCompiler
 {
@@ -38,7 +39,7 @@ internal static class ProgramCompiler
             ordered.Add(subroutine);
             if (!byId.TryAdd(subroutine.Id, subroutine))
             {
-                state.Diagnostics.Add($"Zdublowany identyfikator podprogramu {subroutine.Id} ('{subroutine.Name}') — wywołania wskażą pierwszy.");
+                state.Diagnostics.Add(TextFormat.Format(CoreText.Compiler_DuplicateSubroutine, subroutine.Id, subroutine.Name));
             }
         }
 
@@ -47,17 +48,17 @@ internal static class ProgramCompiler
 
         if (state.UnknownOperandCodes.Count > 0)
         {
-            state.Diagnostics.Add($"Operandy o nierozpoznanych kodach typu ({string.Join(", ", state.UnknownOperandCodes)}) są odczytywane jako 0, a zapis do nich jest pomijany.");
+            state.Diagnostics.Add(TextFormat.Format(CoreText.Compiler_UnknownOperandCodes, string.Join(", ", state.UnknownOperandCodes)));
         }
 
         if (state.UnsupportedTypes.Count > 0)
         {
-            state.Diagnostics.Add($"Nieobsługiwane typy elementów ({string.Join(", ", state.UnsupportedTypes)}): wykonywane jako no-op, przepuszczają moc w szeregu.");
+            state.Diagnostics.Add(TextFormat.Format(CoreText.Compiler_UnsupportedTypes, string.Join(", ", state.UnsupportedTypes)));
         }
 
         if (state.ClampedSpans > 0)
         {
-            state.Diagnostics.Add($"Rozpiętość {state.ClampedSpans} elementów przekraczała {MaxSpan} pól siatki i została ograniczona.");
+            state.Diagnostics.Add(TextFormat.Format(CoreText.Compiler_ClampedSpans, state.ClampedSpans, MaxSpan));
         }
 
         return new CompiledProgram
@@ -74,9 +75,9 @@ internal static class ProgramCompiler
         };
     }
 
-    // [ARCHITEKTURA I ADR]
-    // Program główny: podprogram „Main Routine”; w razie braku FuncID 2, a potem pierwszy z listy. Gdy główny
-    // wywołuje podprogramy, wykonywany jest tylko on (reszta przez CALL); w przeciwnym razie — wszystkie po kolei.
+    // [ARCHITECTURE AND ADR]
+    // Main program: the subroutine "Main Routine"; if missing, FuncID 2, and then the first in the list. When the main
+    // one calls subroutines, only it is executed (the rest through CALL); otherwise all of them one after another.
     private static CompiledSubroutine[] SelectEntryPoints(
         List<CompiledSubroutine> ordered,
         Dictionary<int, CompiledSubroutine> byId,
@@ -84,34 +85,34 @@ internal static class ProgramCompiler
     {
         if (ordered.Count == 0)
         {
-            diagnostics.Add("Projekt nie zawiera podprogramów LAD.");
+            diagnostics.Add(CoreText.Compiler_NoSubroutines);
             return [];
         }
 
         var main = ordered.FirstOrDefault(s => string.Equals(s.Name.Trim(), MainRoutineName, StringComparison.OrdinalIgnoreCase));
         if (main is not null)
         {
-            diagnostics.Add($"Program główny: podprogram '{main.Name}' (FuncID {main.Id.ToString(CultureInfo.InvariantCulture)}) wskazany nazwą.");
+            diagnostics.Add(TextFormat.Format(CoreText.Compiler_MainByName, main.Name, main.Id));
         }
         else if (byId.TryGetValue(LegacyMainRoutineId, out main))
         {
-            diagnostics.Add($"Program główny: FuncID {LegacyMainRoutineId} ('{main.Name}') — brak podprogramu o nazwie '{MainRoutineName}'.");
+            diagnostics.Add(TextFormat.Format(CoreText.Compiler_MainByLegacyId, LegacyMainRoutineId, main.Name, MainRoutineName));
         }
         else
         {
             main = ordered[0];
-            diagnostics.Add($"Program główny: pierwszy podprogram '{main.Name}' (FuncID {main.Id.ToString(CultureInfo.InvariantCulture)}) — brak '{MainRoutineName}' i FuncID {LegacyMainRoutineId}.");
+            diagnostics.Add(TextFormat.Format(CoreText.Compiler_MainFirst, main.Name, main.Id, MainRoutineName, LegacyMainRoutineId));
         }
 
         var callsSubroutines = main.Rungs.Any(rung => rung.Elements.Any(
             e => FlowInstructions.IsSubroutineCall(e.Type, e.Operands.Length, e.MoreParamsLng)));
         if (callsSubroutines)
         {
-            diagnostics.Add("Program główny wywołuje podprogramy: w skanie wykonywany jest tylko on.");
+            diagnostics.Add(CoreText.Compiler_MainCallsOthers);
             return [main];
         }
 
-        diagnostics.Add($"Program główny nie wywołuje podprogramów: w skanie wykonywane są po kolei wszystkie podprogramy ({ordered.Count}).");
+        diagnostics.Add(TextFormat.Format(CoreText.Compiler_AllInOrder, ordered.Count));
         return [.. ordered];
     }
 
@@ -210,15 +211,15 @@ internal static class ProgramCompiler
         Formula = CompileFormula(source),
     };
 
-    // Błąd odczytu formuły zgłaszają: skaner zgodności (przy wczytaniu) i blok w skanie (anomalia).
+    // A formula read error is reported by the compatibility scanner (on load) and by the block in the scan (anomaly).
     private static FormulaExpression? CompileFormula(LadderElement source) =>
         source.Type == FormulaInstructions.FormulaOpcode && FormulaInstructions.TryCompile(source, out var formula, out _)
             ? formula
             : null;
 
-    // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-    // Szerokość nieobsługiwanego elementu nie jest znana, a źle dobrana rozłączyłaby obwód. Kończy się on tam, gdzie
-    // w tym samym wierszu zaczyna się następny element albo stoi obejmujący go przewód pionowy.
+    // [ERROR HANDLING AND EDGE CASES]
+    // The width of an unsupported element is not known, and a wrong one would break the circuit. The element ends where
+    // the next element starts in the same row, or where a vertical wire covering that row stands.
     private static int DefaultWidthOf(IReadOnlyList<LadderElement> rung, LadderElement element, InstructionDefinition definition)
     {
         if (!ReferenceEquals(definition, InstructionRegistry.NoOp))
@@ -313,7 +314,7 @@ internal static class ProgramCompiler
         public List<string> Diagnostics { get; } = [];
     }
 
-    /// <summary>Numeracja punktów siatki (x, y) w obrębie jednego szczebla.</summary>
+    /// <summary>Numbering of grid points (x, y) within one rung.</summary>
     private sealed class NodeMap
     {
         private readonly Dictionary<(int X, int Y), int> _nodes = new();

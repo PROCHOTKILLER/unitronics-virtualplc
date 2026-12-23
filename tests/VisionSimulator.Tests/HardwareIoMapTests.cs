@@ -11,7 +11,7 @@ public sealed class HardwareIoMapTests
     private const int OutputCode = 10;
     private const string Model = "IO-TEST";
 
-    private static readonly string[] ExpectedSkipped = ["IO-TEST: funkcja 7/0", "IO-TEST: funkcja 8/0"];
+    private static readonly string[] ExpectedSkipped = ["IO-TEST: function 7/0", "IO-TEST: function 8/0"];
 
     [Theory]
     [InlineData(1, 0, InputCode, IoPointKind.DigitalInput, OperandType.I)]

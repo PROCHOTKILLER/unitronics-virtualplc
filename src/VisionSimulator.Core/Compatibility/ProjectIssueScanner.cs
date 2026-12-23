@@ -1,27 +1,31 @@
-using System.Globalization;
 using VisionSimulator.Core.Hmi;
 using VisionSimulator.Core.Ladder;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Memory;
 using VisionSimulator.Core.Project;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Compatibility;
 
-/// <summary>Porównuje projekt z możliwościami symulatora i podaje miejsca, które zadziałają inaczej niż w sterowniku.</summary>
+/// <summary>Compares the project with the simulator capabilities and lists places that behave differently than on the controller.</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Skan czyta wyłącznie definicję projektu i układ pamięci, bez uruchamiania programu, więc wykrywa też szczeble,
-/// które w symulacji nigdy nie dostaną zasilenia. Takie same braki w jednym szczeblu lub na jednym ekranie to jeden wpis.
+/// [ARCHITECTURE AND ADR]
+/// The scan reads only the project definition and the memory layout, without running the program, so it also detects rungs
+/// that never receive power in the simulation. Identical gaps in one rung or on one display form a single entry.
 /// </remarks>
 public static class ProjectIssueScanner
 {
-    private const string SkippedElement = "Pomijany: przepuszcza zasilenie szczebla i nic nie zapisuje.";
-    private const string UnknownOperand = "Odczyt daje 0, a zapis jest pomijany.";
-    private const string OutsideMemory = "Element z tym operandem nie działa, a warunek nie przewodzi.";
-    private const string HmiOperandEffect = "Wartość jest niewidoczna albo pokazana jako „?”, a wpis i dotyk nie działają.";
+    private static string SkippedElement => CoreText.Issue_EffectSkippedElement;
 
-    /// <summary>Buduje listę braków: najpierw drabinka (w kolejności programu), potem ekrany.</summary>
-    /// <param name="project">Wczytany projekt.</param>
-    /// <param name="memory">Pamięć sterownika; używany jest tylko jej układ.</param>
+    private static string UnknownOperand => CoreText.Issue_EffectUnknownOperand;
+
+    private static string OutsideMemory => CoreText.Issue_EffectOutsideMemory;
+
+    private static string HmiOperandEffect => CoreText.Issue_EffectHmiOperand;
+
+    /// <summary>Builds the gap list: ladder first (in program order), then displays.</summary>
+    /// <param name="project">Loaded project.</param>
+    /// <param name="memory">Controller memory; only its layout is used.</param>
     public static IReadOnlyList<ProjectIssue> Scan(VisiLogicProject project, PlcMemory memory)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -49,8 +53,8 @@ public static class ProjectIssueScanner
                 var place = new IssueGroup();
                 foreach (var element in subroutine.Rungs[r].Elements)
                 {
-                    // [INTENCJA I POWÓD DZIAŁANIA]
-                    // Operandy pomijanego elementu nie mają wpływu na symulację, więc nie zaśmiecają listy.
+                    // [INTENT AND RATIONALE]
+                    // Operands of a skipped element do not affect the simulation, so they do not clutter the list.
                     if (!InstructionRegistry.TryGet(element.Type, out _))
                     {
                         place.Add(ProjectIssueKind.LadderElement, UnsupportedNames.DescribeLadderElement(element.Type), SkippedElement);
@@ -69,7 +73,7 @@ public static class ProjectIssueScanner
                 var rungNumber = r + 1;
                 place.AppendTo(
                     issues,
-                    string.Create(CultureInfo.InvariantCulture, $"{subroutine.Name}, szczebel {rungNumber}"),
+                    $"{subroutine.Name}, {TextFormat.Format(CoreText.Layout_Rung, rungNumber)}",
                     s,
                     rungNumber);
             }
@@ -82,8 +86,8 @@ public static class ProjectIssueScanner
         {
             place.Add(
                 ProjectIssueKind.LadderElement,
-                "formuła, której nie udało się odczytać: " + error,
-                "Blok nie działa i nie zapisuje wyniku.");
+                TextFormat.Format(CoreText.Issue_FormulaUnreadable, error),
+                CoreText.Issue_EffectFormulaUnreadable);
         }
     }
 
@@ -105,17 +109,17 @@ public static class ProjectIssueScanner
         {
             place.Add(
                 ProjectIssueKind.MissingTarget,
-                string.Create(CultureInfo.InvariantCulture, $"podprogram o numerze {subroutineId}"),
-                "Wywołanie jest pomijane.");
+                TextFormat.Format(CoreText.Issue_SubroutineTarget, subroutineId),
+                CoreText.Issue_EffectCallSkipped);
         }
 
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Projekt bez wczytanych ekranów (np. sam eksport drabinki) nie pozwala ocenić, czy ekran istnieje.
+        // [ERROR HANDLING AND EDGE CASES]
+        // A project without loaded displays (e.g. a ladder-only export) does not allow checking whether a display exists.
         if (displayIds.Count > 0
             && FlowInstructions.FindDisplayTarget(element) is { } displayId
             && !displayIds.Contains(displayId))
         {
-            place.Add(ProjectIssueKind.MissingTarget, DescribeDisplay(displayId), "Panel zostaje na bieżącym ekranie.");
+            place.Add(ProjectIssueKind.MissingTarget, DescribeDisplay(displayId), CoreText.Issue_EffectDisplayStays);
         }
     }
 
@@ -135,34 +139,34 @@ public static class ProjectIssueScanner
                 CheckHmiOperand(element.VarOperandType, element.VarOperandAddress, memory, HmiOperandEffect, place);
             }
 
-            CheckHmiOperand(element.TouchOperandType, element.TouchOperandAddress, memory, "Dotyk elementu nie działa.", place);
-            CheckHmiOperand(element.VisibleOperandType, element.VisibleOperandAddress, memory, "Element jest zawsze widoczny.", place);
+            CheckHmiOperand(element.TouchOperandType, element.TouchOperandAddress, memory, CoreText.Issue_EffectTouchDisabled, place);
+            CheckHmiOperand(element.VisibleOperandType, element.VisibleOperandAddress, memory, CoreText.Issue_EffectAlwaysVisible, place);
         }
 
         foreach (var jump in display.Jumps)
         {
-            CheckHmiOperand(jump.OperandTypeCode, jump.OperandAddress, memory, "Skok ekranu nie działa.", place);
+            CheckHmiOperand(jump.OperandTypeCode, jump.OperandAddress, memory, CoreText.Issue_EffectJumpDisabled, place);
             if (jump.TargetTypeCode != HmiJump.DisplayTargetCode)
             {
-                CheckHmiOperand(jump.TargetTypeCode, jump.TargetAddress, memory, "Skok ekranu nie działa.", place);
+                CheckHmiOperand(jump.TargetTypeCode, jump.TargetAddress, memory, CoreText.Issue_EffectJumpDisabled, place);
             }
             else if (!displayIds.Contains(jump.TargetAddress))
             {
-                place.Add(ProjectIssueKind.MissingTarget, DescribeDisplay(jump.TargetAddress), "Panel zostaje na bieżącym ekranie.");
+                place.Add(ProjectIssueKind.MissingTarget, DescribeDisplay(jump.TargetAddress), CoreText.Issue_EffectDisplayStays);
             }
         }
 
         place.AppendTo(
             issues,
-            string.Create(CultureInfo.InvariantCulture, $"Ekran {display.Number}: {display.Name}"),
+            TextFormat.Format(CoreText.Issue_DisplayLocation, display.Number, display.Name),
             subroutineIndex: null,
             rungNumber: null);
     }
 
     private static void CheckHmiOperand(int typeCode, int address, PlcMemory memory, string effect, IssueGroup place)
     {
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // VisiLogic zapisuje adres ujemny, gdy element nie ma operandu albo dotyk otwiera tylko klawiaturę.
+        // [ERROR HANDLING AND EDGE CASES]
+        // VisiLogic stores a negative address when the element has no operand or the touch only opens the keypad.
         if (address < 0)
         {
             return;
@@ -182,17 +186,17 @@ public static class ProjectIssueScanner
     }
 
     private static string DescribeUnknownOperand(int typeCode, int address) =>
-        string.Create(CultureInfo.InvariantCulture, $"operand nieznanego typu (kod {typeCode}, adres {address})");
+        TextFormat.Format(CoreText.Issue_OperandUnknownType, typeCode, address);
 
     private static string DescribeOutside(OperandAddress address, PlcMemory memory) =>
-        $"{address} poza pamięcią układu {memory.Layout.Model}";
+        TextFormat.Format(CoreText.Issue_OperandOutsideMemory, address, memory.Layout.Model);
 
     private static string DescribeDisplay(int id) =>
         id <= 0
-            ? "skok bez wskazanego ekranu"
-            : string.Create(CultureInfo.InvariantCulture, $"ekran o identyfikatorze {id}");
+            ? CoreText.Issue_JumpWithoutDisplay
+            : TextFormat.Format(CoreText.Issue_DisplayWithId, id);
 
-    /// <summary>Braki z jednego szczebla lub ekranu; powtórzenia zwiększają licznik zamiast tworzyć nowe wpisy.</summary>
+    /// <summary>Gaps from one rung or display; repetitions increase the counter instead of creating new entries.</summary>
     private sealed class IssueGroup
     {
         private readonly List<(ProjectIssueKind Kind, string Description, string Effect)> _order = [];

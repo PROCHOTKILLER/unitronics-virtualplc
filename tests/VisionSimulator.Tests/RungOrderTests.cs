@@ -5,7 +5,7 @@ using static VisionSimulator.Tests.LadderTestKit;
 
 namespace VisionSimulator.Tests;
 
-/// <summary>Kolejność wykonania szczebla 2D: sieci, porównania na bieżąco, styki sprzed szczebla.</summary>
+/// <summary>Execution order of a 2D rung: networks, live comparisons, contacts read before the rung.</summary>
 public sealed class RungOrderTests
 {
     private const int Contact = 200;
@@ -20,7 +20,7 @@ public sealed class RungOrderTests
 
     private static ElementOperand Mi(int index) => Mem(OperandType.MI, index);
 
-    // MOV [źródło] → [cel] w podanym miejscu siatki.
+    // MOV [source] → [target] at the given grid position.
     private static LadderElement Move(int id, int xs, int ys, ElementOperand source, ElementOperand target) =>
         At(id, FlowInstructions.StoreOpcode, xs, ys, 0, 0, source, target);
 
@@ -30,7 +30,7 @@ public sealed class RungOrderTests
     [InlineData(10, 70)]
     public void Comparisons_LimitValueCalculatedInTheSameRung(int correction, int expected)
     {
-        // MI 1 = MI 0 + 60, potem ograniczenie do 20..100 i przepisanie wyniku do MI 2.
+        // MI 1 = MI 0 + 60, then a limit to 20..100 and a copy of the result to MI 2.
         var h = new LadderHarness(MainProject(Rung(
             At(1, Contact, 0, 0, 6, 0, Mb(0)),
             At(2, Add, 6, 0, 0, 0, Mi(0), Const(60), Mi(1)),
@@ -101,7 +101,7 @@ public sealed class RungOrderTests
     [Fact]
     public void Comparison_InBranchBehindBlockSeesItsResult()
     {
-        // Za stykiem dwie gałęzie: blok zapisujący MI 1 (góra) i porównanie MI 1 z cewką (dół).
+        // Two branches behind the contact: a block that writes MI 1 (top) and a comparison of MI 1 with a coil (bottom).
         var h = new LadderHarness(MainProject(Rung(
             At(1, Contact, 0, 0, 6, 0, Mb(0)),
             At(2, InstructionRegistry.VerticalWireOpcode, 6, 0, 0, 10),

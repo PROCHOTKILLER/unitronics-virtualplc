@@ -3,40 +3,40 @@ using System.Text;
 
 namespace VisionSimulator.Core.Project;
 
-/// <summary>Wygląd zmiennej HMI zapisany w kolumnie <c>Binary</c> (kolor i czcionka tekstu, teksty stanów, format liczby).</summary>
-/// <param name="ColorFore">Kod koloru tekstu (<c>colorfore</c>) albo null, gdy projekt go nie zapisał.</param>
-/// <param name="States">Stany w kolejności: indeks 0 = wartość 0; pusta lista dla zmiennych bez tekstów stanów.</param>
-/// <param name="Format">Format liczby (<c>format</c>), np. <c>999.9</c>, albo null, gdy projekt go nie zapisał.</param>
-/// <param name="FontNumber">Numer czcionki (<c>fontnumber</c>, a bez niego <c>drawingtext_fontnumber</c>) albo null.</param>
+/// <summary>Appearance of an HMI variable stored in the <c>Binary</c> column (text color and font, state texts, number format).</summary>
+/// <param name="ColorFore">Text color code (<c>colorfore</c>), or null when the project did not store it.</param>
+/// <param name="States">States in order: index 0 = value 0; an empty list for variables without state texts.</param>
+/// <param name="Format">Number format (<c>format</c>), e.g. <c>999.9</c>, or null when the project did not store it.</param>
+/// <param name="FontNumber">Font number (<c>fontnumber</c>, or without it <c>drawingtext_fontnumber</c>), or null.</param>
 public sealed record HmiElementStyle(
     int? ColorFore, IReadOnlyList<HmiElementState> States, string? Format = null, int? FontNumber = null)
 {
-    /// <summary>Dopisek za liczbą (<c>postfix</c>), np. jednostka; spacje wiodące są jego częścią.</summary>
+    /// <summary>Suffix after the number (<c>postfix</c>), e.g. a unit; leading spaces are part of it.</summary>
     public string Postfix { get; init; } = string.Empty;
 
-    /// <summary>Limity wpisu z klawiatury albo null, gdy projekt ich nie włącza.</summary>
+    /// <summary>Keypad entry limits, or null when the project does not enable them.</summary>
     public HmiEntryLimits? EntryLimits { get; init; }
 
-    /// <summary>Ustawienia zmiennej tekstowej ASCII albo null.</summary>
+    /// <summary>Settings of an ASCII text variable, or null.</summary>
     public HmiAsciiSettings? Ascii { get; init; }
 
-    /// <summary>Ustawienia bargrafu z diod albo null.</summary>
+    /// <summary>Settings of an LED bargraph, or null.</summary>
     public HmiBargraphSettings? Bargraph { get; init; }
 
-    /// <summary>Ustawienia wykresu trendu albo null.</summary>
+    /// <summary>Settings of a trend chart, or null.</summary>
     public HmiTrendSettings? Trend { get; init; }
 }
 
-/// <summary>Tekst i kolory jednego stanu zmiennej dwustanowej lub listy tekstów.</summary>
+/// <summary>Text and colors of one state of a two-state variable or a text list.</summary>
 public sealed record HmiElementState(string Text, int? ColorFore, int? ColorBack);
 
-/// <summary>Czyta (tylko do odczytu) listę właściwości zmiennej HMI z kolumny <c>HMI_Elements.Binary</c>.</summary>
+/// <summary>Reads (read-only) the property list of an HMI variable from the <c>HMI_Elements.Binary</c> column.</summary>
 /// <remarks>
-/// [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-/// Nagłówek 8 B: sygnatura 93 B2, int16 zero, int32 długość całkowita. Rekord: int16 typ, int16 długość nazwy (znaki),
-/// int32 skrót, int32 długość rekordu, nazwa UTF-16, wartość, wyrównanie do 4 B. Ostatni rekord ma długość ujemną
-/// i sięga końca danych. Typ 3 = int32, 6 = liczba stałoprzecinkowa (int64 = wartość × 10000), 8 = tekst (int32 liczba
-/// znaków + UTF-16), 11 = wartość logiczna (int16, −1 = prawda); inne typy są pomijane.
+/// [ALGORITHM AND MATH]
+/// 8 B header: signature 93 B2, int16 zero, int32 total length. Record: int16 type, int16 name length (characters),
+/// int32 hash, int32 record length, UTF-16 name, value, padding to 4 B. The last record has a negative length
+/// and reaches the end of the data. Type 3 = int32, 6 = fixed-point number (int64 = value × 10000), 8 = text (int32
+/// character count + UTF-16), 11 = boolean (int16, −1 = true); other types are skipped.
 /// </remarks>
 public static class HmiPropertyBag
 {
@@ -53,7 +53,7 @@ public static class HmiPropertyBag
     private const int MaxTrendPoints = 4096;
     private const int MaxTicks = 100;
 
-    /// <summary>Zwraca wygląd zmiennej albo null, gdy dane są puste lub uszkodzone.</summary>
+    /// <summary>Returns the variable appearance, or null when the data is empty or corrupted.</summary>
     public static HmiElementStyle? TryParse(ReadOnlySpan<byte> data)
     {
         if (data.Length < HeaderLength || data[0] != SignatureFirst || data[1] != SignatureSecond)
@@ -115,8 +115,8 @@ public static class HmiPropertyBag
         var count = values.Count("listcount", MaxStates);
         for (var n = 1; n <= count; n++)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Trend i bargraf też zapisują listcount, ale bez tekstów txt_n — wtedy lista stanów pozostaje pusta.
+            // [ERROR HANDLING AND EDGE CASES]
+            // Trend and bargraph also store listcount, but without txt_n texts — then the state list stays empty.
             if (values.Text($"txt_{n}") is not { } text)
             {
                 break;
@@ -151,8 +151,8 @@ public static class HmiPropertyBag
 
     private static HmiBargraphSettings? ReadBargraph(Values values)
     {
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Pusty lub odwrócony zakres nie daje się przeliczyć na liczbę diod, więc taki opis pomijamy w całości.
+        // [ERROR HANDLING AND EDGE CASES]
+        // An empty or inverted range cannot be converted to a number of LEDs, so such a description is skipped entirely.
         var segments = values.Count("numofleds", HmiBargraphSettings.MaxSegments);
         if (segments == 0
             || values.Amount("minvalue") is not { } minimum

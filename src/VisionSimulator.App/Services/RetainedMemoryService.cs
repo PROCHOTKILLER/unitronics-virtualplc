@@ -1,18 +1,20 @@
 using System.Globalization;
 using System.IO;
 using Microsoft.Extensions.Options;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Memory;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.App.Services;
 
-/// <summary>Przechowuje pamięć podtrzymywaną wczytanego projektu w pliku, tak jak bateria w sterowniku.</summary>
+/// <summary>Keeps the retained memory of the loaded project in a file, like the battery in the controller.</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Kopia powstaje co 30 s, po RESET, przy zaniku zasilania, zmianie projektu i zamknięciu programu; niezmieniona
-/// treść nie jest zapisywana. Błąd dysku trafia do dziennika i nie zatrzymuje symulacji.
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// Kolejność blokad: najpierw <see cref="_gate"/>, potem <see cref="PlcMemory.SyncRoot"/>. Metod tej klasy nie wolno
-/// wołać, trzymając już <see cref="PlcMemory.SyncRoot"/>, bo zapis okresowy zakleszczyłby się z wywołującym.
+/// [ARCHITECTURE AND ADR]
+/// A copy is written every 30 s, after RESET, on power failure, on project change and on program exit; unchanged content
+/// is not written. A disk error goes to the log and does not stop the simulation.
+/// [WARNINGS AND CONSEQUENCES]
+/// Lock order: first <see cref="_gate"/>, then <see cref="PlcMemory.SyncRoot"/>. Methods of this class must not be called
+/// while already holding <see cref="PlcMemory.SyncRoot"/>, because the periodic save would deadlock with the caller.
 /// </remarks>
 public sealed class RetainedMemoryService : IDisposable
 {
@@ -40,7 +42,7 @@ public sealed class RetainedMemoryService : IDisposable
         _timer = new Timer(_ => Save(), state: null, SaveInterval, SaveInterval);
     }
 
-    /// <summary>Numery wejść I bieżącego projektu oznaczonych jako styki NC; zapisywane razem z pamięcią.</summary>
+    /// <summary>Numbers of the current project's I inputs marked as NC contacts; saved together with the memory.</summary>
     public IReadOnlyList<int> NcInputs
     {
         get
@@ -62,16 +64,16 @@ public sealed class RetainedMemoryService : IDisposable
     }
 
     /// <summary>
-    /// Wiąże pamięć z projektem i wpisuje zachowane wartości. Pamięć musi być wcześniej wyzerowana.
-    /// Zwraca true, gdy wartości odtworzono z pliku.
+    /// Binds the memory to a project and writes the retained values into it. The memory must be cleared beforehand.
+    /// Returns true when the values were restored from the file.
     /// </summary>
     public bool Attach(string projectPath, string projectName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(projectPath);
         ArgumentNullException.ThrowIfNull(projectName);
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Znaczniki NC należą do projektu, więc znikają przy jego zmianie także przy wyłączonym zapisie do pliku.
+        // [INTENT AND RATIONALE]
+        // NC marks belong to the project, so they disappear when it changes, also when saving to a file is disabled.
         NcInputs = [];
         if (_directory is null)
         {
@@ -95,33 +97,33 @@ public sealed class RetainedMemoryService : IDisposable
                 _ncInputs = snapshot.NcInputs;
                 var skipped = snapshot.Restore(_memory);
                 var savedAt = File.GetLastWriteTime(_path).ToString("g", CultureInfo.CurrentCulture);
-                _log.Add($"Pamięć: odtworzono wartości zapisane {savedAt} (RESET zeruje pamięć).");
+                _log.Add(TextFormat.Format(AppText.Retain_Restored, savedAt));
                 if (skipped > 0)
                 {
-                    _log.Add($"Pamięć: pominięto {skipped} adresów spoza układu {_memory.Layout.Model}.");
+                    _log.Add(TextFormat.Format(AppText.Retain_Skipped, skipped, _memory.Layout.Model));
                 }
 
                 return true;
             }
             catch (InvalidDataException ex)
             {
-                _log.Add($"Pamięć: plik pominięty, sterownik startuje z wyzerowaną pamięcią — {ex.Message}");
+                _log.Add(TextFormat.Format(AppText.Retain_FileRejected, ex.Message));
                 KeepRejectedFile(_path);
                 return false;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-                // Pliku nie udało się odczytać (np. blokada przez inny program), więc jego treść może być dobra.
-                // Odłączenie ścieżki chroni ją przed nadpisaniem wyzerowaną pamięcią.
+                // [ERROR HANDLING AND EDGE CASES]
+                // The file could not be read (for example locked by another program), so its content may be good.
+                // Detaching the path protects it from being overwritten with the cleared memory.
                 _path = null;
-                _log.Add($"Pamięć: nie odczytano pliku, wartości tej sesji nie będą zapisane — {ex.Message}");
+                _log.Add(TextFormat.Format(AppText.Retain_FileUnreadable, ex.Message));
                 return false;
             }
         }
     }
 
-    /// <summary>Zapisuje pamięć bieżącego projektu i kończy powiązanie z nim (przed zmianą projektu).</summary>
+    /// <summary>Saves the memory of the current project and ends the binding to it (before a project change).</summary>
     public void Detach()
     {
         lock (_gate)
@@ -132,7 +134,7 @@ public sealed class RetainedMemoryService : IDisposable
         }
     }
 
-    /// <summary>Zapisuje pamięć, jeśli projekt jest wczytany, a treść się zmieniła. Można wołać z dowolnego wątku.</summary>
+    /// <summary>Saves the memory if a project is loaded and the content has changed. May be called from any thread.</summary>
     public void Save()
     {
         lock (_gate)
@@ -157,11 +159,11 @@ public sealed class RetainedMemoryService : IDisposable
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // [INTENCJA I POWÓD DZIAŁANIA]
-                // Zapis powtarza się co 30 s; jeden wpis na serię błędów nie zasłania reszty dziennika.
+                // [INTENT AND RATIONALE]
+                // The save repeats every 30 s; one entry per series of errors does not hide the rest of the log.
                 if (!_saveFailed)
                 {
-                    _log.Add($"Pamięć: nie zapisano pliku — {ex.Message}");
+                    _log.Add(TextFormat.Format(AppText.Retain_NotSaved, ex.Message));
                 }
 
                 _saveFailed = true;
@@ -185,7 +187,7 @@ public sealed class RetainedMemoryService : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _log.Add($"Pamięć: nie zachowano kopii odrzuconego pliku — {ex.Message}");
+            _log.Add(TextFormat.Format(AppText.Retain_CopyNotKept, ex.Message));
         }
     }
 }

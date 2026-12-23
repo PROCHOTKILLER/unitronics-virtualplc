@@ -1,10 +1,10 @@
 namespace VisionSimulator.Core.Hmi;
 
-/// <summary>Zamienia kody kolorów projektu VisiLogic na ARGB: przez paletę projektu albo wprost.</summary>
+/// <summary>Converts VisiLogic project color codes to ARGB: through the project palette or directly.</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Panele kolorowe zapisują w ekranach indeks tabeli <c>HMI_Palettes</c> (0 = czerwony, 6 = biały, 7 = czarny).
-/// Panele monochromatyczne nie mają palety i zapisują kolor wprost jako 0x00BBGGRR (<see cref="Direct"/>).
+/// [ARCHITECTURE AND ADR]
+/// Color panels store in the displays an index into the <c>HMI_Palettes</c> table (0 = red, 6 = white, 7 = black).
+/// Monochrome panels have no palette and store the color directly as 0x00BBGGRR (<see cref="Direct"/>).
 /// </remarks>
 public sealed class HmiPalette
 {
@@ -13,13 +13,13 @@ public sealed class HmiPalette
 
     private HmiPalette(uint[]? entries) => _entries = entries;
 
-    /// <summary>Kolory zapisane wprost, bez palety.</summary>
+    /// <summary>Colors stored directly, without a palette.</summary>
     public static HmiPalette Direct { get; } = new(null);
 
-    /// <summary>Czy kody kolorów są indeksami palety.</summary>
+    /// <summary>Whether color codes are palette indexes.</summary>
     public bool IsIndexed => _entries is not null;
 
-    /// <summary>Czyta paletę (4 B na wpis: niebieski, zielony, czerwony, numer wpisu); puste dane dają <see cref="Direct"/>.</summary>
+    /// <summary>Reads a palette (4 B per entry: blue, green, red, entry number); empty data gives <see cref="Direct"/>.</summary>
     public static HmiPalette Parse(ReadOnlySpan<byte> data)
     {
         var count = data.Length / EntryLength;
@@ -38,11 +38,11 @@ public sealed class HmiPalette
         return new HmiPalette(entries);
     }
 
-    /// <summary>Kolor kodu; kod ujemny (przezroczysty) lub spoza palety zwraca <paramref name="fallbackArgb"/>.</summary>
+    /// <summary>Color of a code; a negative (transparent) code or one outside the palette gives <paramref name="fallbackArgb"/>.</summary>
     /// <remarks>
-    /// [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-    /// Bez palety zero oznacza „kolor nieustawiony”: zmienne paneli monochromatycznych mają zero jednocześnie jako kolor
-    /// tekstu i tła. W palecie zero jest zwykłym wpisem (czerwony).
+    /// [ERROR HANDLING AND EDGE CASES]
+    /// Without a palette zero means "color not set": variables of monochrome panels have zero as both the text color and the
+    /// background color. In a palette zero is an ordinary entry (red).
     /// </remarks>
     public uint Decode(int code, uint fallbackArgb)
     {

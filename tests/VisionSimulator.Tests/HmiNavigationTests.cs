@@ -9,7 +9,7 @@ namespace VisionSimulator.Tests;
 
 public sealed class HmiNavigationTests
 {
-    // Kody elementów LAD: 200 = styk NO, 204 = cewka, 603 = Load HMI Display, 900 = MOV.
+    // LAD element codes: 200 = NO contact, 204 = coil, 603 = Load HMI Display, 900 = MOV.
     private const int ContactNo = 200;
     private const int Coil = 204;
     private const int JumpHmi = 603;
@@ -81,7 +81,7 @@ public sealed class HmiNavigationTests
         Assert.True(h.Interpreter.AnomalyCount > 0);
     }
 
-    private static HmiDisplay Display(int id, int guid) => new(id, "Ekran", 0, [], [], guid);
+    private static HmiDisplay Display(int id, int guid) => new(id, "Display", 0, [], [], guid);
 
     private static LadderHarness JumpHarness(ElementOperand target)
     {

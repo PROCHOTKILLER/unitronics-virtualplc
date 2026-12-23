@@ -1,32 +1,34 @@
+using VisionSimulator.Core.Resources;
+
 namespace VisionSimulator.Core.Compatibility;
 
-/// <summary>Rodzaj braku wykrytego w projekcie po wczytaniu.</summary>
+/// <summary>Kind of gap found in the project after loading.</summary>
 public enum ProjectIssueKind
 {
-    /// <summary>Element drabinki, którego symulator nie wykonuje.</summary>
+    /// <summary>A ladder element that the simulator does not execute.</summary>
     LadderElement,
 
-    /// <summary>Operand drabinki o nieznanym typie albo spoza pamięci sterownika.</summary>
+    /// <summary>A ladder operand of unknown type or outside the controller memory.</summary>
     LadderOperand,
 
-    /// <summary>Wywołanie podprogramu lub skok do ekranu, którego nie ma w projekcie.</summary>
+    /// <summary>A subroutine call or a display jump whose target is not in the project.</summary>
     MissingTarget,
 
-    /// <summary>Element ekranu pomijany albo rysowany w uproszczeniu.</summary>
+    /// <summary>A display element that is skipped or drawn in a simplified way.</summary>
     HmiElement,
 
-    /// <summary>Operand ekranu o nieznanym typie albo spoza pamięci sterownika.</summary>
+    /// <summary>A display operand of unknown type or outside the controller memory.</summary>
     HmiOperand,
 }
 
-/// <summary>Brak zgodności projektu z symulatorem: miejsce, opis i skutek dla działania programu lub ekranu.</summary>
-/// <param name="Kind">Rodzaj braku.</param>
-/// <param name="Location">Podprogram i szczebel albo ekran.</param>
-/// <param name="Description">Czego brakuje.</param>
-/// <param name="Effect">Co symulator robi w tym miejscu.</param>
-/// <param name="Count">Liczba takich samych braków w jednym miejscu.</param>
-/// <param name="SubroutineIndex">Pozycja podprogramu w projekcie; null dla ekranów.</param>
-/// <param name="RungNumber">Numer szczebla liczony od 1; null dla ekranów.</param>
+/// <summary>Incompatibility between the project and the simulator: place, description and effect on the program or display.</summary>
+/// <param name="Kind">Kind of gap.</param>
+/// <param name="Location">Subroutine and rung, or display.</param>
+/// <param name="Description">What is missing.</param>
+/// <param name="Effect">What the simulator does at this place.</param>
+/// <param name="Count">Number of identical gaps at one place.</param>
+/// <param name="SubroutineIndex">Position of the subroutine in the project; null for displays.</param>
+/// <param name="RungNumber">Rung number counted from 1; null for displays.</param>
 public sealed record ProjectIssue(
     ProjectIssueKind Kind,
     string Location,
@@ -36,16 +38,16 @@ public sealed record ProjectIssue(
     int? SubroutineIndex = null,
     int? RungNumber = null)
 {
-    /// <summary>Nazwa rodzaju braku do wyświetlenia.</summary>
+    /// <summary>Name of the gap kind for display.</summary>
     public string Category => Kind switch
     {
-        ProjectIssueKind.LadderElement => "Element LAD",
-        ProjectIssueKind.LadderOperand => "Operand LAD",
-        ProjectIssueKind.MissingTarget => "Brak celu",
-        ProjectIssueKind.HmiElement => "Element HMI",
-        _ => "Operand HMI",
+        ProjectIssueKind.LadderElement => CoreText.Issue_CategoryLadderElement,
+        ProjectIssueKind.LadderOperand => CoreText.Issue_CategoryLadderOperand,
+        ProjectIssueKind.MissingTarget => CoreText.Issue_CategoryMissingTarget,
+        ProjectIssueKind.HmiElement => CoreText.Issue_CategoryHmiElement,
+        _ => CoreText.Issue_CategoryHmiOperand,
     };
 
-    /// <summary>Czy brak wskazuje szczebel, który można pokazać w widoku drabinki.</summary>
+    /// <summary>Whether the gap points to a rung that can be shown in the ladder view.</summary>
     public bool HasRung => SubroutineIndex is not null && RungNumber is not null;
 }

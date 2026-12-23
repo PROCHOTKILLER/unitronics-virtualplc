@@ -27,10 +27,10 @@ public sealed class PcomIdentityTests
     [Fact]
     public void Handler_PlcNameTakesPrecedenceOverModel()
     {
-        var handler = new PcomAsciiCommandHandler(new PlcMemory(PlcMemoryLayout.V350), "Komora");
+        var handler = new PcomAsciiCommandHandler(new PlcMemory(PlcMemoryLayout.V350), "Cooler");
         handler.SetControllerModel("V350-35-R34");
 
-        Assert.Equal(PcomAsciiCodec.BuildResponse("00", "ID", "Komora"), Identify(handler));
+        Assert.Equal(PcomAsciiCodec.BuildResponse("00", "ID", "Cooler"), Identify(handler));
     }
 
     [Fact]

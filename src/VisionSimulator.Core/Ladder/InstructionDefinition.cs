@@ -1,6 +1,6 @@
 namespace VisionSimulator.Core.Ladder;
 
-/// <summary>Rola elementu w rozwiązywaniu szczebla.</summary>
+/// <summary>Role of an element in solving a rung.</summary>
 internal enum InstructionRole
 {
     HorizontalWire,
@@ -10,21 +10,21 @@ internal enum InstructionRole
     Return,
 }
 
-/// <summary>Warunek (styk, porównanie): zwraca, czy element przewodzi.</summary>
+/// <summary>Condition (contact, comparison): returns whether the element conducts.</summary>
 internal delegate bool ConditionHandler(CompiledElement element, LadderExecution execution);
 
-/// <summary>Akcja (cewka, blok funkcyjny): <paramref name="power"/> to stan zasilenia wejścia elementu.</summary>
+/// <summary>Action (coil, function block): <paramref name="power"/> is the power state of the element input.</summary>
 internal delegate void ActionHandler(CompiledElement element, LadderExecution execution, bool power);
 
-/// <summary>Wpis rejestru instrukcji: opcode, rola, domyślna szerokość w siatce i procedura obsługi.</summary>
-/// <param name="Opcode">Kod instrukcji w projekcie VisiLogic.</param>
-/// <param name="Name">Skrót nazwy.</param>
-/// <param name="Role">Rola w rozwiązywaniu szczebla.</param>
-/// <param name="DefaultWidth">Szerokość w siatce, gdy projekt jej nie podaje.</param>
-/// <param name="Condition">Procedura warunku.</param>
-/// <param name="Action">Procedura akcji.</param>
+/// <summary>Instruction registry entry: opcode, role, default width in the grid and handler.</summary>
+/// <param name="Opcode">Instruction code in the VisiLogic project.</param>
+/// <param name="Name">Short name.</param>
+/// <param name="Role">Role in solving a rung.</param>
+/// <param name="DefaultWidth">Width in the grid when the project does not give it.</param>
+/// <param name="Condition">Condition handler.</param>
+/// <param name="Action">Action handler.</param>
 /// <param name="ReadsLive">
-/// Warunek czyta operandy w chwili użycia (porównania), a nie stan sprzed szczebla (styki).
+/// The condition reads its operands at the moment of use (comparisons), not the state from before the rung (contacts).
 /// </param>
 internal sealed record InstructionDefinition(
     int Opcode,

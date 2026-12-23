@@ -3,7 +3,7 @@ using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Tests;
 
-/// <summary>Testy rozpoznania sterownika w konfiguracji sprzętu i rozdzielczości jego panelu.</summary>
+/// <summary>Tests of controller detection in the hardware configuration and of its panel resolution.</summary>
 public sealed class ControllerModelTests
 {
     private const int ControllerType = 1;
@@ -11,7 +11,7 @@ public sealed class ControllerModelTests
     private const int RailModuleType = 3;
 
     private static HmiDisplay DisplayWithElement(int xs, int ys, int dx, int dy) =>
-        new(1, "Ekran", 0, [new HmiElement(1, 1, 0, string.Empty, xs, ys, dx, dy, 0, 0, 0, -1, 1, -1, -1, KeypadEntry: false)], []);
+        new(1, "Display", 0, [new HmiElement(1, 1, 0, string.Empty, xs, ys, dx, dy, 0, 0, 0, -1, 1, -1, -1, KeypadEntry: false)], []);
 
     [Theory]
     [InlineData("V-1040", 800, 600)]
@@ -37,7 +37,7 @@ public sealed class ControllerModelTests
     [InlineData(601, 540, 195, 56, 800, 600)]
     [InlineData(int.MaxValue, 0, int.MaxValue, 1, 800, 600)]
     public void Resolve_UnknownModelFitsElements(int xs, int ys, int dx, int dy, int width, int height) =>
-        Assert.Equal(new HmiScreenSize(width, height), HmiScreenSize.Resolve("NIEZNANY", [DisplayWithElement(xs, ys, dx, dy)]));
+        Assert.Equal(new HmiScreenSize(width, height), HmiScreenSize.Resolve("UNKNOWN", [DisplayWithElement(xs, ys, dx, dy)]));
 
     [Fact]
     public void Resolve_WithoutModelAndDisplaysGivesDefault() =>

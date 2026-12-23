@@ -1,36 +1,36 @@
 namespace VisionSimulator.Core.Profile;
 
 /// <summary>
-/// Profil projektu symulatora (plik JSON): model i układ pamięci sterownika, wartości początkowe oraz prosta
-/// symulacja obiektu (sprzężenia zwrotne wyjść na wejścia i wielkości analogowe z inercją I rzędu).
+/// Simulator project profile (JSON file): controller model and memory layout, initial values and a simple
+/// plant simulation (feedbacks from outputs to inputs and analog quantities with a first-order lag).
 /// </summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Zachowania specyficzne dla konkretnej maszyny opisuje wyłącznie profil — silnik i interpreter LAD nie zawierają
-/// warunków pod żaden projekt. Adresy operandów zapisuje się tekstowo, np. <c>"MI 10"</c>, <c>"O 0"</c>.
+/// [ARCHITECTURE AND ADR]
+/// Behaviour specific to a particular machine is described only by the profile; the engine and the LAD interpreter contain
+/// no conditions for any project. Operand addresses are written as text, e.g. <c>"MI 10"</c>, <c>"O 0"</c>.
 /// </remarks>
 public sealed record SimulatorProfile
 {
-    /// <summary>Nazwa profilu widoczna w dzienniku.</summary>
+    /// <summary>Profile name shown in the log.</summary>
     public string Name { get; init; } = string.Empty;
 
-    /// <summary>Model bazowy układu pamięci (obecnie <c>V350</c>).</summary>
+    /// <summary>Base model of the memory layout (currently <c>V350</c>).</summary>
     public string Model { get; init; } = "V350";
 
-    /// <summary>Opcjonalne nadpisanie liczności operandów modelu bazowego.</summary>
+    /// <summary>Optional override of the operand counts of the base model.</summary>
     public MemoryLayoutOverrides? Memory { get; init; }
 
-    /// <summary>Wartości zapisywane w pierwszym skanie po zimnym starcie (RESET), przed drabinką.</summary>
+    /// <summary>Values written in the first scan after a cold start (RESET), before the ladder.</summary>
     public IReadOnlyList<InitialValueDefinition> InitialValues { get; init; } = [];
 
-    /// <summary>Sprzężenia bitowe z opóźnieniem, np. wyjście stycznika → wejście potwierdzenia.</summary>
+    /// <summary>Bit feedbacks with a delay, e.g. contactor output → confirmation input.</summary>
     public IReadOnlyList<DigitalFeedbackDefinition> DigitalFeedback { get; init; } = [];
 
-    /// <summary>Wielkości analogowe dążące do wartości zadanej z inercją I rzędu (temperatura, ciśnienie, AO → AI).</summary>
+    /// <summary>Analog quantities approaching a setpoint with a first-order lag (temperature, pressure, AO → AI).</summary>
     public IReadOnlyList<AnalogFollowerDefinition> AnalogFollowers { get; init; } = [];
 }
 
-/// <summary>Nadpisania liczności operandów; pole puste = wartość modelu bazowego.</summary>
+/// <summary>Operand count overrides; an empty field = the base model value.</summary>
 public sealed record MemoryLayoutOverrides
 {
     public int? Inputs { get; init; }
@@ -68,7 +68,7 @@ public sealed record MemoryLayoutOverrides
     public int? Counters { get; init; }
 }
 
-/// <summary>Wartość początkowa operandu (bit: 0/1, rejestr: liczba, MF: liczba zmiennoprzecinkowa).</summary>
+/// <summary>Initial operand value (bit: 0/1, register: number, MF: floating-point number).</summary>
 public sealed record InitialValueDefinition
 {
     public string Address { get; init; } = string.Empty;
@@ -76,7 +76,7 @@ public sealed record InitialValueDefinition
     public double Value { get; init; }
 }
 
-/// <summary>Bit docelowy podąża za bitem źródłowym po upływie opóźnienia załączenia / wyłączenia.</summary>
+/// <summary>The target bit follows the source bit after the on / off delay elapses.</summary>
 public sealed record DigitalFeedbackDefinition
 {
     public string Source { get; init; } = string.Empty;
@@ -87,13 +87,13 @@ public sealed record DigitalFeedbackDefinition
 
     public double OffDelayMs { get; init; }
 
-    /// <summary>Negacja: bit docelowy = NOT źródło (np. styk NC krańcówki).</summary>
+    /// <summary>Negation: target bit = NOT source (e.g. the NC contact of a limit switch).</summary>
     public bool Invert { get; init; }
 }
 
 /// <summary>
-/// Rejestr docelowy dąży do wartości zadanej: z bitu (<see cref="SourceBit"/>: <see cref="OnValue"/> / <see cref="OffValue"/>)
-/// albo z rejestru (<see cref="SourceRegister"/>: <c>Gain · źródło + Offset</c>). Dokładnie jedno źródło jest wymagane.
+/// The target register approaches a setpoint: from a bit (<see cref="SourceBit"/>: <see cref="OnValue"/> / <see cref="OffValue"/>)
+/// or from a register (<see cref="SourceRegister"/>: <c>Gain · source + Offset</c>). Exactly one source is required.
 /// </summary>
 public sealed record AnalogFollowerDefinition
 {
@@ -111,7 +111,7 @@ public sealed record AnalogFollowerDefinition
 
     public double Offset { get; init; }
 
-    /// <summary>Stała czasowa inercji w ms; 0 = wartość zadana od razu.</summary>
+    /// <summary>Lag time constant in ms; 0 = the setpoint immediately.</summary>
     public double TimeConstantMs { get; init; }
 
     public double? Min { get; init; }

@@ -3,14 +3,14 @@ using VisionSimulator.Core.Project;
 
 namespace VisionSimulator.Core.Ladder;
 
-/// <summary>Dzieli szczebel 2D na sieci i wyznacza kolejność porównań oraz akcji zgodną z kodem kompilatora VisiLogic.</summary>
+/// <summary>Splits a 2D rung into networks and determines the order of comparisons and actions matching the VisiLogic compiler code.</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Kolejność odtworzono z kodu wynikowego zapisanego w projektach VisiLogic dla V350:
-/// 1. Sieć tworzą elementy połączone węzłami lub leżące w tym samym wierszu; wspólna lewa szyna nie łączy sieci.
-/// 2. Sieci wykonywane są z góry na dół, a w sieci akcje według wiersza, potem kolumny.
-/// 3. Sieć zaczynająca się od styku NO bitu SB 1 (zawsze 1) wykonywana jest przed pozostałymi.
-/// 4. Porównanie liczone jest dopiero przed pierwszą akcją, która od niego zależy, więc widzi wyniki wcześniejszych akcji.
+/// [ARCHITECTURE AND ADR]
+/// The order was reconstructed from the compiled code stored in VisiLogic projects for V350:
+/// 1. A network consists of elements connected by nodes or lying in the same row; the common left rail does not join networks.
+/// 2. Networks are executed from top to bottom, and within a network actions go by row, then by column.
+/// 3. A network starting with an NO contact of bit SB 1 (always 1) is executed before the others.
+/// 4. A comparison is calculated only before the first action that depends on it, so it sees the results of earlier actions.
 /// </remarks>
 internal static class RungNetworkBuilder
 {
@@ -62,9 +62,9 @@ internal static class RungNetworkBuilder
         }
     }
 
-    // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-    // Dla każdego węzła: skąd może do niego dopłynąć moc (węzeł źródłowy) i które porównanie leży na tym odcinku
-    // (-1 = żadne). Kierunki są odwrotnością propagacji w RungSolver.
+    // [ALGORITHM AND MATH]
+    // For every node: where power can flow to it from (source node) and which comparison lies on that segment
+    // (-1 = none). The directions are the reverse of the propagation in RungSolver.
     private static List<(int Source, int Comparison)>[] BuildFeeders(CompiledElement[] elements, int nodeCount)
     {
         var feeders = new List<(int Source, int Comparison)>[nodeCount];
@@ -122,8 +122,8 @@ internal static class RungNetworkBuilder
             steps.Add(action);
         }
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Porównanie bez zależnej akcji nie wpływa na program, ale widok drabinki pokazuje jego wynik.
+        // [INTENT AND RATIONALE]
+        // A comparison without a dependent action does not affect the program, but the ladder view shows its result.
         foreach (var i in members)
         {
             if (elements[i].Definition.ReadsLive && !scheduled[i])

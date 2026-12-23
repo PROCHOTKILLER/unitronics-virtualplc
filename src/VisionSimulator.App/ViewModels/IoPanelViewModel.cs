@@ -7,29 +7,29 @@ using VisionSimulator.App.Services;
 using VisionSimulator.Core.Engine;
 using VisionSimulator.Core.Hmi;
 using VisionSimulator.Core.Ladder;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Memory;
 using VisionSimulator.Core.Modbus;
 using VisionSimulator.Core.Project;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.App.ViewModels;
 
-/// <summary>Stan widocznych wierszy panelu odczytany pod blokadą pamięci.</summary>
+/// <summary>State of the visible panel rows, read under the memory lock.</summary>
 public sealed record IoPanelSnapshot(
     IReadOnlyList<KeyValuePair<IoRow, long>> Values,
     IReadOnlyDictionary<OperandAddress, long> Held,
     IReadOnlyDictionary<OperandAddress, bool> Forced);
 
-/// <summary>Panel wejść i wyjść: punkty I/O modułów z ręcznym ustawianiem wejść i wymuszaniem wyjść.</summary>
+/// <summary>Input and output panel: module I/O points with manual setting of inputs and forcing of outputs.</summary>
 /// <remarks>
-/// [ARCHITEKTURA I ADR]
-/// Wejścia trzyma <see cref="VirtualInputs"/>, a wyjścia wymusza <see cref="ForceTable"/>; wiersze pokazują tylko
-/// stan odczytany przez <see cref="CaptureValues"/> (pod blokadą pamięci) i <see cref="Apply"/> (poza nią).
-/// Kolejność wierszy i rozdzielczość wejść wyznaczają też mapę rejestrów Modbus (<see cref="ModbusIoMap"/>).
+/// [ARCHITECTURE AND ADR]
+/// <see cref="VirtualInputs"/> holds the inputs and <see cref="ForceTable"/> forces the outputs; the rows only show
+/// the state read by <see cref="CaptureValues"/> (under the memory lock) and <see cref="Apply"/> (outside of it).
+/// The row order and the input resolution also define the Modbus register map (<see cref="ModbusIoMap"/>).
 /// </remarks>
 public sealed partial class IoPanelViewModel : ObservableObject
 {
-    public const string AllGroups = "Wszystkie";
-
     private const string Unused = "—";
 
     private readonly PlcEngine _engine;
@@ -54,12 +54,12 @@ public sealed partial class IoPanelViewModel : ObservableObject
     private bool _usedOnly;
 
     [ObservableProperty]
-    private string _summary = "Wczytaj projekt, aby zobaczyć wejścia i wyjścia.";
+    private string _summary = AppText.Io_NoProject;
 
     [ObservableProperty]
     private string _message = string.Empty;
 
-    /// <summary>Zakładka widoczna — tylko wtedy wartości są odczytywane co tick timera UI.</summary>
+    /// <summary>The tab is visible; only then the values are read on every tick of the UI timer.</summary>
     [ObservableProperty]
     private bool _isActive;
 
@@ -83,9 +83,12 @@ public sealed partial class IoPanelViewModel : ObservableObject
         _modbus = modbus;
     }
 
+    /// <summary>The module filter entry that shows every module.</summary>
+    public static string AllGroups => AppText.Common_All;
+
     public ObservableCollection<string> Groups { get; } = [AllGroups];
 
-    /// <summary>Buduje wiersze z konfiguracji sprzętu i operandów projektu; zwalnia wejścia poprzedniego projektu.</summary>
+    /// <summary>Builds the rows from the hardware configuration and project operands; releases the previous inputs.</summary>
     public void SetProject(VisiLogicProject project, LadderLayout layout)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -120,8 +123,8 @@ public sealed partial class IoPanelViewModel : ObservableObject
         _addresses = _all.Select(r => r.Address).ToHashSet();
         UpdateModbusMap();
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Znaczniki wracają przed subskrypcją zmian, żeby odtworzenie nie zapisywało listy od nowa dla każdego wiersza.
+        // [INTENT AND RATIONALE]
+        // The marks are restored before subscribing to changes, so that restoring does not save the list again per row.
         RestoreNormallyClosed();
         var normallyClosed = CloseNormallyClosedInputs();
         foreach (var row in _all)
@@ -129,8 +132,8 @@ public sealed partial class IoPanelViewModel : ObservableObject
             row.PropertyChanged += OnRowPropertyChanged;
         }
 
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Czyszczenie listy sprawia, że ComboBox zapisuje do filtra null — wybór zapamiętujemy przed przebudową.
+        // [ERROR HANDLING AND EDGE CASES]
+        // Clearing the list makes the ComboBox write null to the filter, so the selection is remembered before the rebuild.
         var selected = GroupFilter;
         Groups.Clear();
         Groups.Add(AllGroups);
@@ -144,20 +147,19 @@ public sealed partial class IoPanelViewModel : ObservableObject
         var messages = new List<string>();
         if (normallyClosed > 0)
         {
-            messages.Add(string.Create(CultureInfo.CurrentCulture, $"Wejścia NC ustawione na 1: {normallyClosed:N0}."));
+            messages.Add(string.Format(CultureInfo.CurrentCulture, AppText.Io_NormallyClosedSet, normallyClosed));
         }
 
         if (skipped.Count > 0)
         {
-            messages.Add(string.Create(
-                CultureInfo.CurrentCulture, $"Pominięte adresy spoza układu pamięci sterownika: {skipped.Count:N0}."));
+            messages.Add(string.Format(CultureInfo.CurrentCulture, AppText.Io_SkippedAddresses, skipped.Count));
         }
 
         Message = string.Join(" ", messages);
         ApplyFilter();
     }
 
-    /// <summary>Odczytuje stan widocznych wierszy; wywołujący trzyma <c>lock (memory.SyncRoot)</c>.</summary>
+    /// <summary>Reads the state of the visible rows; the caller holds <c>lock (memory.SyncRoot)</c>.</summary>
     public IoPanelSnapshot? CaptureValues()
     {
         if (!IsActive)
@@ -176,7 +178,7 @@ public sealed partial class IoPanelViewModel : ObservableObject
         return new IoPanelSnapshot(values, _inputs.Snapshot(), _force.Snapshot());
     }
 
-    /// <summary>Zapisuje odczytany stan w wierszach; wołać poza blokadą pamięci.</summary>
+    /// <summary>Writes the read state to the rows; call outside the memory lock.</summary>
     public void Apply(IoPanelSnapshot? snapshot)
     {
         if (snapshot is null)
@@ -189,8 +191,8 @@ public sealed partial class IoPanelViewModel : ObservableObject
             var isHeld = snapshot.Held.TryGetValue(row.Address, out var held);
             bool? forced = snapshot.Forced.TryGetValue(row.Address, out var forcedValue) ? forcedValue : null;
 
-            // [INTENCJA I POWÓD DZIAŁANIA]
-            // Trzymany rejestr pokazuje ustawioną wartość, a nie chwilowy zapis profilu lub LAD — suwak nie skacze.
+            // [INTENT AND RATIONALE]
+            // A held register shows the set value, not a momentary write of the profile or LAD, so the slider does not jump.
             row.Apply(isHeld && !row.IsBit ? held : memoryValue, isHeld, forced);
         }
 
@@ -228,7 +230,7 @@ public sealed partial class IoPanelViewModel : ObservableObject
             _inputs.Set(row.Address, value ? 1 : 0);
         }
 
-        Message = $"{row.Address} = {(value ? 1 : 0)} (ustawione ręcznie)";
+        Message = TextFormat.Format(AppText.Io_SetManually, row.Address, value ? 1 : 0);
         Refresh();
     }
 
@@ -241,15 +243,15 @@ public sealed partial class IoPanelViewModel : ObservableObject
         }
 
         _inputs.BeginPulse(row.Address);
-        Message = $"{row.Address}: przytrzymane";
+        Message = TextFormat.Format(AppText.Io_Held, row.Address);
         Refresh();
     }
 
     [RelayCommand]
     private void ReleasePress(IoRow? row)
     {
-        // [OSTRZEŻENIA I KONSEKWENCJE]
-        // Bez warunku na wymuszenie: wiersz wymuszony w trakcie trzymania też musi zakończyć impuls.
+        // [WARNINGS AND CONSEQUENCES]
+        // No condition on forcing: a row forced while it was held must also end the pulse.
         if (row is null || !row.IsDigitalInput)
         {
             return;
@@ -260,7 +262,7 @@ public sealed partial class IoPanelViewModel : ObservableObject
             _inputs.EndPulse(row.Address, _engine.State == PlcRunState.Run);
         }
 
-        Message = $"{row.Address}: zwolniony przycisk";
+        Message = TextFormat.Format(AppText.Io_ButtonReleased, row.Address);
         Refresh();
     }
 
@@ -281,12 +283,12 @@ public sealed partial class IoPanelViewModel : ObservableObject
         if (row.IsHoldableRegister)
         {
             _inputs.Set(row.Address, number);
-            Message = $"{row.Address} = {number.ToString(CultureInfo.InvariantCulture)} (ustawione ręcznie)";
+            Message = TextFormat.Format(AppText.Io_SetManually, row.Address, number.ToString(CultureInfo.InvariantCulture));
         }
         else
         {
-            // [INTENCJA I POWÓD DZIAŁANIA]
-            // Licznik zapisujemy jednorazowo: sprzęt i program nadal zmieniają jego rejestr.
+            // [INTENT AND RATIONALE]
+            // A counter is written once: the hardware and the program keep changing its register.
             lock (_memory.SyncRoot)
             {
                 _memory.SetNumber(row.Address, number);
@@ -308,11 +310,11 @@ public sealed partial class IoPanelViewModel : ObservableObject
             return;
         }
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Zwolnione wejście przejmuje klient Modbus od razu, także w STOP, gdy nie ma skanu, który by je odświeżył.
+        // [INTENT AND RATIONALE]
+        // The Modbus client takes over a released input at once, also in STOP, when no scan would refresh it.
         _modbus.Reapply();
         row.Message = string.Empty;
-        Message = $"Zwolniono {row.Address}.";
+        Message = TextFormat.Format(AppText.Common_Released, row.Address);
         Refresh();
     }
 
@@ -321,18 +323,18 @@ public sealed partial class IoPanelViewModel : ObservableObject
     {
         _inputs.ReleaseAll();
         _modbus.Reapply();
-        Message = "Zwolniono wszystkie wejścia.";
+        Message = AppText.Io_AllReleased;
         Refresh();
     }
 
-    /// <summary>Ustawia 1 na wszystkich wejściach oznaczonych jako NC, np. po „Zwolnij wszystkie wejścia”.</summary>
+    /// <summary>Sets 1 on all inputs marked as NC, for example after all inputs have been released.</summary>
     [RelayCommand]
     private void SetNormallyClosed()
     {
         var count = CloseNormallyClosedInputs();
         Message = count == 0
-            ? "Żadne wejście nie jest oznaczone jako NC. Zaznacz „NC” przy wejściach ze stykiem rozwiernym (np. STOP, termik)."
-            : string.Create(CultureInfo.CurrentCulture, $"Wejścia NC ustawione na 1: {count:N0}.");
+            ? AppText.Io_NoNormallyClosed
+            : string.Format(CultureInfo.CurrentCulture, AppText.Io_NormallyClosedSet, count);
         Refresh();
     }
 
@@ -350,13 +352,13 @@ public sealed partial class IoPanelViewModel : ObservableObject
             return;
         }
 
-        Message = $"Zwolniono wymuszenie {row.Address}.";
+        Message = TextFormat.Format(AppText.Io_ForceReleased, row.Address);
         Refresh();
     }
 
     private IoRow CreateRow(IoPoint point, string groupTitle, ProjectOperand? operand) =>
         operand is null
-            ? new IoRow(point, groupTitle, string.Empty, Unused, "Nieużywany w drabince i na ekranach.", SetHeldValue)
+            ? new IoRow(point, groupTitle, string.Empty, Unused, AppText.Io_Unused, SetHeldValue)
             : new IoRow(
                 point,
                 groupTitle,
@@ -383,12 +385,12 @@ public sealed partial class IoPanelViewModel : ObservableObject
         if (row.IsNormallyClosed)
         {
             _inputs.Set(row.Address, 1);
-            Message = $"{row.Address}: styk NC, w spoczynku 1";
+            Message = TextFormat.Format(AppText.Io_MarkedNormallyClosed, row.Address);
         }
         else
         {
-            // [INTENCJA I POWÓD DZIAŁANIA]
-            // Samo zwolnienie zostawia ostatnią wartość, więc bez zera wejście nadal wyglądałoby na zwarty styk NC.
+            // [INTENT AND RATIONALE]
+            // A release alone keeps the last value, so without the zero the input would still look like a closed NC contact.
             lock (_memory.SyncRoot)
             {
                 _inputs.Set(row.Address, 0);
@@ -396,14 +398,15 @@ public sealed partial class IoPanelViewModel : ObservableObject
             }
 
             _modbus.Reapply();
-            Message = $"{row.Address}: zwykłe wejście, zwolnione";
+            Message = TextFormat.Format(AppText.Io_BackToNormal, row.Address);
         }
 
         Refresh();
     }
 
-    // [ARCHITEKTURA I ADR]
-    // Listę styków NC podaje użytkownik: ani konfiguracja sprzętu, ani drabinka nie mówią, jaki styk podłączono do zacisku.
+    // [ARCHITECTURE AND ADR]
+    // The user gives the list of NC contacts: neither the hardware configuration nor the ladder says which contact is
+    // wired to a terminal.
     private void RestoreNormallyClosed()
     {
         var saved = _retainedMemory.NcInputs.ToHashSet();
@@ -430,9 +433,9 @@ public sealed partial class IoPanelViewModel : ObservableObject
         return count;
     }
 
-    // [INTENCJA I POWÓD DZIAŁANIA]
-    // Numer rejestru wynika z kolejności punktów, a nie z adresu MI, więc panel pokazuje go użytkownikowi —
-    // z tej kolumny przepisuje się adresy do konfiguracji klienta.
+    // [INTENT AND RATIONALE]
+    // The register number follows from the order of the points, not from the MI address, so the panel shows it to the
+    // user; the addresses are copied from this column into the client configuration.
     private void UpdateModbusMap()
     {
         var map = ModbusIoMap.Build(_all.Select(r => (r.Point, r.Scale)));
@@ -463,7 +466,7 @@ public sealed partial class IoPanelViewModel : ObservableObject
     private void SetHeldValue(IoRow row, long value)
     {
         _inputs.Set(row.Address, value);
-        Message = $"{row.Address} = {value.ToString(CultureInfo.InvariantCulture)} (ustawione ręcznie)";
+        Message = TextFormat.Format(AppText.Io_SetManually, row.Address, value.ToString(CultureInfo.InvariantCulture));
         Refresh();
     }
 
@@ -475,7 +478,7 @@ public sealed partial class IoPanelViewModel : ObservableObject
         }
 
         _force.Force(row.Address, value);
-        Message = $"Wymuszono {row.Address} = {(value ? 1 : 0)}.";
+        Message = TextFormat.Format(AppText.Common_Forced, row.Address, value ? 1 : 0);
         Refresh();
     }
 
@@ -493,10 +496,11 @@ public sealed partial class IoPanelViewModel : ObservableObject
     private void ApplyFilter()
     {
         var text = FilterText.Trim();
-        var group = GroupFilter is null or AllGroups ? null : GroupFilter;
+        var group = GroupFilter is null || GroupFilter == AllGroups ? null : GroupFilter;
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Wpis adresu („I 3”, „mi10”) filtruje po dokładnym adresie; inny tekst — po fragmencie adresu, opisu lub sygnału.
+        // [INTENT AND RATIONALE]
+        // A typed address ("I 3", "mi10") filters by the exact address; other text filters by a fragment of the address,
+        // description or signal.
         OperandAddress? exact = OperandAddress.TryParse(text, out var parsed) ? parsed : null;
 
         var rows = _all.Where(r =>
@@ -518,9 +522,13 @@ public sealed partial class IoPanelViewModel : ObservableObject
     private void UpdateSummary(IReadOnlyDictionary<OperandAddress, long> held, IReadOnlyDictionary<OperandAddress, bool> forced)
     {
         Summary = _all.Length == 0
-            ? "Projekt nie ma wejść ani wyjść w pamięci sterownika."
-            : string.Create(
+            ? AppText.Io_NoPoints
+            : string.Format(
                 CultureInfo.CurrentCulture,
-                $"Punkty I/O: {_all.Length:N0} | pokazane: {Rows.Count:N0} | ustawione ręcznie: {held.Keys.Count(_addresses.Contains):N0} | wymuszone: {forced.Keys.Count(_addresses.Contains):N0}");
+                AppText.Io_Summary,
+                _all.Length,
+                Rows.Count,
+                held.Keys.Count(_addresses.Contains),
+                forced.Keys.Count(_addresses.Contains));
     }
 }

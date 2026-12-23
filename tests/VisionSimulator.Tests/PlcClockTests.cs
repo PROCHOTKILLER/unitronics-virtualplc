@@ -55,7 +55,7 @@ public sealed class PlcClockTests
     }
 }
 
-/// <summary>Sterowany zegar testowy w strefie UTC.</summary>
+/// <summary>Controllable test clock in the UTC time zone.</summary>
 internal sealed class TestTimeProvider(DateTime start) : TimeProvider
 {
     private DateTimeOffset _utcNow = new(DateTime.SpecifyKind(start, DateTimeKind.Utc));

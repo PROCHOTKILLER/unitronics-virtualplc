@@ -2,15 +2,17 @@ using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
 using VisionSimulator.Core.Engine;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Net;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Modbus;
 
-/// <summary>Serwer Modbus TCP z zaciskami I/O sterownika dla zewnętrznej symulacji obiektu (np. Factory I/O).</summary>
+/// <summary>Modbus TCP server with the controller I/O terminals for an external plant simulation (e.g. Factory I/O).</summary>
 /// <remarks>
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// Modbus TCP nie ma uwierzytelnienia — domyślny nasłuch na 127.0.0.1 (zob. <see cref="ModbusServerOptions.BindAddress"/>).
-/// Numer jednostki (Slave ID) jest odsyłany bez sprawdzania, bo serwer reprezentuje jeden sterownik.
+/// [WARNINGS AND CONSEQUENCES]
+/// Modbus TCP has no authentication; by default it listens on 127.0.0.1 (see <see cref="ModbusServerOptions.BindAddress"/>).
+/// The unit number (Slave ID) is echoed without checking, because the server represents one controller.
 /// </remarks>
 public sealed class ModbusTcpServer : IAsyncDisposable
 {
@@ -36,20 +38,20 @@ public sealed class ModbusTcpServer : IAsyncDisposable
         _host.Log += (_, message) => Log?.Invoke(this, message);
     }
 
-    /// <summary>Komunikaty diagnostyczne (połączenia, błędy protokołu); wywoływane z wątków puli.</summary>
+    /// <summary>Diagnostic messages (connections, protocol errors); raised from pool threads.</summary>
     public event EventHandler<string>? Log;
 
-    /// <summary>Adres, na którym serwer nasłuchuje (po starcie; zawiera port przydzielony przy Port = 0).</summary>
+    /// <summary>Address the server listens on (after start; contains the port assigned when Port = 0).</summary>
     public IPEndPoint? LocalEndPoint => _host.LocalEndPoint;
 
     public int ConnectedClients => _host.ConnectedClients;
 
     public bool IsRunning => _host.IsRunning;
 
-    /// <summary>Rozpoczyna nasłuch. Token służy tylko do przerwania samego startu — czas życia serwera kończy <see cref="StopAsync"/>.</summary>
+    /// <summary>Starts listening. The token only cancels the start itself; <see cref="StopAsync"/> ends the server lifetime.</summary>
     public Task StartAsync(CancellationToken cancellationToken = default) => _host.StartAsync(cancellationToken);
 
-    /// <summary>Zatrzymuje nasłuch, zamyka klientów i czeka na zakończenie ich zadań.</summary>
+    /// <summary>Stops listening, closes clients and waits for their tasks to finish.</summary>
     public Task StopAsync() => _host.StopAsync();
 
     public ValueTask DisposeAsync() => _host.DisposeAsync();
@@ -69,8 +71,8 @@ public sealed class ModbusTcpServer : IAsyncDisposable
                 var pdu = _handler.Handle(buffer.AsSpan(HeaderLength, length), owner);
                 ReportException(buffer.AsSpan(HeaderLength, length), pdu, reported);
 
-                // [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-                // Nagłówek MBAP: numer transakcji i protokół z żądania, nowa długość (jednostka + PDU), numer jednostki.
+                // [ALGORITHM AND MATH]
+                // MBAP header: transaction number and protocol from the request, new length (unit + PDU), unit number.
                 var response = new byte[HeaderLength + pdu.Length];
                 buffer.AsSpan(0, HeaderLength).CopyTo(response);
                 BinaryPrimitives.WriteUInt16BigEndian(response.AsSpan(4), (ushort)(pdu.Length + 1));
@@ -83,12 +85,12 @@ public sealed class ModbusTcpServer : IAsyncDisposable
             var released = _inputs.Release(owner);
             if (released > 0)
             {
-                Log?.Invoke(this, $"Modbus: klient zakończył sterowanie, wejścia ustawione na 0: {released}.");
+                Log?.Invoke(this, TextFormat.Format(CoreText.Modbus_ControlReleased, released));
             }
         }
     }
 
-    /// <summary>Czyta ramkę do bufora i zwraca długość PDU; 0 oznacza zamknięcie połączenia przez klienta.</summary>
+    /// <summary>Reads a frame into the buffer and returns the PDU length; 0 means the client closed the connection.</summary>
     private async Task<int> ReadFrameAsync(NetworkStream stream, byte[] buffer, CancellationToken serverToken)
     {
         using var idle = CancellationTokenSource.CreateLinkedTokenSource(serverToken);
@@ -111,16 +113,16 @@ public sealed class ModbusTcpServer : IAsyncDisposable
 
             if (read < HeaderLength)
             {
-                throw new EndOfStreamException("połączenie zerwane w trakcie nagłówka ramki.");
+                throw new EndOfStreamException(CoreText.Modbus_HeaderInterrupted);
             }
 
             var protocol = BinaryPrimitives.ReadUInt16BigEndian(buffer.AsSpan(2));
             var pduLength = BinaryPrimitives.ReadUInt16BigEndian(buffer.AsSpan(4)) - 1;
             if (protocol != 0 || pduLength is < 1 or > MaxPduLength)
             {
-                // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-                // Po błędnym nagłówku nie wiadomo, gdzie zaczyna się następna ramka, więc połączenie jest zamykane.
-                throw new InvalidDataException($"niepoprawny nagłówek Modbus TCP (protokół {protocol}, długość {pduLength + 1}).");
+                // [ERROR HANDLING AND EDGE CASES]
+                // After a bad header the start of the next frame is unknown, so the connection is closed.
+                throw new InvalidDataException(TextFormat.Format(CoreText.Modbus_HeaderInvalid, protocol, pduLength + 1));
             }
 
             await stream.ReadExactlyAsync(buffer.AsMemory(HeaderLength, pduLength), idle.Token).ConfigureAwait(false);
@@ -128,12 +130,12 @@ public sealed class ModbusTcpServer : IAsyncDisposable
         }
         catch (OperationCanceledException) when (!serverToken.IsCancellationRequested)
         {
-            throw new TimeoutException($"brak ramki przez {_options.IdleTimeoutSeconds} s.");
+            throw new TimeoutException(TextFormat.Format(CoreText.Net_IdleTimeout, _options.IdleTimeoutSeconds));
         }
     }
 
-    // [INTENCJA I POWÓD DZIAŁANIA]
-    // Klient odpytuje serwer wiele razy na sekundę, więc ten sam błąd konfiguracji trafia do dziennika raz na połączenie.
+    // [INTENT AND RATIONALE]
+    // A client polls the server many times per second, so the same configuration error is logged once per connection.
     private void ReportException(ReadOnlySpan<byte> request, byte[] response, HashSet<(byte Function, byte Code)> reported)
     {
         if ((response[0] & 0x80) == 0 || !reported.Add((request[0], response[1])))
@@ -143,14 +145,14 @@ public sealed class ModbusTcpServer : IAsyncDisposable
 
         var reason = (ModbusExceptionCode)response[1] switch
         {
-            ModbusExceptionCode.IllegalFunction => "nieobsługiwana funkcja",
-            ModbusExceptionCode.IllegalDataAddress => "adres poza zakresem",
-            _ => "niepoprawne dane",
+            ModbusExceptionCode.IllegalFunction => CoreText.Modbus_ReasonFunction,
+            ModbusExceptionCode.IllegalDataAddress => CoreText.Modbus_ReasonAddress,
+            _ => CoreText.Modbus_ReasonData,
         };
         var range = request.Length >= 5
-            ? $", adres {BinaryPrimitives.ReadUInt16BigEndian(request[1..])}"
+            ? TextFormat.Format(CoreText.Modbus_RequestRange, BinaryPrimitives.ReadUInt16BigEndian(request[1..]))
             : string.Empty;
-        Log?.Invoke(this, $"Modbus: odrzucono żądanie (funkcja {request[0]}{range}) — {reason}.");
+        Log?.Invoke(this, TextFormat.Format(CoreText.Modbus_RequestRejected, request[0], range, reason));
     }
 
     private static void EnableKeepAlive(Socket socket)

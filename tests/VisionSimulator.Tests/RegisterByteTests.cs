@@ -4,7 +4,7 @@ using static VisionSimulator.Tests.LadderTestKit;
 
 namespace VisionSimulator.Tests;
 
-/// <summary>Testy operacji bajtowych: kopiowanie pamięci, przesunięcie i zamiana bajtów.</summary>
+/// <summary>Tests of byte operations: memory copy, byte shift and byte swap.</summary>
 public sealed class RegisterByteTests
 {
     private const int CopyMemory = 1226;

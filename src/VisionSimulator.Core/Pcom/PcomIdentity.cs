@@ -1,13 +1,13 @@
 namespace VisionSimulator.Core.Pcom;
 
-/// <summary>Dane odpowiedzi na polecenie <c>ID</c> wyznaczone z modelu sterownika zapisanego w projekcie.</summary>
+/// <summary>Data of the response to the <c>ID</c> command, derived from the controller model stored in the project.</summary>
 /// <remarks>
-/// [WYJAŚNIENIE ALGORYTMU I ZAAWANSOWANEJ MATEMATYKI]
-/// Układ: kod modelu (dla V350 dopełniony spacjami do 6 znaków, <c>49C3</c> bez dopełnienia), rewizja sprzętu
-/// (1 znak), wpis firmware <c>MMMmmmbbT</c> (wersja główna 3, poboczna 3, kompilacja 2, typ; B = system operacyjny).
-/// [OSTRZEŻENIA I KONSEKWENCJE]
-/// Na sterowniku potwierdzono początek <c>35R34 B004014</c> oraz kod <c>49C3</c>. Numer kompilacji, brak pozostałych
-/// wpisów (Boot, BinLib) i kody innych wersji V350 są przyjęte.
+/// [ALGORITHM AND MATH]
+/// Layout: model code (for V350 padded with spaces to 6 characters, <c>49C3</c> without padding), hardware revision
+/// (1 character), firmware entry <c>MMMmmmbbT</c> (major version 3, minor 3, build 2, type; B = operating system).
+/// [WARNINGS AND CONSEQUENCES]
+/// The beginning <c>35R34 B004014</c> and the code <c>49C3</c> were confirmed on a controller. The build number, the absence
+/// of other entries (Boot, BinLib) and the codes of other V350 versions are assumed.
 /// </remarks>
 public static class PcomIdentity
 {
@@ -18,7 +18,7 @@ public static class PcomIdentity
     private const string FirmwareBuild = "00";
     private const string OperatingSystemType = "B";
 
-    /// <summary>Dane odpowiedzi <c>ID</c> albo <c>null</c> dla modelu o nieznanym kodzie.</summary>
+    /// <summary>Data of the <c>ID</c> response, or <c>null</c> for a model with an unknown code.</summary>
     public static string? FromModel(string? controllerModel)
     {
         if (string.IsNullOrWhiteSpace(controllerModel))

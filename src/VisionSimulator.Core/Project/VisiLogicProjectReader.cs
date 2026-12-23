@@ -1,14 +1,16 @@
 using System.Data;
 using System.Data.OleDb;
 using System.Globalization;
+using VisionSimulator.Core.Localization;
 using VisionSimulator.Core.Memory;
+using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Project;
 
-/// <summary>Czyta projekt VisiLogic z bazy Jet 4.0 (x86: provider Jet, x64: provider ACE).</summary>
+/// <summary>Reads a VisiLogic project from a Jet 4.0 database (x86: Jet provider, x64: ACE provider).</summary>
 public sealed class VisiLogicProjectReader : IProjectReader
 {
-    /// <summary>Tabele, które czyta symulator; pozostałe trafiają do ostrzeżeń i eksportu schematu.</summary>
+    /// <summary>Tables that the simulator reads; the others go to the warnings and the schema export.</summary>
     public static readonly IReadOnlySet<string> ReadTables = new HashSet<string>(
         ["HW_Elements", "HW_Elements_Operands", "LdrOperands", "LdrFunctions", "LdrStrips", "LdrElements", "LdrElmsOprs", "Pages", "HMI_Elements", "HMI_Operands", "HMIJumps", "HMI_Palettes", "tblFonts", "Trends", "Curves"],
         StringComparer.OrdinalIgnoreCase);
@@ -25,9 +27,9 @@ public sealed class VisiLogicProjectReader : IProjectReader
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        // [ARCHITEKTURA I ADR]
-        // Provider OLE DB nie ma prawdziwego API asynchronicznego; odczyt idzie na wątek puli,
-        // żeby nie blokować UI. Anulowanie jest sprawdzane między tabelami.
+        // [ARCHITECTURE AND ADR]
+        // The OLE DB provider has no real asynchronous API; the read runs on a pool thread,
+        // so that the UI is not blocked. Cancellation is checked between tables.
         return Task.Run(() => Read(path, cancellationToken), cancellationToken);
     }
 
@@ -35,7 +37,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
     {
         if (!File.Exists(path))
         {
-            throw new FileNotFoundException("Nie znaleziono pliku projektu.", path);
+            throw new FileNotFoundException(CoreText.Project_FileMissing, path);
         }
 
         var warnings = new List<string>();
@@ -61,13 +63,13 @@ public sealed class VisiLogicProjectReader : IProjectReader
         var fonts = TryRead(warnings, "tblFonts", () => ReadFonts(connection), []);
         cancellationToken.ThrowIfCancellationRequested();
 
-        // [ZADANIA DO WYKONANIA (TODO)]
-        // Data Tables (receptury): tabele rozpoznawane z eksportu schematu, odczyt w kolejnym kroku etapu 1.
-        var schema = TryRead(warnings, "schemat bazy", () => ReadSchema(connection), []);
+        // [TODO]
+        // Data Tables (recipes): tables recognized from the schema export, reading in the next step of stage 1.
+        var schema = TryRead(warnings, CoreText.Project_DatabaseSchema, () => ReadSchema(connection), []);
         var unread = schema.Where(t => !t.IsReadBySimulator).Select(t => t.Name).ToList();
         if (unread.Count > 0)
         {
-            warnings.Add($"Tabele nieobsługiwane przez symulator ({unread.Count}): {string.Join(", ", unread)}.");
+            warnings.Add(TextFormat.Format(CoreText.Project_UnsupportedTables, unread.Count, string.Join(", ", unread)));
         }
 
         return new VisiLogicProject(
@@ -90,9 +92,9 @@ public sealed class VisiLogicProjectReader : IProjectReader
 
     private static List<DatabaseTable> ReadSchema(OleDbConnection connection)
     {
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // Schemat (nazwy tabel, kolumn, typy, liczby wierszy) pozwala rozpoznać nieopisane tabele VisiLogic
-        // (np. Data Tables) bez eksportowania wartości z projektu klienta.
+        // [INTENT AND RATIONALE]
+        // The schema (table and column names, types, row counts) lets us recognize undocumented VisiLogic tables
+        // (e.g. Data Tables) without exporting values from the customer project.
         var tables = new List<DatabaseTable>();
         using var tableInfo = connection.GetOleDbSchemaTable(OleDbSchemaGuid.Tables, [null, null, null, "TABLE"]);
         if (tableInfo is null)
@@ -104,8 +106,8 @@ public sealed class VisiLogicProjectReader : IProjectReader
         {
             var name = Convert.ToString(row["TABLE_NAME"], CultureInfo.InvariantCulture) ?? string.Empty;
 
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Nazwa trafia do SQL w nawiasach [ ]; Jet nie ma sekwencji ucieczki dla ']', więc taką tabelę pomijamy.
+            // [ERROR HANDLING AND EDGE CASES]
+            // The name goes into SQL in [ ] brackets; Jet has no escape sequence for ']', so such a table is skipped.
             if (name.Length == 0 || name.Contains(']', StringComparison.Ordinal))
             {
                 continue;
@@ -137,7 +139,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
     [System.Diagnostics.CodeAnalysis.SuppressMessage(
         "Security",
         "CA2100:Review SQL queries for security vulnerabilities",
-        Justification = "Nazwa tabeli pochodzi ze schematu bazy, nie od użytkownika; nazwy z ']' są odrzucane w ReadSchema.")]
+        Justification = "The table name comes from the database schema, not from the user; names with ']' are rejected in ReadSchema.")]
     private static int CountRows(OleDbConnection connection, string table)
     {
         try
@@ -148,8 +150,8 @@ public sealed class VisiLogicProjectReader : IProjectReader
         }
         catch (OleDbException)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Tabela bez uprawnień odczytu lub połączona zewnętrznie: schemat zostaje, liczba wierszy nieznana.
+            // [ERROR HANDLING AND EDGE CASES]
+            // A table without read permission or linked externally: the schema stays, the row count is unknown.
             return -1;
         }
     }
@@ -162,8 +164,8 @@ public sealed class VisiLogicProjectReader : IProjectReader
         }
         catch (OleDbException ex)
         {
-            // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-            // Plik .vlx (sam podprogram) nie ma tabel sprzętu ani ekranów; brak tabeli to ostrzeżenie, nie błąd.
+            // [ERROR HANDLING AND EDGE CASES]
+            // A .vlx file (a subroutine alone) has no hardware or display tables; a missing table is a warning, not an error.
             warnings.Add($"{tables}: {ex.Message}");
             return fallback;
         }
@@ -190,16 +192,16 @@ public sealed class VisiLogicProjectReader : IProjectReader
         return SplitHardware(elements);
     }
 
-    // Rodzaj wiersza HW_Elements (GeneralType): 1 = jednostka, 2 = jej wbudowane I/O albo snap-in, 3 = moduł na szynie.
+    // HW_Elements row kind (GeneralType): 1 = unit, 2 = its built-in I/O or a snap-in, 3 = module on the rail.
     private const int ControllerGeneralType = 1;
 
-    /// <summary>Oddziela jednostkę centralną od modułów I/O.</summary>
+    /// <summary>Separates the central unit from the I/O modules.</summary>
     internal static (string Controller, IReadOnlyList<HardwareModule> Modules) SplitHardware(
         IReadOnlyList<(int GeneralType, HardwareModule Module)> elements)
     {
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Pozycję -1 mają: jednostka, jej wbudowane I/O i moduł snap-in, a kolejność wierszy jest dowolna. Jednostkę
-        // wskazuje GeneralType; sama pozycja rozstrzyga tylko wtedy, gdy projekt nie podaje rodzaju.
+        // [ERROR HANDLING AND EDGE CASES]
+        // Position -1 is held by the unit, its built-in I/O and a snap-in module, and the row order is arbitrary. The unit
+        // is indicated by GeneralType; the position alone decides only when the project does not give the kind.
         var unit =
             elements.FirstOrDefault(e => e.GeneralType == ControllerGeneralType).Module
             ?? elements.FirstOrDefault(e => e.Module.Position == -1).Module;
@@ -208,8 +210,8 @@ public sealed class VisiLogicProjectReader : IProjectReader
             return (string.Empty, elements.Select(e => e.Module).OrderBy(m => m.Position).ToList());
         }
 
-        // Wbudowane I/O rozwija nazwę jednostki do pełnego modelu („V350-35” i „V350-35-R34”), więc to jedno urządzenie.
-        // Snap-in ma nazwę innej rodziny („V200-18-E2B”) i zostaje na liście modułów.
+        // Built-in I/O extends the unit name to the full model ("V350-35" and "V350-35-R34"), so it is one device.
+        // A snap-in has a name of another family ("V200-18-E2B") and stays on the module list.
         var builtIn = elements.FirstOrDefault(
             e => e.Module.Position == -1 && e.Module.Model.StartsWith(unit.Model + "-", StringComparison.OrdinalIgnoreCase)).Module;
         var modules = elements
@@ -222,9 +224,9 @@ public sealed class VisiLogicProjectReader : IProjectReader
 
     private static IReadOnlyList<IoPoint> ReadIoPoints(OleDbConnection connection, List<string> warnings)
     {
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Kolumna sieci i jednostek nie występuje w każdej wersji formatu projektu; bez nich operand jest lokalny,
-        // a wejście analogowe pracuje w trybie normalnym.
+        // [ERROR HANDLING AND EDGE CASES]
+        // The network and units columns are not present in every version of the project format; without them the
+        // operand is local and the analog input works in normal mode.
         var columns = ColumnNames(connection, "HW_Elements_Operands");
         var sql =
             "SELECT e.[RailIndex], e.[ElementPosition], e.[ElementModel], o.[IOGeneralType], o.[IOType], o.[OperandIndex], " +
@@ -253,7 +255,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
         var points = HardwareIoMap.Build(rows, out var skipped);
         if (skipped.Count > 0)
         {
-            warnings.Add($"Funkcje I/O bez podglądu w panelu wejść i wyjść ({skipped.Count}): {string.Join("; ", skipped)}.");
+            warnings.Add(TextFormat.Format(CoreText.Project_SkippedIo, skipped.Count, string.Join("; ", skipped)));
         }
 
         return points;
@@ -279,7 +281,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
         return operands;
     }
 
-    /// <summary>Wartości stałych projektu według kodu typu i numeru wiersza LdrOperands.</summary>
+    /// <summary>Project constant values by type code and LdrOperands row number.</summary>
     internal static Dictionary<(int Code, int Address), long> BuildConstants(IReadOnlyList<OperandInfo> operandRows)
     {
         var constants = new Dictionary<(int Code, int Address), long>();
@@ -291,7 +293,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
             }
         }
 
-        // Stała zmiennoprzecinkowa w miejscu oczekującym liczby całkowitej (np. limit wpisu) daje część całkowitą.
+        // A floating-point constant in a place expecting an integer (e.g. an entry limit) gives the integer part.
         foreach (var (key, value) in BuildFloatConstants(operandRows))
         {
             constants[key] = (long)Math.Clamp(value, long.MinValue, long.MaxValue);
@@ -300,7 +302,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
         return constants;
     }
 
-    /// <summary>Wartości stałych zmiennoprzecinkowych; wartości niebędące liczbą skończoną są pomijane.</summary>
+    /// <summary>Floating-point constant values; values that are not finite numbers are skipped.</summary>
     internal static Dictionary<(int Code, int Address), double> BuildFloatConstants(IReadOnlyList<OperandInfo> operandRows)
     {
         var constants = new Dictionary<(int Code, int Address), double>();
@@ -317,7 +319,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
         return constants;
     }
 
-    /// <summary>Uzupełnia limity wpisu o wartości stałych; granice będące operandami pozostają bez zmian.</summary>
+    /// <summary>Fills entry limits with constant values; limits that are operands stay unchanged.</summary>
     internal static HmiElementStyle? ResolveLimits(HmiElementStyle? style, Dictionary<(int Code, int Address), long> constants)
     {
         return style?.EntryLimits is { } limits
@@ -345,8 +347,8 @@ public sealed class VisiLogicProjectReader : IProjectReader
             }
         }
 
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Kolumny etykiety i parametrów binarnych nie występują w starszych bazach; brak oznacza wartość pustą.
+        // [ERROR HANDLING AND EDGE CASES]
+        // The label and binary parameter columns are not present in older databases; a missing one means an empty value.
         var stripColumns = ColumnNames(connection, "LdrStrips");
         var strips = new List<(int StripId, int FuncId, int Sequence, string Comment, bool IsReturn, string Label)>();
         using (var reader = Execute(
@@ -436,17 +438,17 @@ public sealed class VisiLogicProjectReader : IProjectReader
 
         if (unresolvedConstants > 0)
         {
-            warnings.Add($"LdrElmsOprs: {unresolvedConstants} stałych bez wartości w LdrOperands.");
+            warnings.Add(TextFormat.Format(CoreText.Project_UnresolvedConstants, unresolvedConstants));
         }
 
         if (unknownCodes.Count > 0)
         {
-            warnings.Add($"LdrElmsOprs: nieznane kody typów operandów: {string.Join(", ", unknownCodes)}.");
+            warnings.Add(TextFormat.Format(CoreText.Project_UnknownOperandCodes, string.Join(", ", unknownCodes)));
         }
 
         if (orphanStrips > 0 || orphanElements > 0)
         {
-            warnings.Add($"LAD: {orphanStrips} rungów bez podprogramu, {orphanElements} elementów bez rungu (pominięte).");
+            warnings.Add(TextFormat.Format(CoreText.Project_Orphans, orphanStrips, orphanElements));
         }
 
         return functions
@@ -471,16 +473,16 @@ public sealed class VisiLogicProjectReader : IProjectReader
     private static List<HmiDisplay> ReadDisplays(
         OleDbConnection connection, Dictionary<(int Code, int Address), long> constants, List<string> warnings)
     {
-        // [ARCHITEKTURA I ADR]
-        // HMI_Operands i HMIJumps czytamy osobno: brak którejś z nich (starszy format, eksport .vld) daje ostrzeżenie,
-        // a ekrany nadal się wczytują — dotyk wtedy jako MB z HMI_Elements, bez skoków ekranów.
+        // [ARCHITECTURE AND ADR]
+        // HMI_Operands and HMIJumps are read separately: a missing one (older format, .vld export) gives a warning,
+        // and the displays still load — touch then as MB from HMI_Elements, without display jumps.
         var elementOperands = TryRead(
             warnings, "HMI_Operands", () => ReadElementOperands(connection), new Dictionary<(int ElementId, int Purpose), (int Type, int Address)>());
         var jumpsByDisplay = TryRead(warnings, "HMIJumps", () => ReadJumps(connection), new Dictionary<int, List<HmiJump>>());
 
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Projekty paneli monochromatycznych i starszych wersji VisiLogic nie mają części kolumn; brakującą zastępuje
-        // stała, żeby ekrany wczytały się mimo starszego układu tabel.
+        // [ERROR HANDLING AND EDGE CASES]
+        // Projects of monochrome panels and older VisiLogic versions lack some columns; a missing one is replaced
+        // by a constant, so that the displays load despite the older table layout.
         var elementColumns = ColumnNames(connection, "HMI_Elements");
         var pageColumns = ColumnNames(connection, "Pages");
 
@@ -506,8 +508,8 @@ public sealed class VisiLogicProjectReader : IProjectReader
 
                 var elementId = Int(reader, "ID");
 
-                // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-                // HMI_Operands ma pierwszeństwo: podaje typ operandu, a adres uzupełnia brak w HMI_Elements.
+                // [ERROR HANDLING AND EDGE CASES]
+                // HMI_Operands takes precedence: it gives the operand type, and the address fills a gap in HMI_Elements.
                 var (touchType, touchAddress) = elementOperands.TryGetValue((elementId, TouchPurpose), out var touch)
                     ? touch
                     : (HmiElement.DefaultTouchOperandType, Int(reader, "TouchOprndAddr", -1));
@@ -566,9 +568,9 @@ public sealed class VisiLogicProjectReader : IProjectReader
 
     private static List<HmiTrend> ReadTrends(OleDbConnection connection)
     {
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Trendy mają tylko kolorowe panele; projekt bez tych tabel jest poprawny, więc bez ostrzeżenia.
-        // Kolumna CurveLinkOpAddess ma literówkę w samej bazie VisiLogic.
+        // [ERROR HANDLING AND EDGE CASES]
+        // Only color panels have trends; a project without these tables is valid, so there is no warning.
+        // The CurveLinkOpAddess column has a typo in the VisiLogic database itself.
         var trendColumns = ColumnNames(connection, "Trends");
         var curveColumns = ColumnNames(connection, "Curves");
         if (!trendColumns.Contains("TrendID") || !curveColumns.Contains("CurveID") || !curveColumns.Contains("CurveLinkOpAddess"))
@@ -633,10 +635,10 @@ public sealed class VisiLogicProjectReader : IProjectReader
         return trends;
     }
 
-    // Trends.SamplingInterval jest zapisany w dziesiątych częściach sekundy.
+    // Trends.SamplingInterval is stored in tenths of a second.
     private const int TrendIntervalUnitMs = 100;
 
-    /// <summary>Granica osi krzywej: liczba wprost, a przy operandzie w pamięci jego adres.</summary>
+    /// <summary>Curve axis limit: the number directly, or for an operand in memory its address.</summary>
     internal static HmiLimit CurveLimit(int typeCode, int value) =>
         VisiLogicOperandCodes.TryGetOperandType(typeCode, out _)
             ? new HmiLimit(typeCode, value)
@@ -644,8 +646,8 @@ public sealed class VisiLogicProjectReader : IProjectReader
 
     private static byte[] ReadPalette(OleDbConnection connection)
     {
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Panel monochromatyczny nie ma tabeli palet; to poprawny projekt, więc bez ostrzeżenia.
+        // [ERROR HANDLING AND EDGE CASES]
+        // A monochrome panel has no palette table; it is a valid project, so there is no warning.
         if (ColumnNames(connection, "HMI_Palettes").Count == 0)
         {
             return [];
@@ -657,8 +659,8 @@ public sealed class VisiLogicProjectReader : IProjectReader
 
     private static Dictionary<int, HmiFont> ReadFonts(OleDbConnection connection)
     {
-        // [OBSŁUGA BŁĘDÓW, ANOMALII I PRZYPADKÓW BRZEGOWYCH (EDGE CASES)]
-        // Brak tabeli czcionek (starszy format) to poprawny projekt: widok użyje wtedy czcionki domyślnej.
+        // [ERROR HANDLING AND EDGE CASES]
+        // A missing font table (older format) is a valid project: the view then uses the default font.
         var fonts = new Dictionary<int, HmiFont>();
         var columns = ColumnNames(connection, "tblFonts");
         if (!columns.Contains("FontCRC") || !columns.Contains("Height") || !columns.Contains("FaceName"))
@@ -686,7 +688,7 @@ public sealed class VisiLogicProjectReader : IProjectReader
     private static string ColumnOr(HashSet<string> columns, string column, string fallback) =>
         columns.Contains(column) ? $"[{column}]" : $"{fallback} AS [{column}]";
 
-    // Role operandu elementu HMI (HMI_Operands.OprndPurpose).
+    // HMI element operand roles (HMI_Operands.OprndPurpose).
     private const int TouchPurpose = 2;
     private const int VisibilityPurpose = 5;
 
@@ -735,8 +737,8 @@ public sealed class VisiLogicProjectReader : IProjectReader
 
     private static OleDbDataReader Execute(OleDbConnection connection, string sql)
     {
-        // [OSTRZEŻENIA I KONSEKWENCJE]
-        // Zapytania składają się wyłącznie ze stałych w kodzie (także nazwy kolumn opcjonalnych), więc nie ma ryzyka SQL Injection.
+        // [WARNINGS AND CONSEQUENCES]
+        // Queries are composed only of constants in code (including optional column names), so there is no SQL Injection risk.
         using var command = connection.CreateCommand();
         command.CommandText = sql;
         return command.ExecuteReader();

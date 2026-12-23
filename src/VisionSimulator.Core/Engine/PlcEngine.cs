@@ -8,7 +8,7 @@ public enum PlcRunState
     Run,
 }
 
-/// <summary>Cykl skanu sterownika: bity systemowe, a potem etapy w kolejności rejestracji.</summary>
+/// <summary>The controller scan cycle: system bits first, then the steps in registration order.</summary>
 public sealed class PlcEngine
 {
     private static readonly OperandAddress AlwaysOff = new(OperandType.SB, 0);
@@ -39,7 +39,7 @@ public sealed class PlcEngine
 
     public void Stop() => State = PlcRunState.Stop;
 
-    /// <summary>Zimny start: czyści pamięć i ponownie ustawia bit pierwszego skanu (SB 2).</summary>
+    /// <summary>Cold start: clears the memory and sets the first scan bit (SB 2) again.</summary>
     public void Reset()
     {
         Stop();
@@ -50,8 +50,8 @@ public sealed class PlcEngine
     }
 
     /// <summary>
-    /// Zanik i powrót zasilania: pamięć podtrzymywana baterią zostaje, pozostała jest zerowana, a następny skan jest
-    /// pierwszym (SB 2). Sterownik pozostaje w STOP do wywołania <see cref="Run"/>.
+    /// Power failure and return: battery-backed retained memory is kept, the rest is cleared, and the next scan is
+    /// the first one (SB 2). The controller stays in STOP until <see cref="Run"/> is called.
     /// </summary>
     public void PowerCycle()
     {
@@ -69,8 +69,8 @@ public sealed class PlcEngine
             return;
         }
 
-        // [INTENCJA I POWÓD DZIAŁANIA]
-        // SB 0 = zawsze 0, SB 1 = zawsze 1, SB 2 = tylko pierwszy skan po starcie (inicjalizacja w LAD).
+        // [INTENT AND RATIONALE]
+        // SB 0 = always 0, SB 1 = always 1, SB 2 = only the first scan after start (initialization in LAD).
         Memory.SetBit(AlwaysOff, false);
         Memory.SetBit(AlwaysOn, true);
         Memory.SetBit(PowerUpBit, _firstScanPending);
