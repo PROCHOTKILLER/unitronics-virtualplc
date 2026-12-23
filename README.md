@@ -1,10 +1,10 @@
-# Unitronics Vision PLC-HMI Simulator v2
+# Unitronics virtualplc
 
 A desktop Soft-PLC and HMI simulator for **Unitronics Vision** controllers (default memory layout: **V350**). It loads VisiLogic projects, runs their ladder logic in a real scan loop, renders the HMI screens with touch and value entry, exposes the controller memory over **PCOM TCP**, and connects its I/O to a simulated plant such as **Factory I/O** over **Modbus TCP**.
 
 Version 2 is a complete rewrite in **.NET 10 / WPF (MVVM)**. The previous .NET Framework 4.0 line (tags `v0.0.3`–`v0.0.17`) is preserved on the [`legacy/net40`](../../tree/legacy/net40) branch.
 
-![Version](https://img.shields.io/badge/version-v0.3.7-green.svg)
+![Version](https://img.shields.io/badge/version-v0.3.8-green.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20x86-lightgrey.svg)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4.svg)
 

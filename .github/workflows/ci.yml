@@ -79,7 +79,7 @@ jobs:
             $process.Refresh()
             if ($process.HasExited) { throw "virtualplc.exe exited with code $($process.ExitCode)" }
             Write-Host "virtualplc $version (${{ matrix.rid }}): window '$($process.MainWindowTitle)'"
-            if ($process.MainWindowTitle -notlike '*Simulator*') { throw "Unexpected window title: $($process.MainWindowTitle)" }
+            if ($process.MainWindowTitle -ne 'Unitronics virtualplc') { throw "Unexpected window title: $($process.MainWindowTitle)" }
           }
           finally {
             if (-not $process.HasExited) { $process.Kill() }

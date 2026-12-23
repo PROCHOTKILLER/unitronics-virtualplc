@@ -8,7 +8,7 @@
         xmlns:text="clr-namespace:VisionSimulator.Core.Resources;assembly=VisionSimulator.Core"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
-        Title="Unitronics Vision PLC-HMI Simulator"
+        Title="Unitronics virtualplc"
         Width="1240" Height="720" MinWidth="1024" MinHeight="640"
         WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True"
