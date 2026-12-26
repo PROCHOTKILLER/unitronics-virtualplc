@@ -70,8 +70,9 @@ public sealed class PlcMemory
     // [ARCHITECTURE AND ADR]
     // One lock for the scan thread, the UI and the PCOM server. PlcMemory does not take it itself on every read
     // (cost and deadlock risk); the caller that changes or reads a consistent part of the memory is responsible for it.
+    // The type is object, because the Lock class of the compatibility layer is internal to each assembly.
     /// <summary>Shared memory lock: every access from outside the scan thread requires <c>lock (memory.SyncRoot)</c>.</summary>
-    public Lock SyncRoot { get; } = new();
+    public object SyncRoot { get; } = new();
 
     public bool GetBit(OperandAddress address) => address.Type switch
     {
