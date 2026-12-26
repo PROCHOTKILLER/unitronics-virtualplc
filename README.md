@@ -2,7 +2,7 @@
 
 A desktop Soft-PLC and HMI simulator for **Unitronics Vision** controllers (default memory layout: **V350**). It loads VisiLogic projects, runs their ladder logic in a real scan loop, renders the HMI screens with touch and value entry, exposes the controller memory over **PCOM TCP**, and connects its I/O to a simulated plant such as **Factory I/O** over **Modbus TCP**.
 
-> **This is the compatibility branch for Windows 7 SP1 and 8.1.** It builds the same program for **.NET Framework 4.8**, because .NET 10 does not support these systems. On Windows 10 and 11 use the regular version from the [`main`](../../tree/main) branch.
+> **This is the compatibility branch for Windows 7 SP1 and 8.1.** It builds the same program for **.NET Framework 4.8**, because .NET 10 does not support these systems. On Windows 10 and 11 use the regular version from the [`main`](../../tree/main) branch. Ready-made packages of both are in the same [release](../../releases/latest) under the same version number; the file for this branch is `virtualplc-<version>-net48-x86.zip`.
 
 Version 2 is a complete rewrite in **WPF (MVVM)**. The previous .NET Framework 4.0 line (tags `v0.0.3`–`v0.0.17`) is preserved on the [`legacy/net40`](../../tree/legacy/net40) branch.
 
@@ -40,7 +40,7 @@ To run the program:
 
 Microsoft no longer supports Windows 7 and 8.1. Keep such a computer away from the internet, and leave the PCOM and Modbus servers on `127.0.0.1` unless you really need them on the network.
 
-> **Status of the tests:** the unit tests and the start of the program are checked on a current Windows with .NET Framework. The program has not been tested on Windows 7 SP1 or 8.1 yet.
+> **Status of the tests:** the unit tests and the start of the program are checked on a current Windows with .NET Framework. A trial run on Windows 7 showed no problems. The program has not been tested on Windows 8.1 yet.
 
 To build it: the **.NET 10 SDK** (only as a build tool) on Windows 10/11, with Visual Studio 2026 or the `dotnet` CLI.
 
