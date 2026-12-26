@@ -1,3 +1,4 @@
+using System.Numerics;
 using VisionSimulator.Core.Resources;
 using static VisionSimulator.Core.Ladder.VectorInstructions;
 
@@ -103,7 +104,7 @@ internal static class ArithmeticInstructions
         });
 
     // [ALGORITHM AND MATH]
-    // FACTOR: [0] · [2] / [1] → [3]. The product of two unsigned 32-bit registers does not fit into long, hence Int128.
+    // FACTOR: [0] · [2] / [1] → [3]. The product of two unsigned 32-bit registers does not fit into long, hence BigInteger.
     private static void Factor(CompiledElement element, LadderExecution execution, bool power)
     {
         if (!power || !HasOperands(element, execution, 4))
@@ -133,8 +134,9 @@ internal static class ArithmeticInstructions
                 return;
             }
 
-            var product = (Int128)execution.ReadLong(operands[0]) * execution.ReadLong(operands[2]);
-            execution.WriteLong(element, destination, unchecked((long)(product / divisor)));
+            // The mask keeps the low 64 bits, because the conversion of a larger BigInteger throws.
+            var product = (BigInteger)execution.ReadLong(operands[0]) * execution.ReadLong(operands[2]);
+            execution.WriteLong(element, destination, unchecked((long)(ulong)((product / divisor) & ulong.MaxValue)));
         }
     }
 

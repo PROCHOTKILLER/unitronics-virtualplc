@@ -70,8 +70,8 @@ internal static class ModbusMixParameterReader
         }
 
         return new ModbusMixParameters(
-            new ModbusMixRanges(master[..reads], master[reads..]),
-            new ModbusMixRanges(slave[..reads], slave[reads..]));
+            new ModbusMixRanges([.. master.Take(reads)], [.. master.Skip(reads)]),
+            new ModbusMixRanges([.. slave.Take(reads)], [.. slave.Skip(reads)]));
     }
 
     private static bool Matches(ReadOnlySpan<byte> record, ElementOperand master, ElementOperand slave) =>

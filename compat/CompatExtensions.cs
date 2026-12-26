@@ -1,4 +1,5 @@
 using System.Net.Sockets;
+using System.Text;
 
 namespace Polyfills;
 
@@ -28,6 +29,59 @@ internal static class CompatExtensions
     extension(string)
     {
         public static string Create(IFormatProvider? provider, FormattableString text) => text.ToString(provider);
+    }
+
+    extension(string text)
+    {
+        // [WARNINGS AND CONSEQUENCES]
+        // Replace of .NET Framework is always ordinal, so any other comparison must not pass silently.
+        public string Replace(string oldValue, string? newValue, StringComparison comparison) =>
+            comparison == StringComparison.Ordinal
+                ? text.Replace(oldValue, newValue)
+                : throw new NotSupportedException(comparison.ToString());
+    }
+
+    extension(StringBuilder builder)
+    {
+        public StringBuilder AppendLine(IFormatProvider? provider, FormattableString text) =>
+            builder.AppendLine(text.ToString(provider));
+    }
+
+    extension(Array)
+    {
+        public static void Clear(Array array) => Array.Clear(array, 0, array.Length);
+    }
+
+    extension(Task task)
+    {
+        public bool IsCompletedSuccessfully => task.Status == TaskStatus.RanToCompletion;
+    }
+
+    extension(TimeSpan)
+    {
+        public static double operator /(TimeSpan left, TimeSpan right) => left.Ticks / (double)right.Ticks;
+
+        public static TimeSpan operator *(TimeSpan value, double factor) =>
+            TimeSpan.FromTicks(checked((long)Math.Round(value.Ticks * factor)));
+    }
+
+    public static bool SequenceEqual<T>(this Span<T> span, ReadOnlySpan<T> other, IEqualityComparer<T>? comparer)
+    {
+        if (span.Length != other.Length)
+        {
+            return false;
+        }
+
+        comparer ??= EqualityComparer<T>.Default;
+        for (var i = 0; i < span.Length; i++)
+        {
+            if (!comparer.Equals(span[i], other[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     extension(TcpListener listener)

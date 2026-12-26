@@ -18,6 +18,7 @@
     <PlatformTarget>x86</PlatformTarget>
     <!-- Core shows its internals to Tests; embedded polyfills stay private to each assembly and do not clash. -->
     <PolyUseEmbeddedAttribute>true</PolyUseEmbeddedAttribute>
+    <PolyArgumentExceptions>true</PolyArgumentExceptions>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
