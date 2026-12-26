@@ -60,7 +60,7 @@ public sealed class ModbusSlaveLinkTests
     [Fact]
     public async Task SilentSlave_GivesNoAnswerAfterTimeout()
     {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        using var listener = new LoopbackListener();
         listener.Start();
         using var link = CreateLink(PortOf(listener));
         var messages = Collect(link);
@@ -76,7 +76,7 @@ public sealed class ModbusSlaveLinkTests
     [Fact]
     public async Task Connection_ClosedBySlave_IsOpenedAgain()
     {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        using var listener = new LoopbackListener();
         listener.Start();
         using var cts = new CancellationTokenSource(Timeout);
         var slave = EchoOncePerConnectionAsync(listener, connections: 2, cts.Token);
@@ -342,6 +342,12 @@ public sealed class ModbusSlaveLinkTests
         }
 
         return units;
+    }
+
+    /// <summary>A listener on a free port; TcpListener of .NET Framework is not disposable.</summary>
+    private sealed class LoopbackListener() : TcpListener(IPAddress.Loopback, 0), IDisposable
+    {
+        public void Dispose() => Stop();
     }
 
     /// <summary>Two simulated controllers: the program of the first one sends one request to the second one.</summary>

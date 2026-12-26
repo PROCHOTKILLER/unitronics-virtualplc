@@ -47,6 +47,27 @@ internal static class CompatExtensions
             builder.AppendLine(text.ToString(provider));
     }
 
+    extension(Path)
+    {
+        // [ERROR HANDLING AND EDGE CASES]
+        // Path of .NET Framework throws on characters that Windows does not allow in a path. They are left out here, so a
+        // wrong path from the configuration ends with the "file not found" message of the caller.
+        public static string GetFullPath(string path, string basePath)
+        {
+            var relative = string.Concat(path.Split(Path.GetInvalidPathChars()));
+            var isRootOfDrive = relative.Length > 0 && relative[0] is '\\' or '/'
+                && !(relative.Length > 1 && relative[1] is '\\' or '/');
+            return Path.GetFullPath(isRootOfDrive
+                ? Path.GetPathRoot(basePath) + relative.Substring(1)
+                : Path.Combine(basePath, relative));
+        }
+    }
+
+    extension(DateTimeOffset)
+    {
+        public static DateTimeOffset UnixEpoch => new(1970, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    }
+
     extension(Array)
     {
         public static void Clear(Array array) => Array.Clear(array, 0, array.Length);
