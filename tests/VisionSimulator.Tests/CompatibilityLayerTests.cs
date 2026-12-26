@@ -35,8 +35,7 @@ public sealed class CompatibilityLayerTests
 
             var read = stream.ReadAsync(new byte[16], 0, 16, cancellation.Token);
 
-            Assert.Same(read, await Task.WhenAny(read, Task.Delay(Limit)));
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read.WaitAsync(Limit));
         }
         finally
         {
@@ -53,8 +52,7 @@ public sealed class CompatibilityLayerTests
 
         var accept = listener.AcceptTcpClientAsync(cancellation.Token);
 
-        Assert.Same(accept, await Task.WhenAny(accept, Task.Delay(Limit)));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => accept);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => accept.WaitAsync(Limit));
     }
 
     [Fact]
@@ -83,8 +81,7 @@ public sealed class CompatibilityLayerTests
         var wait = timer.WaitForNextTickAsync().AsTask();
         timer.Dispose();
 
-        Assert.Same(wait, await Task.WhenAny(wait, Task.Delay(Limit)));
-        Assert.False(await wait);
+        Assert.False(await wait.WaitAsync(Limit));
         Assert.False(await timer.WaitForNextTickAsync());
     }
 
