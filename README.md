@@ -2,11 +2,13 @@
 
 A desktop Soft-PLC and HMI simulator for **Unitronics Vision** controllers (default memory layout: **V350**). It loads VisiLogic projects, runs their ladder logic in a real scan loop, renders the HMI screens with touch and value entry, exposes the controller memory over **PCOM TCP**, and connects its I/O to a simulated plant such as **Factory I/O** over **Modbus TCP**.
 
-Version 2 is a complete rewrite in **.NET 10 / WPF (MVVM)**. The previous .NET Framework 4.0 line (tags `v0.0.3`–`v0.0.17`) is preserved on the [`legacy/net40`](../../tree/legacy/net40) branch.
+> **This is the compatibility branch for Windows 7 SP1 and 8.1.** It builds the same program for **.NET Framework 4.8**, because .NET 10 does not support these systems. On Windows 10 and 11 use the regular version from the [`main`](../../tree/main) branch.
+
+Version 2 is a complete rewrite in **WPF (MVVM)**. The previous .NET Framework 4.0 line (tags `v0.0.3`–`v0.0.17`) is preserved on the [`legacy/net40`](../../tree/legacy/net40) branch.
 
 ![Version](https://img.shields.io/badge/version-v0.4.0-green.svg)
-![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20x86-lightgrey.svg)
-![.NET](https://img.shields.io/badge/.NET-10-512BD4.svg)
+![Platform](https://img.shields.io/badge/platform-Windows%207%20SP1%2B%20x86-lightgrey.svg)
+![.NET Framework](https://img.shields.io/badge/.NET%20Framework-4.8-512BD4.svg)
 
 > **Status:** early development (`0.x`). Behaviour is verified against VisiLogic projects, but it is not a certified replacement for a real controller — never use it to validate safety functions.
 
@@ -30,10 +32,17 @@ Version 2 is a complete rewrite in **.NET 10 / WPF (MVVM)**. The previous .NET F
 - **Interface languages:** English, German and Polish. The program follows the Windows display language and uses English for any other one. See [Interface language](#interface-language).
 
 ## Requirements
-- Windows 10/11, **.NET 10 SDK**, Visual Studio 2026 (or the `dotnet` CLI).
-- A database provider for reading VisiLogic projects:
-  - **x64** (default) needs the *Microsoft Access Database Engine 2016 Redistributable (x64)*, which provides ACE OLEDB 16.0. If it is missing, the app offers an "Install ACE…" button. This only works when you place `accessdatabaseengine_X64.exe` (downloaded from Microsoft) in `src/VisionSimulator.App/redist/` before building. The installer's Authenticode signature is verified before it runs.
-  - **x86** uses Microsoft Jet OLEDB 4.0, which ships with Windows.
+To run the program:
+
+- **Windows 7 SP1, 8.1, 10 or 11**, 32-bit or 64-bit. Windows 7 without Service Pack 1 and Windows 8.0 are not supported, because .NET Framework 4.8 cannot be installed on them.
+- **[.NET Framework 4.8](https://dotnet.microsoft.com/download/dotnet-framework/net48)**. Windows 10 from version 1903 and Windows 11 already contain it. Windows 7 SP1 needs the updates KB4490628 and then KB4474419 first, because the newer packages are signed with SHA-2 only. Do not use .NET Framework 4.8.1: it does not support Windows 7 and 8.1.
+- Nothing else for reading VisiLogic projects: the program is always a 32-bit process and uses Microsoft Jet OLEDB 4.0, which ships with Windows. The Access Database Engine (ACE) is not needed.
+
+Microsoft no longer supports Windows 7 and 8.1. Keep such a computer away from the internet, and leave the PCOM and Modbus servers on `127.0.0.1` unless you really need them on the network.
+
+> **Status of the tests:** the unit tests and the start of the program are checked on a current Windows with .NET Framework. The program has not been tested on Windows 7 SP1 or 8.1 yet.
+
+To build it: the **.NET 10 SDK** (only as a build tool) on Windows 10/11, with Visual Studio 2026 or the `dotnet` CLI.
 
 ## Build, test and publish
 Run the commands from the repository root (it contains a single `*.slnx` solution file):
@@ -41,13 +50,13 @@ Run the commands from the repository root (it contains a single `*.slnx` solutio
 dotnet build
 dotnet test
 
-# Single-file, self-contained executables (virtualplc.exe)
-dotnet publish src/VisionSimulator.App -c Release -r win-x64 --self-contained true -o publish\virtualplc-win-x64
-dotnet publish src/VisionSimulator.App -c Release -r win-x86 --self-contained true -o publish\virtualplc-win-x86
+dotnet publish src/VisionSimulator.App -c Release -o publish\virtualplc-net48-x86
 ```
-Both builds produce an executable named `virtualplc.exe`; the architecture is part of the output directory name.
+.NET Framework has no single-file publishing, so the result is a folder. Copy the whole folder: `virtualplc.exe` does not start without the libraries next to it.
 
-In Visual Studio, set `VisionSimulator.App` as the startup project (F5 runs the x64 build).
+In Visual Studio, set `VisionSimulator.App` as the startup project.
+
+**Security updates:** Windows Update services .NET Framework, but not the .NET libraries shipped in the folder (`System.Text.Json`, `Microsoft.Extensions.*` and others). A fix in one of them needs a new version in `Directory.Packages.props` and a new package.
 
 ## Configuration
 `src/VisionSimulator.App/appsettings.json`, overridden by an optional `appsettings.Local.json` (git-ignored), by environment variables (for example `Pcom__Port`) and by command-line arguments, which take precedence over everything else:
@@ -68,7 +77,7 @@ In Visual Studio, set `VisionSimulator.App` as the startup project (F5 runs the 
 | `ProgramModbus:AnswerTimeoutMs` | `1000` | How long a request waits for the program to execute a Scan block. |
 | `ProgramModbus:MaxClients` / `ProgramModbus:IdleTimeoutSeconds` | `4` / `0` | As in the `Modbus` section. |
 | `ProgramModbus:Slaves` | empty | Slaves that the MODBUS blocks of the program may read and write. See [Master side](#master-side). |
-| `VisiLogicDatabase:Provider` | auto | Empty selects ACE 16.0 on x64 and Jet 4.0 on x86. |
+| `VisiLogicDatabase:Provider` | auto | Empty selects Jet 4.0, the right choice for this version. |
 | `VisiLogicDatabase:Password` | VisiLogic default | Override the project database password only if needed. |
 | `Simulation:ScanIntervalMs` | `25` | Scan interval in milliseconds. |
 | `Simulation:ProfilePath` | — | Project profile JSON. A relative path is resolved from the executable directory, and the memory layout is applied at startup. |
@@ -163,8 +172,9 @@ Card Init, Socket Init, TCP Connect, TCP Close, Set PLC Name and, for the V700, 
 ## Repository layout
 | Path | Content |
 | :--- | :--- |
-| `src/VisionSimulator.Core` | Memory, scan engine and forces, ladder interpreter, HMI model, PCOM and Modbus TCP servers, profiles, VisiLogic project reader (AnyCPU) |
-| `src/VisionSimulator.App` | WPF UI (CommunityToolkit.Mvvm, Generic Host + DI), win-x64 / win-x86 |
+| `src/VisionSimulator.Core` | Memory, scan engine and forces, ladder interpreter, HMI model, PCOM and Modbus TCP servers, profiles, VisiLogic project reader |
+| `src/VisionSimulator.App` | WPF UI (CommunityToolkit.Mvvm, Generic Host + DI) |
+| `compat/` | The .NET 10 members that .NET Framework 4.8 does not have, compiled into the projects. The other sources stay as close to the `test` branch as possible |
 | `tests/VisionSimulator.Tests` | xUnit tests of the logic that does not need Jet |
 | `examples/` | Sample project profile |
 
@@ -175,6 +185,7 @@ Package versions are managed centrally in `Directory.Packages.props`, and the pr
 | :--- | :--- |
 | `main` | Production — accepted releases (solution `Vision PLC-HMI Simulator.slnx`) |
 | `test` | Development and acceptance testing (solution `Vision PLC-HMI Simulator Test.slnx`); merged into `main` after acceptance |
+| `compatibility/net48` | This branch: the same program for .NET Framework 4.8 (Windows 7 SP1 and 8.1). Changes come from `test` by merge and never go back |
 | `legacy/net40` | Previous .NET Framework 4.0 implementation (read-only) |
 
 ## Versioning
