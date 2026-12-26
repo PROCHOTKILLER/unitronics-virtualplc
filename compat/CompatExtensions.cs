@@ -87,7 +87,7 @@ internal static class CompatExtensions
             TimeSpan.FromTicks(checked((long)Math.Round(value.Ticks * factor)));
     }
 
-    public static bool SequenceEqual<T>(this Span<T> span, ReadOnlySpan<T> other, IEqualityComparer<T>? comparer)
+    public static bool SequenceEqual<T>(this ReadOnlySpan<T> span,ReadOnlySpan<T> other, IEqualityComparer<T>? comparer)
     {
         if (span.Length != other.Length)
         {
