@@ -12,7 +12,13 @@ internal static class RuntimeHelpers
     public static T[] GetSubArray<T>(T[] array, Range range)
     {
         var start = range.Start.GetOffset(array.Length);
-        var result = new T[range.End.GetOffset(array.Length) - start];
+        var end = range.End.GetOffset(array.Length);
+        if (start < 0 || end < start || end > array.Length)
+        {
+            throw new ArgumentOutOfRangeException(nameof(range));
+        }
+
+        var result = new T[end - start];
         Array.Copy(array, start, result, 0, result.Length);
         return result;
     }
