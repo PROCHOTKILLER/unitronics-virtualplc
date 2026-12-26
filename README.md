@@ -6,7 +6,7 @@ A desktop Soft-PLC and HMI simulator for **Unitronics Vision** controllers (defa
 
 Version 2 is a complete rewrite in **WPF (MVVM)**. The previous .NET Framework 4.0 line (tags `v0.0.3`–`v0.0.17`) is preserved on the [`legacy/net40`](../../tree/legacy/net40) branch.
 
-![Version](https://img.shields.io/badge/version-v0.4.0-green.svg)
+![Version](https://img.shields.io/badge/version-v0.4.1-green.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%207%20SP1%2B%20x86-lightgrey.svg)
 ![.NET Framework](https://img.shields.io/badge/.NET%20Framework-4.8-512BD4.svg)
 
