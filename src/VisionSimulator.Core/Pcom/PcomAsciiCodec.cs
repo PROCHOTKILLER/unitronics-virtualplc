@@ -35,7 +35,7 @@ public static class PcomAsciiCodec
     /// Three-letter PCOM ASCII commands. They are recognized before two-letter ones, because the hex address after a command
     /// may start with a letter A–F (e.g. <c>SNL</c> vs <c>SN</c> + address), so letters alone do not give the command length.
     /// </summary>
-    public static readonly IReadOnlySet<string> ThreeLetterCommands = new HashSet<string>(StringComparer.Ordinal)
+    internal static readonly HashSet<string> ThreeLetterCommands = new HashSet<string>(StringComparer.Ordinal)
     {
         "RNL", "RNH", "RND", "RNJ", "RNF", "SNL", "SNH", "SND", "SNJ", "SNF", "CCR", "CCS", "CCI", "CCE",
     };

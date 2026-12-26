@@ -64,7 +64,7 @@ public sealed class PcomServer : IAsyncDisposable
 
     private async Task HandleClientAsync(TcpClient client, CancellationToken serverToken)
     {
-        var stream = client.GetStream();
+        var stream = client.GetCancellableStream();
         using var buffered = new BufferedStream(stream, PcomServerOptions.MaxFrameLength);
 
         while (await ReadFrameAsync(buffered, serverToken).ConfigureAwait(false) is { } frame)

@@ -70,7 +70,7 @@ public sealed class ProgramModbusServer : IAsyncDisposable
         var reported = new HashSet<string>(StringComparer.Ordinal);
         var timeout = TimeSpan.FromMilliseconds(_options.AnswerTimeoutMs);
         ModbusTcpFrame.EnableKeepAlive(client.Client);
-        var stream = client.GetStream();
+        var stream = client.GetCancellableStream();
         var buffer = ModbusTcpFrame.CreateProgramBuffer();
 
         while (await ModbusTcpFrame.ReadAsync(stream, buffer, _options.IdleTimeoutSeconds, serverToken).ConfigureAwait(false)

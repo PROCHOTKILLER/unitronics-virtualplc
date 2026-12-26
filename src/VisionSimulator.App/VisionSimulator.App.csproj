@@ -2,19 +2,12 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- .NET Framework 4.8 is the last version that installs on Windows 7 SP1 and 8.1; 4.8.1 does not. -->
+    <TargetFramework>net48</TargetFramework>
     <UseWPF>true</UseWPF>
     <RootNamespace>VisionSimulator.App</RootNamespace>
     <!-- Program executable: virtualplc.exe (same name as the unitronics-virtualplc repository). -->
     <AssemblyName>virtualplc</AssemblyName>
-    <!-- Two architectures: win-x64 by default (ACE 16.0 provider, needs Access Database Engine x64),
-         win-x86 as the alternative (built-in Jet 4.0) with "-r win-x86". PlatformTarget follows the RID. -->
-    <RuntimeIdentifiers>win-x64;win-x86</RuntimeIdentifiers>
-    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
-    <!-- Self-contained: the workstation does not need the .NET 10 runtime. -->
-    <SelfContained>true</SelfContained>
-    <PublishSingleFile>true</PublishSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
   <ItemGroup>
@@ -27,13 +20,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
-    <None Update="appsettings.Local.json" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Condition="Exists('appsettings.Local.json')" />
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="appsettings.Local.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('appsettings.Local.json')" />
     <!-- Sample project profile JSON (Simulation:ProfilePath = "examples\\profile-example.json" or the "Load profile…" button). -->
-    <None Include="..\..\examples\profile-example.json" Link="examples\profile-example.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
-    <!-- Access Database Engine 2016 x64 installer (not in Git): src/VisionSimulator.App/redist/accessdatabaseengine_X64.exe
-         is copied next to the exe on build and publish; win-x64 only. -->
-    <None Update="redist\*.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Condition="'$(RuntimeIdentifier)' == 'win-x64'" />
+    <None Include="..\..\examples\profile-example.json" Link="examples\profile-example.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

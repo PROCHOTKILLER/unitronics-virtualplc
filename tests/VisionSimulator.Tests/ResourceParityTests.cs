@@ -11,9 +11,11 @@ namespace VisionSimulator.Tests;
 /// [INTENT AND RATIONALE]
 /// The .resx files are parsed as XML, because ResourceManager hides a missing translation behind the English fallback.
 /// </remarks>
-public sealed partial class ResourceParityTests
+public sealed class ResourceParityTests
 {
     private static readonly string[] Languages = ["de", "pl"];
+
+    private static readonly Regex PlaceholderPattern = new(@"\{(\d+)(?:[,:][^}]*)?\}");
 
     public static TheoryData<string> ResourceSets => ["AppText", "CoreText"];
 
@@ -68,7 +70,7 @@ public sealed partial class ResourceParityTests
     }
 
     private static HashSet<int> Placeholders(string value) =>
-        [.. PlaceholderPattern().Matches(value).Select(match => int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture))];
+        [.. PlaceholderPattern.Matches(value).Cast<Match>().Select(match => int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture))];
 
     private static Dictionary<string, string> Load(string baseName, string? language)
     {
@@ -81,7 +83,4 @@ public sealed partial class ResourceParityTests
                 element => element.Element("value")?.Value ?? string.Empty,
                 StringComparer.Ordinal);
     }
-
-    [GeneratedRegex(@"\{(\d+)(?:[,:][^}]*)?\}")]
-    private static partial Regex PlaceholderPattern();
 }

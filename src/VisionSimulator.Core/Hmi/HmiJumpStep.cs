@@ -145,5 +145,5 @@ public sealed class HmiJumpStep : IScanStep
         return table.DisplayIds.Contains(target);
     }
 
-    private sealed record JumpTable(IReadOnlyDictionary<int, HmiJump[]> ByDisplay, IReadOnlySet<int> DisplayIds, int Count);
+    private sealed record JumpTable(IReadOnlyDictionary<int, HmiJump[]> ByDisplay, ISet<int> DisplayIds, int Count);
 }

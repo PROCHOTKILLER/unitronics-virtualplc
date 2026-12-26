@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, test]
+    branches: [compatibility/net48]
   pull_request:
-    branches: [main, test]
+    branches: [compatibility/net48]
   workflow_dispatch:
 
 permissions:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build-and-test:
-    # WPF and net10.0-windows tests need a Windows runner.
+    # WPF and .NET Framework tests need a Windows runner. The runner is not Windows 7 or 8.1: those are checked by hand.
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -37,16 +37,12 @@ jobs:
         run: dotnet test --no-build -c Release
 
   package:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/test'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/compatibility/net48'
     needs: build-and-test
     runs-on: windows-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        rid: [win-x64, win-x86]
     env:
-      OUT_DIR: publish/virtualplc-${{ matrix.rid }}
+      OUT_DIR: publish/virtualplc-net48-x86
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -55,7 +51,7 @@ jobs:
           dotnet-version: "10.0.x"
 
       - name: Publish
-        run: dotnet publish src/VisionSimulator.App -c Release -r ${{ matrix.rid }} --self-contained true -o ${{ env.OUT_DIR }}
+        run: dotnet publish src/VisionSimulator.App -c Release -o ${{ env.OUT_DIR }}
 
       - name: Smoke test (file name, version, main window)
         shell: pwsh
@@ -65,6 +61,11 @@ jobs:
           if (-not (Test-Path $exe)) { throw 'virtualplc.exe not found' }
           $version = (Get-Item $exe).VersionInfo.ProductVersion
           if ($version -ne $expected -and -not $version.StartsWith("$expected+")) { throw "Version $version differs from $expected" }
+          # A 64-bit process could not load the Jet 4.0 provider, so the program must be marked as x86 and not AnyCPU.
+          $reader = [Reflection.PortableExecutable.PEReader]::new([IO.File]::OpenRead($exe))
+          $flags = $reader.PEHeaders.CorHeader.Flags
+          $reader.Dispose()
+          if (-not $flags.HasFlag([Reflection.PortableExecutable.CorFlags]::Requires32Bit)) { throw "virtualplc.exe is not an x86 program ($flags)" }
           $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
           try {
             $deadline = (Get-Date).AddSeconds(60)
@@ -78,14 +79,14 @@ jobs:
             Start-Sleep -Seconds 3
             $process.Refresh()
             if ($process.HasExited) { throw "virtualplc.exe exited with code $($process.ExitCode)" }
-            Write-Host "virtualplc $version (${{ matrix.rid }}): window '$($process.MainWindowTitle)'"
+            Write-Host "virtualplc $version (net48, x86): window '$($process.MainWindowTitle)'"
             if ($process.MainWindowTitle -ne 'Unitronics virtualplc') { throw "Unexpected window title: $($process.MainWindowTitle)" }
           }
           finally {
             if (-not $process.HasExited) { $process.Kill() }
           }
 
-      # The texts of German and Polish come from satellite assemblies bundled into the single file. A missing assembly
+      # The texts of German and Polish come from satellite assemblies in the de and pl directories. A missing assembly
       # does not fail the build, the program only falls back to English, so the published executable is checked.
       - name: Language test (en, de, pl from the published executable)
         shell: pwsh
@@ -117,10 +118,10 @@ jobs:
 
       - name: Stamp build
         shell: pwsh
-        run: Set-Content -Path "$env:OUT_DIR/BUILD.txt" -Value "test-$($env:GITHUB_SHA.Substring(0,7))-run-$($env:GITHUB_RUN_NUMBER)" -Encoding ascii
+        run: Set-Content -Path "$env:OUT_DIR/BUILD.txt" -Value "net48-$($env:GITHUB_SHA.Substring(0,7))-run-$($env:GITHUB_RUN_NUMBER)" -Encoding ascii
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: virtualplc-${{ matrix.rid }}
+          name: virtualplc-net48-x86
           path: ${{ env.OUT_DIR }}
           retention-days: 14

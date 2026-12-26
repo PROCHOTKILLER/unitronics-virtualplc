@@ -1,5 +1,3 @@
-using System.Buffers;
-
 namespace VisionSimulator.Tests;
 
 /// <summary>Keeps the sources in English: Polish letters belong to the Polish resources and to selected test data.</summary>
@@ -10,15 +8,15 @@ namespace VisionSimulator.Tests;
 /// </remarks>
 public sealed class SourceLanguageTests
 {
-    private static readonly SearchValues<char> PolishLetters = SearchValues.Create(
-        "\u0105\u0107\u0119\u0142\u0144\u00F3\u015B\u017A\u017C\u0104\u0106\u0118\u0141\u0143\u00D3\u015A\u0179\u017B");
+    private static readonly char[] PolishLetters =
+        "\u0105\u0107\u0119\u0142\u0144\u00F3\u015B\u017A\u017C\u0104\u0106\u0118\u0141\u0143\u00D3\u015A\u0179\u017B".ToCharArray();
 
-    private static readonly string[] CheckedDirectories = ["src", "tests", "examples", ".github"];
+    private static readonly string[] CheckedDirectories = ["src", "tests", "examples", "compat", ".github"];
 
     private static readonly string[] SkippedDirectories = ["bin", "obj", "redist"];
 
     private static readonly string[] CheckedExtensions =
-        [".cs", ".csproj", ".editorconfig", ".gitignore", ".json", ".manifest", ".md", ".props", ".resx", ".slnx", ".xaml", ".yml"];
+        [".cs", ".csproj", ".editorconfig", ".gitignore", ".json", ".manifest", ".md", ".props", ".resx", ".slnx", ".targets", ".xaml", ".yml"];
 
     /// <summary>Test files that need Polish letters as input data, with the reason.</summary>
     private static readonly Dictionary<string, string> TestData = new(StringComparer.Ordinal)
@@ -44,7 +42,7 @@ public sealed class SourceLanguageTests
 
         var found = files
             .SelectMany(file => File.ReadLines(file).Select((line, index) => (File: file, Line: index + 1, Text: line)))
-            .Where(entry => entry.Text.AsSpan().ContainsAny(PolishLetters))
+            .Where(entry => entry.Text.IndexOfAny(PolishLetters) >= 0)
             .Select(entry => $"{Path.GetRelativePath(root, entry.File)}:{entry.Line}");
 
         Assert.Empty(found);

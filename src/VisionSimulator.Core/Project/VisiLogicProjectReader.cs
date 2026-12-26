@@ -11,7 +11,7 @@ namespace VisionSimulator.Core.Project;
 public sealed class VisiLogicProjectReader : IProjectReader
 {
     /// <summary>Tables that the simulator reads; the others go to the warnings and the schema export.</summary>
-    public static readonly IReadOnlySet<string> ReadTables = new HashSet<string>(
+    internal static readonly HashSet<string> ReadTables = new HashSet<string>(
         ["HW_Elements", "HW_Elements_Operands", "LdrOperands", "LdrFunctions", "LdrStrips", "LdrElements", "LdrElmsOprs", "Pages", "HMI_Elements", "HMI_Operands", "HMIJumps", "HMI_Palettes", "tblFonts", "Trends", "Curves", DataTablesTable],
         StringComparer.OrdinalIgnoreCase);
 

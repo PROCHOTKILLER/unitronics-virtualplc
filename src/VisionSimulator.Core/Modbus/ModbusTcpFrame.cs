@@ -18,6 +18,10 @@ internal static class ModbusTcpFrame
 
     private const int UnitOffset = 6;
 
+    private const uint KeepAliveTimeMs = 10_000;
+
+    private const uint KeepAliveIntervalMs = 1_000;
+
     /// <summary>Buffer for a frame of the standard length; its size is the limit used by <see cref="ReadAsync"/>.</summary>
     public static byte[] CreateBuffer() => new byte[HeaderLength + MaxPduLength];
 
@@ -32,7 +36,7 @@ internal static class ModbusTcpFrame
 
     /// <summary>Reads a frame into the buffer and returns the PDU length; 0 means the other side closed the connection.</summary>
     public static async Task<int> ReadAsync(
-        NetworkStream stream,
+        Stream stream,
         byte[] buffer,
         int idleTimeoutSeconds,
         CancellationToken serverToken)
@@ -103,10 +107,14 @@ internal static class ModbusTcpFrame
 
     public static void EnableKeepAlive(Socket socket)
     {
-        socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
-        socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime, 10);
-        socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval, 2);
-        socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount, 5);
+        // [INTENT AND RATIONALE]
+        // Windows 7 and 8.1 have no socket options for the keep-alive times, only this control code (tcp_keepalive:
+        // on, idle time and interval in milliseconds). The number of probes is fixed by Windows (10).
+        var settings = new byte[3 * sizeof(uint)];
+        BinaryPrimitives.WriteUInt32LittleEndian(settings, 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(settings.AsSpan(sizeof(uint)), KeepAliveTimeMs);
+        BinaryPrimitives.WriteUInt32LittleEndian(settings.AsSpan(2 * sizeof(uint)), KeepAliveIntervalMs);
+        socket.IOControl(IOControlCode.KeepAliveValues, settings, null);
     }
 
     /// <summary>Log message about a request answered with an exception.</summary>

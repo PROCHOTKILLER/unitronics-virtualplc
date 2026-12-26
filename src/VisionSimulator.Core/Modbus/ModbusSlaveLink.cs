@@ -1,5 +1,7 @@
+using System.Net;
 using System.Net.Sockets;
 using VisionSimulator.Core.Localization;
+using VisionSimulator.Core.Net;
 using VisionSimulator.Core.Resources;
 
 namespace VisionSimulator.Core.Modbus;
@@ -234,11 +236,14 @@ public sealed class ModbusSlaveLink : IDisposable
             {
                 if (_client is null)
                 {
-                    _client = new TcpClient { NoDelay = true };
+                    // [WARNINGS AND CONSEQUENCES]
+                    // On .NET Framework a client without an address family is IPv4 only, so an IPv6 address names its own.
+                    var family = IPAddress.TryParse(slave.Host, out var address) ? address.AddressFamily : AddressFamily.InterNetwork;
+                    _client = new TcpClient(family) { NoDelay = true };
                     await _client.ConnectAsync(slave.Host, slave.Port, cancellationToken).ConfigureAwait(false);
                 }
 
-                var stream = _client.GetStream();
+                var stream = _client.GetCancellableStream();
                 var transaction = ++_transaction;
                 await stream.WriteAsync(ModbusTcpFrame.CreateRequest(transaction, unit, pdu), cancellationToken).ConfigureAwait(false);
                 var length = await ModbusTcpFrame.ReadAsync(stream, _buffer, 0, cancellationToken).ConfigureAwait(false);

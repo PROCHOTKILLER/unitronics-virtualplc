@@ -6,14 +6,18 @@
     <Product>Unitronics virtualplc</Product>
     <Company>wiking.tech</Company>
     <LangVersion>latest</LangVersion>
-    <Nullable>enable</Nullable>
+    <!-- The .NET Framework reference assemblies carry no nullable annotations, so flow warnings would be noise here.
+         The same sources are checked with full nullable analysis on the test branch. -->
+    <Nullable>annotations</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- Localization: neutral resources are English; German and Polish are satellite assemblies.
          InvariantGlobalization stays off, otherwise the UI culture could not be switched. -->
     <NeutralLanguage>en</NeutralLanguage>
     <SatelliteResourceLanguages>de;pl</SatelliteResourceLanguages>
-    <!-- Core and Tests are AnyCPU. Only App selects the architecture (win-x64 by default / win-x86);
-         Jet database provider: x64 → ACE 16.0, x86 → Jet 4.0 (VisiLogicDatabaseOptions). -->
+    <!-- x86 only: the Jet 4.0 database provider is part of every supported Windows, but exists only for 32-bit processes. -->
+    <PlatformTarget>x86</PlatformTarget>
+    <!-- Core shows its internals to Tests; embedded polyfills stay private to each assembly and do not clash. -->
+    <PolyUseEmbeddedAttribute>true</PolyUseEmbeddedAttribute>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>

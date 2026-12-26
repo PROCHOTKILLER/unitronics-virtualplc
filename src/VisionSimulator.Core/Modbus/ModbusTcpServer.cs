@@ -59,7 +59,7 @@ public sealed class ModbusTcpServer : IAsyncDisposable
         try
         {
             ModbusTcpFrame.EnableKeepAlive(client.Client);
-            var stream = client.GetStream();
+            var stream = client.GetCancellableStream();
             var buffer = ModbusTcpFrame.CreateBuffer();
 
             while (await ModbusTcpFrame.ReadAsync(stream, buffer, _options.IdleTimeoutSeconds, serverToken).ConfigureAwait(false)

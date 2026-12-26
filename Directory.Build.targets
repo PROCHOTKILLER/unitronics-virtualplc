@@ -1,0 +1,12 @@
+<Project>
+
+  <!-- .NET Framework 4.8 compatibility layer of this branch, shared by all projects. Polyfill supplies most of the newer
+       APIs as source code; the compat directory holds the few that it does not have. -->
+  <ItemGroup>
+    <PackageReference Include="Polyfill" PrivateAssets="all" />
+    <Compile Include="$(MSBuildThisFileDirectory)compat\*.cs" LinkBase="compat" />
+    <!-- System.Net.Http is not referenced by default on .NET Framework and the program does not use HTTP. -->
+    <Using Remove="System.Net.Http" />
+  </ItemGroup>
+
+</Project>
