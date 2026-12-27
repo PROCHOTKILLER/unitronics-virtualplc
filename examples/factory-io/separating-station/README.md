@@ -20,23 +20,23 @@ Start-up of virtualplc and of the driver is described in the [list of examples](
 
 | Sequence | Steps |
 | :--- | :--- |
-| Lane 1 (`MI 52`) | 0 feeding, 1 part at the sensor, 2 straight on, 3 part leaving, 4 to the pusher, 5 pushing, 6 pusher back, 7 over to the other lane, 8 part leaving there |
-| Lane 2 (`MI 55`) | 0 feeding, 1 part at the sensor, 2 straight on, 3 part leaving, 4 to the pusher, 5 pushing, 6 pusher back, 7 over to the other lane, 8 part leaving there |
+| Lane 1 (`MI 50`) | 0 feeding, 1 part at the sensor, 2 straight on, 3 part leaving, 4 to the pusher, 5 pushing, 6 pusher back, 7 over to the other lane, 8 part leaving there |
+| Lane 2 (`MI 53`) | 0 feeding, 1 part at the sensor, 2 straight on, 3 part leaving, 4 to the pusher, 5 pushing, 6 pusher back, 7 over to the other lane, 8 part leaving there |
 
 ## Check or set in the real scene
 - Both vision sensors in the scene are set to All Numerical: 1-3 = blue, 4-6 = green.
-- Setting `To pusher`: the part has to stop in the middle of the pusher.
 
 ## Operation
 - START, STOP and RESET work from the panel of the scene and from the HMI.
-- STOP and alarms pause the sequence. START continues from the same step.
+- STOP pauses the sequence. START continues from the same step.
+- An alarm pauses the sequence as well and the Reset light flashes: remove the cause, press RESET, then START.
+- The E-STOP is an alarm: release the button, press RESET, then START.
 - RESET acknowledges alarms. RESET held for 3 s while stopped resets the sequence. It is also reset when the scene goes from Edit to Run.
 - While the operation is stopped, the actuators can be moved from the Manual screen.
 
 | Setting | Operand | Default | Range | |
 | :--- | :--- | ---: | :--- | :--- |
-| To pusher [0.1 s] | `MI 100` | 6 | 2-20 | Travel from sensor 1 or 2 to the middle of the pusher. The part also stops at the pusher exit sensor. |
-| Step limit [s] | `MI 101` | 30 | 5-240 | Longest time of one step before the alarm. |
+| Step limit [s] | `MI 100` | 30 | 5-240 | Longest time of one step before the alarm. |
 
 ## I/O map
 
@@ -73,13 +73,16 @@ Start-up of virtualplc and of the driver is described in the [list of examples](
 
 | Text on the HMI | Operand |
 | :--- | :--- |
-| Lane 1 STEP TIME | `MB 100` |
-| Lane 2 STEP TIME | `MB 101` |
-| LANE 1: UNKNOWN PART | `MB 102` |
-| LANE 2: UNKNOWN PART | `MB 103` |
+| EMERGENCY STOP | `MB 100` |
+| Lane 1 STEP TIME | `MB 101` |
+| Lane 2 STEP TIME | `MB 102` |
+| LANE 1: UNKNOWN PART | `MB 103` |
+| LANE 2: UNKNOWN PART | `MB 104` |
 
 ## Tested
 Run in virtualplc against a simplified model of the scene ([`test.ps1`](test.ps1)), not in Factory I/O itself:
 - twelve mixed parts, every colour on its own conveyor, no collision of a pushed part
-- STOP while a pusher is out, E-STOP, continuation with START
-- alarm for an unknown part and its reset, manual mode
+- STOP while a pusher is out, continuation with START
+- E-STOP: START is refused until RESET
+- alarm for an unknown part; the station goes on after the part is taken off, RESET and START
+- manual mode

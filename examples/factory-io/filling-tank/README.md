@@ -28,7 +28,7 @@ Start-up of virtualplc and of the driver is described in the [list of examples](
 
 ## Operation
 - The scene has no START button. Use START, STOP and RESET on the HMI.
-- STOP and alarms pause the sequence. START continues from the same step.
+- STOP pauses the sequence. START continues from the same step.
 - RESET acknowledges alarms. RESET held for 3 s while stopped resets the sequence. It is also reset when the scene goes from Edit to Run.
 - While the operation is stopped, the actuators can be moved from the Manual screen.
 

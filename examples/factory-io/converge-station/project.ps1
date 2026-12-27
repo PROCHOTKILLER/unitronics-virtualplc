@@ -47,14 +47,15 @@ Go Merge 0 4 'AtEntry2 & !FirstTurn' '+Last2; Path2++'
 Go Merge 1 2 '!AtEntry1'
 Go Merge 2 3 'AtExit'
 Go-After Merge 3 0 0.3 '!AtExit'
-Go Merge 4 5 '!AtEntry2'
+# A long item can reach the sensor of the transfer while it still covers the entry sensor.
+Go Merge 4 5 '(!AtEntry2 | AtTransfer2)'
 Go Merge 5 6 'AtTransfer2'
 Go-After Merge 6 2 0.3 'AtTransfer1'
 
 Drive Conveyor1 '!AtEntry1 | Merge1' -Manual 'CONVEYOR 1'
-Drive Conveyor2 '!AtEntry2 | Merge4' -Manual 'CONVEYOR 2'
+Drive Conveyor2 '!AtEntry2 | Merge4 & !AtTransfer2' -Manual 'CONVEYOR 2'
 Drive Load1 'Merge1 | Merge2 | Merge3' -Manual 'LOAD 1'
-Drive Load2 'Merge4 | Merge5 & !AtTransfer2' -Manual 'LOAD 2'
+Drive Load2 'Merge4 & !AtTransfer2 | Merge5 & !AtTransfer2' -Manual 'LOAD 2'
 Drive Left1 'Merge6' -Manual 'LEFT 1'
 Drive Left2 'Merge6' -Manual 'LEFT 2'
 Drive Unload1 '' -Manual 'UNLOAD 1' -ManualIf '!Load1'
@@ -80,6 +81,8 @@ Describe 'Joins two conveyors into one with two chain transfers.' @(
 ) @(
     'items from both paths leave in turns, never two on the transfers'
     'path 1 first when ALTERNATE is off'
-    'STOP while an item goes sideways, E-STOP, continuation with START'
+    'pallets almost as long as the distance between the entry sensor and the transfer sensor'
+    'STOP while an item goes sideways, continuation with START'
+    'E-STOP: START is refused until RESET'
     'manual mode'
 )

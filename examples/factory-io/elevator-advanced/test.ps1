@@ -11,12 +11,7 @@ Check 'it has three items' { $scene.Delivered[0] -eq 3 }
 Check 'the items came from all three floors' { $scene.Taken[1] -eq 1 -and $scene.Taken[2] -eq 1 -and $scene.Taken[3] -eq 1 }
 Check 'the counters agree' { (Get Items) -ge 3 -and (Get Boxes) -eq 1 }
 Wait 'the lift goes up with the second box' 30 { $scene.LiftMoves -and (Get Lift) -eq 5 }
-$scene.Estop = $true
-Start-Sleep -Milliseconds 300
-$height = $scene.Lift
-Hold 'E-STOP: the lift stands' 0.5 { $scene.Lift -eq $height -and -not (Get Running) }
-$scene.Estop = $false
-Press Start
+Test-EmergencyStop 'the lift stands' { $true } { $scene.Lift } -Hmi
 Wait 'one item is in the second box' 30 { (Get InBox) -eq 1 }
 Check 'the panel shows it' { $scene.FromController[0] -eq (Get InBox) }
 Tap SendBox

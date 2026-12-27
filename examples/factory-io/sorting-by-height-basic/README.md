@@ -24,7 +24,9 @@ Start-up of virtualplc and of the driver is described in the [list of examples](
 
 ## Operation
 - START, STOP and RESET work from the panel of the scene and from the HMI.
-- STOP and alarms pause the sequence. START continues from the same step.
+- STOP pauses the sequence. START continues from the same step.
+- An alarm pauses the sequence as well and the Reset light flashes: remove the cause, press RESET, then START.
+- The E-STOP is an alarm: release the button, press RESET, then START.
 - RESET acknowledges alarms. RESET held for 3 s while stopped resets the sequence. It is also reset when the scene goes from Edit to Run.
 - With the selector outside AUTO, the actuators can be moved from the Manual screen. Hold RESET first when the sequence was interrupted, otherwise clamps and grippers keep their state.
 
@@ -70,13 +72,15 @@ Start-up of virtualplc and of the driver is described in the [list of examples](
 
 | Text on the HMI | Operand |
 | :--- | :--- |
-| PALLET WITHOUT A BOX | `MB 100` |
-| LEFT EXIT BLOCKED | `MB 101` |
-| RIGHT EXIT BLOCKED | `MB 102` |
-| Sorting STEP TIME | `MB 103` |
+| EMERGENCY STOP | `MB 100` |
+| PALLET WITHOUT A BOX | `MB 101` |
+| LEFT EXIT BLOCKED | `MB 102` |
+| RIGHT EXIT BLOCKED | `MB 103` |
+| Sorting STEP TIME | `MB 104` |
 
 ## Tested
 Run in virtualplc against a simplified model of the scene ([`test.ps1`](test.ps1)), not in Factory I/O itself:
 - six boxes of both heights, each at the right exit
 - change of the side for the high boxes
-- STOP on the transfer, E-STOP, continuation with START, manual mode
+- STOP on the transfer, continuation with START, manual mode
+- E-STOP: START is refused until RESET

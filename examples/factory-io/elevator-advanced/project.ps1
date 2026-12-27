@@ -165,7 +165,8 @@ Describe 'A lift carries a box to three floors and collects items that arrive in
 ) @(
     'boxes with three items from all floors, both starting positions of the lift (between the floors)'
     'both polarities of the platform sensors'
-    'STOP while the lift moves with a box, E-STOP, continuation with START'
+    'STOP while the lift moves with a box, continuation with START'
+    'E-STOP while the lift moves: START is refused until RESET'
     'a box sent away before it is full'
     'manual mode, the lift moved away by hand, continuation in automatic mode'
 )

@@ -30,7 +30,9 @@ Start-up of virtualplc and of the driver is described in the [list of examples](
 
 ## Operation
 - START, STOP and RESET work from the panel of the scene and from the HMI.
-- STOP and alarms pause the sequence. START continues from the same step.
+- STOP pauses the sequence. START continues from the same step.
+- An alarm pauses the sequence as well and the Reset light flashes: remove the cause, press RESET, then START.
+- The E-STOP is an alarm: release the button, press RESET, then START.
 - RESET acknowledges alarms. RESET held for 3 s while stopped resets the sequence and empties the map of the rack.
 - The sequence and the map are kept when the scene or the controller is restarted. **After the scene was in Edit mode, hold RESET for 3 s**, as Factory I/O then starts with empty racks.
 - The button `Map` on the Main screen opens the rack: one field per cell, `MB 400` = cell 1 up to `MB 453` = cell 54.
@@ -83,14 +85,15 @@ Start-up of virtualplc and of the driver is described in the [list of examples](
 
 | Text on the HMI | Operand |
 | :--- | :--- |
-| Crane STEP TIME | `MB 100` |
-| TRAVEL WITH FORKS OUT | `MB 101` |
-| NO PALLET AT EXIT | `MB 102` |
+| EMERGENCY STOP | `MB 100` |
+| Crane STEP TIME | `MB 101` |
+| TRAVEL WITH FORKS OUT | `MB 102` |
+| NO PALLET AT EXIT | `MB 103` |
 
 ## Tested
 Run in virtualplc against a simplified model of the scene ([`test.ps1`](test.ps1)), not in Factory I/O itself:
 - storing, retrieving the oldest pallet at the stock limit, order from the map screen, order of an empty cell
-- STOP and E-STOP while the crane carries a pallet, continuation with START
+- STOP while the crane carries a pallet, E-STOP: START is refused until RESET
 - a jam of the forks with the step time alarm, ABORT CYCLE
 - restart of the scene connection with a pallet on the crane: the cycle and the map are kept
 - manual mode: forks, lift and travel to a cell

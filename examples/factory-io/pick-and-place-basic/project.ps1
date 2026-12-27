@@ -33,7 +33,8 @@ Go-After Arm 2 3 0.3
 Go-After Arm 3 4 0.4 '!MovingZ'
 Go Arm 4 5 '!AtExit'
 Go-After Arm 5 6 0.4 '!MovingX'
-Go-After Arm 6 7 0.4 '!MovingZ'
+# The sensor of the exit conveyor sees the item as soon as it is down; the moving signal alone may flicker while the item rests on the belt.
+Go-After Arm 6 7 0.4 '(AtExit | !MovingZ)'
 Go-After Arm 7 8 0.3 -Extra 'Moved++'
 Go-After Arm 8 9 0.4 '!MovingZ'
 Go-After Arm 9 0 0.4 '!MovingX'
@@ -56,6 +57,7 @@ Describe 'Moves items from the entry conveyor to the exit conveyor with a two-ax
     'In a pause the arm keeps its position and the gripper stays closed, so the item does not fall.'
 ) @() @(
     'four items moved, the item is never dropped and the arm travels sideways only when it is up'
-    'STOP while the arm carries an item, E-STOP, continuation with START'
+    'STOP while the arm carries an item, continuation with START'
+    'E-STOP while the arm carries an item: START is refused until RESET'
     'manual mode'
 )

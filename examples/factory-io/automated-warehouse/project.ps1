@@ -174,7 +174,7 @@ Describe 'A stacker crane stores pallets in a rack with 54 cells and retrieves t
     'The travel through all 54 cells takes several minutes. Raise the time scale of Factory I/O to see the full rack sooner.'
 ) @(
     'storing, retrieving the oldest pallet at the stock limit, order from the map screen, order of an empty cell'
-    'STOP and E-STOP while the crane carries a pallet, continuation with START'
+    'STOP while the crane carries a pallet, E-STOP: START is refused until RESET'
     'a jam of the forks with the step time alarm, ABORT CYCLE'
     'restart of the scene connection with a pallet on the crane: the cycle and the map are kept'
     'manual mode: forks, lift and travel to a cell'

@@ -82,5 +82,6 @@ Describe 'Sorts boxes on pallets by height with a light curtain and a chain tran
 ) @() @(
     'six boxes of both heights, each at the right exit'
     'change of the side for the high boxes'
-    'STOP on the transfer, E-STOP, continuation with START, manual mode'
+    'STOP on the transfer, continuation with START, manual mode'
+    'E-STOP: START is refused until RESET'
 )

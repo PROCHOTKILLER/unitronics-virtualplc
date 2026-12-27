@@ -27,7 +27,8 @@ Start-up of virtualplc and of the driver is described in the [list of examples](
 
 ## Operation
 - START, STOP and RESET work from the panel of the scene and from the HMI.
-- STOP and alarms pause the sequence. START continues from the same step.
+- STOP pauses the sequence. START continues from the same step.
+- An alarm pauses the sequence as well and the Reset light flashes: remove the cause, press RESET, then START.
 - RESET acknowledges alarms. RESET held for 3 s while stopped resets the sequence. It is also reset when the scene goes from Edit to Run.
 - With the selector outside AUTO, the actuators can be moved from the Manual screen. Hold RESET first when the sequence was interrupted, otherwise clamps and grippers keep their state.
 

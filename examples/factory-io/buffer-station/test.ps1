@@ -11,11 +11,7 @@ Press Stop
 Hold 'STOP: the conveyors stand' 0.7 { $scene.FromController[0] -eq 0 -and $scene.FromController[1] -eq 0 }
 Press Start
 Wait 'two boxes are out' 20 { $scene.Finished -eq 2 }
-$scene.Estop = $true
-Hold 'E-STOP: paused' 0.5 { -not (Get Running) -and $scene.FromController[1] -eq 0 }
-$scene.Estop = $false
-Hold 'no restart without START' 0.5 { -not (Get Running) }
-Press Start
+Test-EmergencyStop 'the conveyor gets 0 V' { $scene.FromController[1] -eq 0 }
 Wait 'the first batch is out' 30 { $scene.Finished -eq 5 }
 Wait 'the buffer fills again' 5 { (Get Buffer) -eq 0 }
 Check 'five boxes counted' { (Get Released) -eq 5 }

@@ -48,6 +48,14 @@ function Add-Symbol([string]$Name, [string]$Address, [string]$Description, [stri
 function Input([int]$Number, [string]$Name, [string]$Tag, [string]$Note = '') {
     Add-Symbol $Name "I $Number" $Tag 'input'
     $P.Inputs += [pscustomobject]@{ Number = $Number; Name = $Name; Tag = $Tag; Note = $Note }
+    if ($Name -eq 'Estop') { Add-EmergencyStop }
+}
+# Every scene with an E-STOP button gets a latched alarm: releasing the button is not enough, the operator has to press RESET.
+# The button is a normally closed contact, so the alarm is enabled only after the driver has sent the inputs of a started scene.
+function Add-EmergencyStop {
+    Timer SceneUp 0.5 'Scene has been running for 0.5 s'
+    Sig 'The scene is running and its inputs are valid' 'Scene' 'SceneUp'
+    Alarm EstopAlarm 'EMERGENCY STOP' 'SceneUp & !Estop'
 }
 function Output([int]$Number, [string]$Name, [string]$Tag, [string]$Note = '') {
     Add-Symbol $Name "O $Number" $Tag 'output'
@@ -380,7 +388,7 @@ function New-Cell([hashtable]$Cell, [int]$X, [int]$Y) {
 function New-Displays {
     $perScreen = 10
     $main = @(
-        (New-State 4 26 152 21 'Running' 'STOPPED' 'RUNNING'), (New-State 162 26 152 21 'Fault' 'NO ALARM' 'ALARM' 'Red')
+        (New-State 4 26 152 21 'Running' 'STOPPED' 'RUNNING'), (New-State 162 26 152 21 'Fault' 'NO ALARM' 'ALARM: PRESS RESET' 'Red')
         (New-State 4 49 152 21 'Scene' 'SCENE: NOT RUNNING' 'SCENE: RUN' 'ButtonGreen' 'Red')
         $(if ($P.Panel -and $P.Symbols.Contains('Auto')) { New-State 162 49 152 21 'Auto' 'MODE: MANUAL' 'MODE: AUTO' } else { New-State 162 49 152 21 'Manual' 'MODE: AUTO' 'MODE: MANUAL' 'ButtonBlue' })
         (New-Button 4 187 100 24 'START' 'HmiStart' 'ButtonGreen'), (New-Button 109 187 100 24 'STOP' 'HmiStop' 'ButtonRed'), (New-Button 214 187 100 24 'RESET' 'HmiReset'))
@@ -451,7 +459,7 @@ function Complete-Frame {
     [void]$after.Add(@('Run permit', ($permit -join ' & '), 'Permit'))
     [void]$after.Add(@('START begins or resumes automatic operation', '^StartReq & Permit', '+Running'))
     [void]$after.Add(@('STOP, an alarm or a missing permit pauses the sequence; the steps are kept', '!Permit', '-Running'))
-    $manual = @('Scene') + $(if ($auto) { '!Auto' } else { '!Running' }) + $(if ($estop) { 'Estop' })
+    $manual = @('Scene') + $(if ($auto) { '!Auto' } else { '!Running' }) + $(if ($estop) { 'Estop'; '!EstopAlarm' })
     [void]$after.Add(@('Manual mode', ($manual -join ' & '), 'Manual'))
     Timer 'ResetHeld' 3 'RESET held for 3 s'
     [void]$after.Add(@('RESET held for 3 s while the operation is stopped', 'ResetReq & !Running', 'ResetHeld'))
@@ -575,7 +583,9 @@ function New-Readme {
     Line; Line '## Operation'
     if ($P.Panel) { Line '- START, STOP and RESET work from the panel of the scene and from the HMI.' }
     else { Line '- The scene has no START button. Use START, STOP and RESET on the HMI.' }
-    Line '- STOP and alarms pause the sequence. START continues from the same step.'
+    Line '- STOP pauses the sequence. START continues from the same step.'
+    if ($P.Alarms.Count) { Line "- An alarm pauses the sequence as well$(if ($P.Panel) { ' and the Reset light flashes' }): remove the cause, press RESET, then START." }
+    if ($P.Symbols.Contains('Estop')) { Line '- The E-STOP is an alarm: release the button, press RESET, then START.' }
     if ($P.KeepOnRestart) {
         Line '- RESET acknowledges alarms. RESET held for 3 s while stopped resets the sequence and empties the map of the rack.'
         Line '- The sequence and the map are kept when the scene or the controller is restarted. **After the scene was in Edit mode, hold RESET for 3 s**, as Factory I/O then starts with empty racks.'

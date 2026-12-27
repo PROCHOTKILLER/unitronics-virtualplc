@@ -54,23 +54,23 @@ Timer NoBoxTime 2 'Gripper at the pick height without a box'
 
 Show 'Moved boxes' Boxes
 Show 'Pallets' Pallets
-Setting Columns 'Columns (X)' 1 1 5 '9' 'Boxes on a pallet along X.' -Main
-Setting Rows 'Rows (Y)' 1 1 5 '9' 'Boxes on a pallet along Y.' -Main
-Setting Layers 'Layers' 1 1 5 '9' 'Boxes on top of each other.' -Main
+Setting Columns 'Columns (X)' 1 1 2 '9' 'Boxes on a pallet along X.' -Main
+Setting Rows 'Rows (Y)' 2 1 3 '9' 'Boxes on a pallet along Y.' -Main
+Setting Layers 'Layers' 1 1 2 '9' 'Boxes on top of each other.' -Main
 Switch-Bit TurnBox 'TURN BOX' $false 'Turns the gripper by 90 degrees on the way to the pallet.'
 Show 'X [V]' PosX '99.99'
 Show 'Y [V]' PosY '99.99'
 Show 'Z [V]' PosZ '99.99'
 Setting StepLimit 'Step limit [s]' 30 5 240 '999' 'Longest time of one step before the alarm.'
-Setting PickX 'Pick X [V]' 150 1 1000 '99.99' 'Taught with TEACH PICK.'
-Setting PickY 'Pick Y [V]' 500 1 1000 '99.99' 'Taught with TEACH PICK.'
-Setting PickZ 'Pick Z [V]' 800 1 1000 '99.99' 'Taught with TEACH PICK.'
-Setting PlaceX 'Place X [V]' 680 1 1000 '99.99' 'First box; taught with TEACH PLACE.'
-Setting PlaceY 'Place Y [V]' 500 1 1000 '99.99' 'First box; taught with TEACH PLACE.'
-Setting PlaceZ 'Place Z [V]' 800 1 1000 '99.99' 'First layer; taught with TEACH PLACE.'
-Setting StepX 'Pitch X [V]' 150 1 500 '99.99' 'Distance between two columns.'
-Setting StepY 'Pitch Y [V]' 250 1 500 '99.99' 'Distance between two rows.'
-Setting StepZ 'Pitch Z [V]' 200 1 500 '99.99' 'Height of one box.'
+Setting PickX 'Pick X [V]' 830 1 1000 '99.99' 'Can be taught with TEACH PICK.'
+Setting PickY 'Pick Y [V]' 550 1 1000 '99.99' 'Can be taught with TEACH PICK.'
+Setting PickZ 'Pick Z [V]' 530 1 1000 '99.99' 'Can be taught with TEACH PICK.'
+Setting PlaceX 'Place X [V]' 310 1 1000 '99.99' 'First box; can be taught with TEACH PLACE.'
+Setting PlaceY 'Place Y [V]' 380 1 1000 '99.99' 'First box; can be taught with TEACH PLACE.'
+Setting PlaceZ 'Place Z [V]' 1000 1 1000 '99.99' 'First layer; can be taught with TEACH PLACE.'
+Setting StepX 'Pitch X [V]' 350 1 500 '99.99' 'Distance between two columns.'
+Setting StepY 'Pitch Y [V]' 290 1 500 '99.99' 'Distance between two rows.'
+Setting StepZ 'Pitch Z [V]' 500 1 500 '99.99' 'Height of one box.'
 
 Sig 'X: deviation' 'On' 'ErrorX = PosX - SpX'
 Sig 'Y: deviation' 'On' 'ErrorY = PosY - SpY'
@@ -95,7 +95,7 @@ Seq 'Next place: Z, every layer is higher' 'On' 'Offset = Layer * StepZ; GoalZ =
 
 Go-After Arm 0 1 0.2 '!PartFree & InXY & Up'
 Go-After Arm 1 2 0.2 'Detected'
-Go-After Arm 2 3 0.3
+Go-After Arm 2 3 1
 Go Arm 3 4 'Up'
 Go Arm 4 5 'Pallet1 & Placed<PerPallet'
 Go-After Arm 5 6 0.5 'InXY & Up & (!TurnBox | TurnLimit)'
@@ -150,19 +150,20 @@ Act 'Stack light: alarm' 'Fault' 'RedLamp'
 Act 'Moved boxes on the display of the panel' 'On' 'Display = Boxes'
 
 $P.Docs.Scale = 'The scene has the driver scale 1. The axis positions are voltages and need scale 100 (0-10 V = 0-1000).'
-Describe 'Loads boxes onto pallets with a three-axis arm. The positions are taught by hand, and the pallet pattern is set on the HMI.' @(
+Describe 'Loads boxes onto pallets with a three-axis arm. The pallet pattern and the positions are set on the HMI; the positions can also be taught by hand.' @(
     'The arm waits above the pick position, takes a box and puts it at the next free place of the pallet.'
     'The pattern has columns along X, rows along Y and layers. The program computes every place from the first one and the three pitches.'
     'A full pallet leaves, and the next one comes in while the arm already fetches a box.'
     'The arm moves sideways only when the gripper is up.'
     'In a pause the arm stops where it is and the gripper stays closed.'
 ) @(
-    '**The positions must be taught before the first start.** The defaults are only estimates from the geometry of the scene.'
-    'Selector to MANUAL, screen Manual: move the gripper down onto a box at the pick position, press TEACH PICK. Then do the same for the first place on a pallet with TEACH PLACE.'
-    'With more than one column or row, teach the place with the lowest X and Y voltage and set the pitches.'
+    'The default positions fit the scene as it is delivered: one column, two rows, one or two layers. The pallet of the scene has no room for a second column.'
+    'To change a position: selector to MANUAL, screen Manual, move the gripper down onto a box at the pick position, press TEACH PICK. Then do the same for the first place on a pallet with TEACH PLACE.'
+    'The first place is the one with the lowest X and Y voltage; the pitches give the other places.'
     'If the gripper reaches the pick height without a box, the alarm `NO BOX: TEACH PICK` stops the arm.'
 ) @(
-    'teaching of both positions with the jog commands'
-    'two pallets with two columns and two layers, every box at its computed place'
-    'alarm for a wrong pick position, STOP and E-STOP while the arm carries a box, continuation with START'
+    'a pallet with two boxes at the default positions'
+    'alarm for a wrong pick position, teaching of both positions with the jog commands'
+    'a pallet with two rows and two layers, every box at its computed place'
+    'STOP while the arm carries a box, E-STOP: START is refused until RESET'
 )

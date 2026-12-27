@@ -4,7 +4,8 @@ public sealed class Scene : SceneModel
 {
     // Positions on both lines in metres from the emitter; kind 1 = lid or bare base, 2 = base with a lid.
     private const double Blade = 2.0, Sensor = 1.875, Leaving = 2.125, LineEnd = 4.0, Size = 0.3;
-    private const double StrokeX = 1.125, StrokeZ = 0.625, BaseX = 0.875, Contact = 0.55;
+    // Positions of the arm above both lines: 1.1 V and 8.85 V of the stroke, neither is an end position.
+    private const double StrokeX = 1.125, StrokeZ = 0.625, LidX = 0.124, BaseX = 0.996, Contact = 0.55;
     public readonly Track Lids = new Track(Blade, LineEnd), Bases = new Track(Blade, LineEnd);
     public double X, Z;
     public bool Carrying;
@@ -24,16 +25,16 @@ public sealed class Scene : SceneModel
         if (Math.Abs(x - X) > 1e-6 && Z > 0.05) { Violate("arm travels sideways while it is down"); }
         X = x;
         Item lid = AtBlade(Lids), part = AtBlade(Bases);
-        bool overLid = X < 0.02 && lid != null, overBase = Math.Abs(X - BaseX) < 0.02 && part != null;
+        bool atLids = Math.Abs(X - LidX) < 0.02, overLid = atLids && lid != null, overBase = Math.Abs(X - BaseX) < 0.02 && part != null;
         // The arm stops when the gripper or the carried lid touches an item.
         Z = Math.Min(Approach(Z, Volts(1) / 10 * StrokeZ, 2 * dt), overLid ? Contact : overBase ? Contact - 0.05 : StrokeZ);
 
         if (O[6] && !_grab && overLid && Z > Contact - 0.03) { Carrying = true; }
-        if (Carrying && lid != null && X < 0.02 && Z < Contact - 0.1) { Lids.Items.Remove(lid); }
+        if (Carrying && lid != null && atLids && Z < Contact - 0.1) { Lids.Items.Remove(lid); }
         if (!O[6] && Carrying)
         {
             Carrying = false;
-            if (X < 0.02 && Z > Contact - 0.1) { }
+            if (atLids && Z > Contact - 0.1) { }
             else if (overBase && Z > Contact - 0.08 && part.Kind == 1) { part.Kind = 2; Log("lid on base"); }
             else { Violate("lid dropped"); }
         }
@@ -58,7 +59,7 @@ public sealed class Scene : SceneModel
 
     protected override void Sense()
     {
-        I[0] = Z > Contact - 0.06 && (Carrying || (X < 0.02 && AtBlade(Lids) != null));
+        I[0] = Z > Contact - 0.06 && (Carrying || (Math.Abs(X - LidX) < 0.02 && AtBlade(Lids) != null));
         I[1] = Lids.Covers(Sensor); I[2] = Bases.Covers(Sensor); I[3] = Bases.Covers(Leaving);
         SetVolts(0, X / StrokeX * 10); SetVolts(1, Z / StrokeZ * 10);
     }

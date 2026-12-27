@@ -199,7 +199,8 @@ Describe 'Two lifts carry pallets over three floors: the left one up, the right 
 ) @(
     'eight pallets over all three floors, both lifts starting between the floors'
     'both polarities of the platform sensors'
-    'STOP while a lift moves with a pallet, E-STOP, continuation with START'
+    'STOP while a lift moves with a pallet, continuation with START'
+    'E-STOP while a lift moves: START is refused until RESET'
     'one floor out of use'
     'manual mode, a lift moved away by hand, continuation in automatic mode'
 )

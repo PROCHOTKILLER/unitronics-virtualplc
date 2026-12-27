@@ -103,7 +103,8 @@ public sealed class Scene : SceneModel
         I[2] = Pallets.Covers(5.28) != Inverted;
         I[3] = !Boxes.Covers(3.75);
         I[4] = Pusher == 0 || Pusher == 1;
-        I[5] = (_plate == 1) != Inverted;
+        // Normal: on at both ends of the movement. Inverted: off only when the plate is fully open.
+        I[5] = Inverted ? _plate != 1 : _plate == 0 || _plate == 1;
         I[6] = _clamp == 1; I[7] = _moving;
     }
 }

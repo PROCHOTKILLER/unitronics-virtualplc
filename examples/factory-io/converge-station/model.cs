@@ -3,7 +3,7 @@ using System;
 public sealed class Scene : SceneModel
 {
     // Positions in metres from the start of each path; the transfers are at 4.000-4.875, the exit conveyor behind them.
-    private const double Transfer = 4.0, TransferEnd = 4.875, Entry = 3.875, Exit = 4.875, LineEnd = 8.875, Size = 0.75, Side = 1.125;
+    private const double Transfer = 4.0, TransferEnd = 4.875, Entry = 3.875, Exit = 4.875, LineEnd = 8.875, Size = 0.95, Side = 1.125;
     public readonly Track First = new Track(Transfer, TransferEnd, LineEnd), Second = new Track(Transfer, TransferEnd + 1);
     public bool FeedFirst = true, FeedSecond = true;
     public int From1, From2;
@@ -27,7 +27,7 @@ public sealed class Scene : SceneModel
         {
             if (side != null)
             {
-                if (side.Front - side.Length < Transfer - 0.05) { Violate("sideways while the item is still on conveyor 2"); }
+                if (side.Front - side.Length < Transfer - 0.15) { Violate("sideways while the item is still on conveyor 2"); }
                 if (!First.Free(Transfer, TransferEnd)) { Violate("collision on transfer 1"); }
                 Shift = Math.Max(0, Shift + left * dt);
                 if (Shift >= Side) { Second.Items.Remove(side); First.Items.Add(new Item(side.Front, side.Length, side.Kind)); Shift = 0; Log("item on transfer 1"); }

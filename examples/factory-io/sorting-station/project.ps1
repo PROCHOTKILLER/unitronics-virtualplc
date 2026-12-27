@@ -111,5 +111,6 @@ Describe 'Reads the colour and type of each item with a vision sensor and sends 
 ) @(
     'six items sorted by colour, then six by type'
     'item sent to the end of the conveyor by the table'
-    'STOP and E-STOP during the travel, continuation with START, manual mode'
+    'STOP during the travel, continuation with START, manual mode'
+    'E-STOP during the travel: START is refused until RESET'
 )

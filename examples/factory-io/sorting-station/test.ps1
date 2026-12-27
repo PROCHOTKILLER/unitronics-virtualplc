@@ -7,11 +7,7 @@ Hold 'STOP: the conveyors stand' 0.7 { -not ($scene.O[0] -or $scene.O[2]) }
 Press Start
 Wait 'the first item is sorted' 15 { $scene.Total -eq 1 }
 Wait 'the next item is on its way' 15 { (Get Sort) -eq 4 -and $scene.Total -eq 1 }
-$scene.Estop = $true
-Hold 'E-STOP: paused' 0.5 { -not (Get Running) -and -not $scene.O[2] }
-$scene.Estop = $false
-Hold 'no restart without START' 0.5 { -not (Get Running) }
-Press Start
+Test-EmergencyStop 'the conveyor stands' { -not $scene.O[2] }
 Wait 'six items are sorted' 60 { $scene.Total -eq 6 }
 Check 'by colour: blue to 1, green to 2' { ($scene.Taken[0][1..3] -join '') -eq '111' -and ($scene.Taken[1][4..6] -join '') -eq '111' }
 Wait 'the counters agree' 5 { (Get Sorted1) -eq 3 -and (Get Sorted2) -eq 3 -and $scene.FromController[0] -eq 3 -and $scene.FromController[1] -eq 3 }

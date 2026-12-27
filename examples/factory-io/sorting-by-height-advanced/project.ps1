@@ -125,5 +125,6 @@ Describe 'Sorts boxes on pallets by height with a light curtain and a turntable.
 ) @(
     'eight boxes of both heights with up to four pallets in the queue, each at the right exit'
     'wrong direction of the rollers: alarm, correction with the switch, the pallet still reaches the right exit'
-    'STOP while the table turns, E-STOP, continuation with START, manual mode'
+    'STOP while the table turns, continuation with START, manual mode'
+    'E-STOP: START is refused until RESET'
 )

@@ -44,8 +44,10 @@ public sealed class Scene : SceneModel
         return next;
     }
 
-    // A pallet that waits at the end of a floor may stick out a little; it counts when it is really on the platform.
-    private static bool OnLift(Load p, double edge1, double edge2) { return p.Front > edge1 + 0.6 && p.Rear < edge2 - 0.1; }
+    // A pallet that waits at a sensor sticks out a little. The way it runs on after the sensor grows with the time scale of the test: 0.5 (6 cm) in real time.
+    private double Overrun { get { return 0.5 * TimeScale; } }
+
+    private bool OnLift(Load p, double edge1, double edge2) { return p.Front > edge1 + Overrun && p.Rear < edge2 - 0.1; }
 
     private double SpeedAt(Load p)
     {
@@ -83,9 +85,9 @@ public sealed class Scene : SceneModel
                 if (sameLane) { next = Math.Min(next, Math.Max(p.Front, q.Rear)); }
             }
             p.Front = next;
-            if (p.Spans(112) && Math.Abs(Left - Level(0)) > Tolerance && p.Front > 112.6) { Violate("a pallet goes onto the left lift, which is not level"); }
+            if (p.Spans(112) && Math.Abs(Left - Level(0)) > Tolerance && p.Front > 112 + Overrun) { Violate("a pallet goes onto the left lift, which is not level"); }
             if (p.Spans(124) && Math.Abs(Left - Level(p.Floor)) > Tolerance) { Violate("a pallet leaves the left lift, which is not level"); }
-            if (p.Spans(155) && p.Front > 155.6 && Math.Abs(Right - Level(p.Floor)) > Tolerance) { Violate("a pallet goes onto the right lift, which is not level"); }
+            if (p.Spans(155) && p.Front > 155 + Overrun && Math.Abs(Right - Level(p.Floor)) > Tolerance) { Violate("a pallet goes onto the right lift, which is not level"); }
             if (p.Spans(167) && Math.Abs(Right - Level(0)) > Tolerance) { Violate("a pallet leaves the right lift, which is not level"); }
         }
         foreach (Load p in _pallets.FindAll(delegate(Load q) { return q.Front - Pallet / 2 > 178; }))

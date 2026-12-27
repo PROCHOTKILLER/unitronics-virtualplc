@@ -8,11 +8,7 @@ Hold 'STOP: the chains stand' 0.7 { -not ($scene.O[4] -or $scene.O[9] -or $scene
 Press Start
 Wait 'two items from each path are out' 60 { $scene.From1 -ge 2 -and $scene.From2 -ge 2 }
 Check 'the paths take turns' { [Math]::Abs($scene.From1 - $scene.From2) -le 1 }
-$scene.Estop = $true
-Hold 'E-STOP: paused' 0.5 { -not (Get Running) -and -not $scene.O[10] }
-$scene.Estop = $false
-Hold 'no restart without START' 0.5 { -not (Get Running) }
-Press Start
+Test-EmergencyStop 'the exit conveyor stands' { -not $scene.O[10] }
 Tap HmiAlternate
 Wait 'ALTERNATE is off' 1 { -not (Get Alternate) }
 $scene.FeedSecond = $true

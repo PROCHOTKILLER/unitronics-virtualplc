@@ -10,11 +10,7 @@ Press Stop
 Start-Sleep -Milliseconds 300
 $x = $scene.X
 Hold 'STOP: the crane stands and keeps the pallet' 0.7 { $scene.Carry -and $scene.X -eq $x }
-$scene.Estop = $true
-Press Start
-Hold 'E-STOP: START has no effect' 0.5 { -not (Get Running) }
-$scene.Estop = $false
-Press Start
+Test-EmergencyStop 'the crane stands and keeps the pallet' { $scene.Carry } { $scene.X } -Hmi
 Wait 'three pallets are stored' 40 { $scene.Stored -ge 3 }
 Check 'they are in the cells 1 to 3' { $scene.Cells[2] -and $scene.Cells[3] }
 

@@ -30,7 +30,9 @@ Start-up of virtualplc and of the driver is described in the [list of examples](
 
 ## Operation
 - START, STOP and RESET work from the panel of the scene and from the HMI.
-- STOP and alarms pause the sequence. START continues from the same step.
+- STOP pauses the sequence. START continues from the same step.
+- An alarm pauses the sequence as well and the Reset light flashes: remove the cause, press RESET, then START.
+- The E-STOP is an alarm: release the button, press RESET, then START.
 - RESET acknowledges alarms. RESET held for 3 s while stopped resets the sequence. It is also reset when the scene goes from Edit to Run.
 - With the selector outside AUTO, the actuators can be moved from the Manual screen. Hold RESET first when the sequence was interrupted, otherwise clamps and grippers keep their state.
 
@@ -44,7 +46,7 @@ Start-up of virtualplc and of the driver is described in the [list of examples](
 
 | Switch | Operand | Default | |
 | :--- | :--- | :--- | :--- |
-| TURN BOXES | `MB 50` | off | Turns every box in front of the load belt. |
+| TURN BOXES | `MB 51` | off | Turns every box in front of the load belt. |
 
 ## I/O map
 
@@ -85,12 +87,14 @@ Start-up of virtualplc and of the driver is described in the [list of examples](
 
 | Text on the HMI | Operand |
 | :--- | :--- |
-| Boxes STEP TIME | `MB 100` |
-| Stack STEP TIME | `MB 101` |
+| EMERGENCY STOP | `MB 100` |
+| Boxes STEP TIME | `MB 101` |
+| Stack STEP TIME | `MB 102` |
 
 ## Tested
 Run in virtualplc against a simplified model of the scene ([`test.ps1`](test.ps1)), not in Factory I/O itself:
 - two pallets, each with two layers of two rows of three boxes
 - both polarities of the sensors `Pallet loaded` and `Plate limit`
-- STOP while the pusher moves, E-STOP during the lift, continuation with START
+- STOP while the pusher moves, continuation with START
+- E-STOP during the lift: START is refused until RESET
 - manual mode

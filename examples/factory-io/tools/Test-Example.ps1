@@ -20,8 +20,13 @@ function Get([string]$Name) { $plc.Read($P.Symbols[$Name].Address) }
 function Put([string]$Name, [int]$Value) { $plc.Write($P.Symbols[$Name].Address, $Value) }
 function Tap([string]$Name) { Put $Name 1; Start-Sleep -Milliseconds 120; Put $Name 0; Start-Sleep -Milliseconds 120 }
 # Panel button of the scene: Start, Stop, Reset. Scenes without a panel use the HMI button.
+# The scene must be connected, and the button stays pressed for at least three exchanges with the controller.
+function Wait-Exchange([int]$Count) {
+    $target = $scene.Cycles + $Count; $limit = $clock.Elapsed.TotalSeconds + 5
+    while ($scene.Cycles -lt $target -and $clock.Elapsed.TotalSeconds -lt $limit) { Start-Sleep -Milliseconds 10 }
+}
 function Press([string]$Button, [int]$Milliseconds = 150) {
-    if ($P.Panel) { $scene.$Button = $true; Start-Sleep -Milliseconds $Milliseconds; $scene.$Button = $false }
+    if ($P.Panel) { Wait-Exchange 2; $scene.$Button = $true; Start-Sleep -Milliseconds $Milliseconds; Wait-Exchange 3; $scene.$Button = $false }
     else { Put "Hmi$Button" 1; Start-Sleep -Milliseconds $Milliseconds; Put "Hmi$Button" 0 }
     Start-Sleep -Milliseconds 150
 }
@@ -56,6 +61,26 @@ function Hold([string]$Text, [double]$Seconds, [scriptblock]$Condition) {
         Start-Sleep -Milliseconds 25
     }
     Write-Check $Text $true
+}
+# Presses and releases the E-STOP during the operation and restarts it: START has to be refused until the alarm is acknowledged with RESET.
+# Held: a condition that has to be true while the button is pressed; Steady: a value that must not change; -Hmi: RESET and START from the HMI.
+function Test-EmergencyStop([string]$Text, [scriptblock]$Held = { $true }, [scriptblock]$Steady = { 0 }, [switch]$Hmi) {
+    $light = @($P.Outputs | Where-Object { $_.Name -eq 'ResetLight' })[0].Number
+    $scene.Estop = $true
+    Start-Sleep -Milliseconds 300
+    $value = & $Steady
+    Hold "E-STOP: $Text" 0.5 { -not (Get Running) -and (Get EstopAlarm) -and (& $Held) -and (& $Steady) -eq $value }
+    Press Reset
+    Check 'RESET has no effect while the button is pressed' { Get EstopAlarm }
+    $scene.Estop = $false
+    Press Start
+    Hold 'E-STOP released: START is refused before RESET' 0.5 { -not (Get Running) }
+    Wait 'the Reset light is on' 2 { $scene.O[$light] }
+    Wait 'the Reset light flashes' 2 { -not $scene.O[$light] }
+    if ($Hmi) { Tap HmiReset } else { Press Reset }
+    Check 'RESET clears the alarm and starts nothing' { -not (Get Fault) -and -not (Get Running) }
+    if ($Hmi) { Tap HmiStart } else { Press Start }
+    Check 'START continues the operation' { Get Running }
 }
 
 try {

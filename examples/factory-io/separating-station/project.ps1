@@ -29,8 +29,6 @@ AnalogOut 1 Display2 'Counter 2' 'green parts' -Integer
 
 Word Code1 'Part code on lane 1 (0 = none)'
 Word Code2 'Part code on lane 2 (0 = none)'
-Word Way1 'Lane 1: time to the pusher [0.1 s]'
-Word Way2 'Lane 2: time to the pusher [0.1 s]'
 Bit Own1 'Part of lane 1 belongs to lane 1 (blue)'
 Bit Own2 'Part of lane 2 belongs to lane 2 (green)'
 Bit Other1 'Part of lane 1 belongs to lane 2 (green)'
@@ -44,16 +42,15 @@ Show 'Blue parts' Blue
 Show 'Green parts' Green
 Show 'Code on lane 1' Code1
 Show 'Code on lane 2' Code2
-Setting PushTime 'To pusher [0.1 s]' 6 2 20 -Note 'Travel from sensor 1 or 2 to the middle of the pusher. The part also stops at the pusher exit sensor.'
 Setting StepLimit 'Step limit [s]' 30 5 240 '999' 'Longest time of one step before the alarm.'
 
 $steps = '0:~feeding', '1:~part at the sensor', '2:straight on', '3:part leaving', '4:to the pusher', '5:pushing', '6:pusher back', '7:over to the other lane', '8:part leaving there'
 Machine LaneA 'Lane 1' $steps
 Machine LaneB 'Lane 2' $steps
 
-# The vision sensor stands just in front of the capacitive sensor, so its last code belongs to the part that stops there.
-Seq 'Lane 1: remember the code of the part' '(LaneA0 | LaneA1) & Vision1>0' 'Code1 = Vision1'
-Seq 'Lane 2: remember the code of the part' '(LaneB0 | LaneB1) & Vision2>0' 'Code2 = Vision2'
+# The vision sensor stands just in front of the capacitive sensor. The first code belongs to the part that stops there, a later one may come from the next part.
+Seq 'Lane 1: remember the code of the part' '(LaneA0 | LaneA1) & Vision1>0 & Code1==0' 'Code1 = Vision1'
+Seq 'Lane 2: remember the code of the part' '(LaneB0 | LaneB1) & Vision2>0 & Code2==0' 'Code2 = Vision2'
 Seq 'Lane 1: the code is stable' 'LaneA1 & Sensor1' 'Read1'
 Seq 'Lane 2: the code is stable' 'LaneB1 & Sensor2' 'Read2'
 Seq 'Lane 1: blue part (codes 1-3) stays on lane 1' 'Read1 & Code1>=1 & Code1<=3' 'Own1'
@@ -62,29 +59,31 @@ Seq 'Lane 2: green part (codes 4-6) stays on lane 2' 'Read2 & Code2>=4 & Code2<=
 Seq 'Lane 2: blue part (codes 1-3) goes to lane 1' 'Read2 & Code2>=1 & Code2<=3' 'Other2'
 
 Go LaneA 0 1 'Sensor1'
+# A part that was taken off by hand: feed the next one.
+Go-After LaneA 1 0 0.5 '!Sensor1' 'Code1 = 0'
 # Lane 1 has priority. A part is pushed over only when no part is moving on the other lane.
 Go LaneA 1 2 'Own1 & (LaneB0 | LaneB1 | LaneB2 | LaneB3)'
-Go LaneA 1 4 'Other1 & (LaneB0 | LaneB1)' 'Way1 = 0'
+Go LaneA 1 4 'Other1 & (LaneB0 | LaneB1)'
 Go LaneA 2 3 'Passing1'
 Go LaneA 3 0 '!Passing1' 'Blue++; Code1 = 0'
-Go LaneA 4 5 '(Way1>=PushTime | Passing1)'
+# The part is in front of the pusher as soon as it has left the sensor.
+Go LaneA 4 5 '(!Sensor1 | Passing1)'
 Go LaneA 5 6 'Front1'
 Go LaneA 6 7 'Back1'
 Go LaneA 7 8 'Passing2'
 Go LaneA 8 0 '!Passing2' 'Green++; Code1 = 0'
-Seq 'Lane 1: travel time to the pusher' 'Running & LaneA4 & ^Tenth' 'Way1++'
 
 Go LaneB 0 1 'Sensor2'
+Go-After LaneB 1 0 0.5 '!Sensor2' 'Code2 = 0'
 Go LaneB 1 2 'Own2 & !Other1 & (LaneA0 | LaneA1 | LaneA2 | LaneA3)'
-Go LaneB 1 4 'Other2 & LaneA0' 'Way2 = 0'
+Go LaneB 1 4 'Other2 & LaneA0'
 Go LaneB 2 3 'Passing2'
 Go LaneB 3 0 '!Passing2' 'Green++; Code2 = 0'
-Go LaneB 4 5 '(Way2>=PushTime | Passing2)'
+Go LaneB 4 5 '(!Sensor2 | Passing2)'
 Go LaneB 5 6 'Front2'
 Go LaneB 6 7 'Back2'
 Go LaneB 7 8 'Passing1'
 Go LaneB 8 0 '!Passing1' 'Blue++; Code2 = 0'
-Seq 'Lane 2: travel time to the pusher' 'Running & LaneB4 & ^Tenth' 'Way2++'
 
 Alarm Unknown1 'LANE 1: UNKNOWN PART' 'Read1 & (Code1<1 | Code1>6)'
 Alarm Unknown2 'LANE 2: UNKNOWN PART' 'Read2 & (Code2<1 | Code2>6)'
@@ -107,10 +106,10 @@ Describe 'Sorts blue and green parts that arrive mixed on two lanes: blue to con
     'Lane 1 has priority when both lanes want to push.'
     'A code outside 1-6 stops the station with an alarm.'
 ) @(
-    'Both vision sensors in the scene are set to All Numerical: 1-3 = blue, 4-6 = green.'
-    'Setting `To pusher`: the part has to stop in the middle of the pusher.'
-) @(
+    'Both vision sensors in the scene are set to All Numerical: 1-3 = blue, 4-6 = green.') @(
     'twelve mixed parts, every colour on its own conveyor, no collision of a pushed part'
-    'STOP while a pusher is out, E-STOP, continuation with START'
-    'alarm for an unknown part and its reset, manual mode'
+    'STOP while a pusher is out, continuation with START'
+    'E-STOP: START is refused until RESET'
+    'alarm for an unknown part; the station goes on after the part is taken off, RESET and START'
+    'manual mode'
 )

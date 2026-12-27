@@ -30,7 +30,7 @@ The analog signals are on the modules IO-AI4-AO2 and IO-AO6X. The README of each
 
 ## Test status
 - **Tested:** every project was run in virtualplc against a simplified model of its scene (`model.cs` and `test.ps1` in each directory). The tests cover normal operation, STOP and E-STOP, jams and alarms, and manual mode where the scene allows it.
-- **Not tested:** the projects have not been run in Factory I/O itself, not been compiled with *Build All* in VisiLogic and not been downloaded to a controller. The models use assumed speeds and positions, so timings may need adjustment in the real scene. The section "Check or set in the real scene" of the README names the values to look at, if there are any.
+- **Not tested:** the projects have not been run in Factory I/O itself, not been compiled with *Build All* in VisiLogic and not been downloaded to a controller. The models are simplified: speeds, positions and sensor polarity follow the scenes and the Factory I/O manual where they are known, the rest is assumed, so timings may need adjustment in the real scene. The section "Check or set in the real scene" of the README names the values to look at, if there are any.
 - These are training examples for a simulated plant. They contain no safety functions and must not be used on a real machine.
 
 The Factory I/O scenes are not included. They are part of the Factory I/O installation.
@@ -55,7 +55,8 @@ You need a Factory I/O edition with the *Modbus TCP/IP Client* driver. virtualpl
 6. If the scene has a panel, set the selector to AUTO and press START, there or on the HMI. The programs for scenes without a panel are started as described in their README.
 
 ## Common behaviour
-- **STOP, E-STOP and alarms** pause the sequence. START continues from the same step. An alarm must be acknowledged with RESET first.
+- **STOP** pauses the sequence. START continues from the same step.
+- **E-STOP and alarms** also pause the sequence, and the Reset light flashes. Release the E-STOP button or remove the cause, press RESET (panel or HMI), then START.
 - **RESET held for 3 s** while stopped resets the sequence.
 - **Restarting the scene** also resets the sequence, as Factory I/O then starts empty. The Automated Warehouse is the exception: it keeps its map.
 - **HMI screens:** `Main` (state, counters, most used settings), `Manual` (single actuators), `Setup` (all settings) and `I/O` (state of all points). The Automated Warehouse also has `Map`.

@@ -1,6 +1,6 @@
 # Pick & Place XYZ
 
-Loads boxes onto pallets with a three-axis arm. The positions are taught by hand, and the pallet pattern is set on the HMI.
+Loads boxes onto pallets with a three-axis arm. The pallet pattern and the positions are set on the HMI; the positions can also be taught by hand.
 
 | | |
 | :--- | :--- |
@@ -26,32 +26,34 @@ Start-up of virtualplc and of the driver is described in the [list of examples](
 | Pallet (`MI 65`) | 0 pallet to the place, 1 loading, 2 pallet out |
 
 ## Check or set in the real scene
-- **The positions must be taught before the first start.** The defaults are only estimates from the geometry of the scene.
-- Selector to MANUAL, screen Manual: move the gripper down onto a box at the pick position, press TEACH PICK. Then do the same for the first place on a pallet with TEACH PLACE.
-- With more than one column or row, teach the place with the lowest X and Y voltage and set the pitches.
+- The default positions fit the scene as it is delivered: one column, two rows, one or two layers. The pallet of the scene has no room for a second column.
+- To change a position: selector to MANUAL, screen Manual, move the gripper down onto a box at the pick position, press TEACH PICK. Then do the same for the first place on a pallet with TEACH PLACE.
+- The first place is the one with the lowest X and Y voltage; the pitches give the other places.
 - If the gripper reaches the pick height without a box, the alarm `NO BOX: TEACH PICK` stops the arm.
 
 ## Operation
 - START, STOP and RESET work from the panel of the scene and from the HMI.
-- STOP and alarms pause the sequence. START continues from the same step.
+- STOP pauses the sequence. START continues from the same step.
+- An alarm pauses the sequence as well and the Reset light flashes: remove the cause, press RESET, then START.
+- The E-STOP is an alarm: release the button, press RESET, then START.
 - RESET acknowledges alarms. RESET held for 3 s while stopped resets the sequence. It is also reset when the scene goes from Edit to Run.
 - With the selector outside AUTO, the actuators can be moved from the Manual screen. Hold RESET first when the sequence was interrupted, otherwise clamps and grippers keep their state.
 
 | Setting | Operand | Default | Range | |
 | :--- | :--- | ---: | :--- | :--- |
-| Columns (X) | `MI 100` | 1 | 1-5 | Boxes on a pallet along X. |
-| Rows (Y) | `MI 101` | 1 | 1-5 | Boxes on a pallet along Y. |
-| Layers | `MI 102` | 1 | 1-5 | Boxes on top of each other. |
+| Columns (X) | `MI 100` | 1 | 1-2 | Boxes on a pallet along X. |
+| Rows (Y) | `MI 101` | 2 | 1-3 | Boxes on a pallet along Y. |
+| Layers | `MI 102` | 1 | 1-2 | Boxes on top of each other. |
 | Step limit [s] | `MI 103` | 30 | 5-240 | Longest time of one step before the alarm. |
-| Pick X [V] | `MI 104` | 150 | 1-1000 | Taught with TEACH PICK. |
-| Pick Y [V] | `MI 105` | 500 | 1-1000 | Taught with TEACH PICK. |
-| Pick Z [V] | `MI 106` | 800 | 1-1000 | Taught with TEACH PICK. |
-| Place X [V] | `MI 107` | 680 | 1-1000 | First box; taught with TEACH PLACE. |
-| Place Y [V] | `MI 108` | 500 | 1-1000 | First box; taught with TEACH PLACE. |
-| Place Z [V] | `MI 109` | 800 | 1-1000 | First layer; taught with TEACH PLACE. |
-| Pitch X [V] | `MI 110` | 150 | 1-500 | Distance between two columns. |
-| Pitch Y [V] | `MI 111` | 250 | 1-500 | Distance between two rows. |
-| Pitch Z [V] | `MI 112` | 200 | 1-500 | Height of one box. |
+| Pick X [V] | `MI 104` | 830 | 1-1000 | Can be taught with TEACH PICK. |
+| Pick Y [V] | `MI 105` | 550 | 1-1000 | Can be taught with TEACH PICK. |
+| Pick Z [V] | `MI 106` | 530 | 1-1000 | Can be taught with TEACH PICK. |
+| Place X [V] | `MI 107` | 310 | 1-1000 | First box; can be taught with TEACH PLACE. |
+| Place Y [V] | `MI 108` | 380 | 1-1000 | First box; can be taught with TEACH PLACE. |
+| Place Z [V] | `MI 109` | 1000 | 1-1000 | First layer; can be taught with TEACH PLACE. |
+| Pitch X [V] | `MI 110` | 350 | 1-500 | Distance between two columns. |
+| Pitch Y [V] | `MI 111` | 290 | 1-500 | Distance between two rows. |
+| Pitch Z [V] | `MI 112` | 500 | 1-500 | Height of one box. |
 
 | Switch | Operand | Default | |
 | :--- | :--- | :--- | :--- |
@@ -94,12 +96,14 @@ Start-up of virtualplc and of the driver is described in the [list of examples](
 
 | Text on the HMI | Operand |
 | :--- | :--- |
-| Arm STEP TIME | `MB 100` |
-| Pallet STEP TIME | `MB 101` |
-| NO BOX: TEACH PICK | `MB 102` |
+| EMERGENCY STOP | `MB 100` |
+| Arm STEP TIME | `MB 101` |
+| Pallet STEP TIME | `MB 102` |
+| NO BOX: TEACH PICK | `MB 103` |
 
 ## Tested
 Run in virtualplc against a simplified model of the scene ([`test.ps1`](test.ps1)), not in Factory I/O itself:
-- teaching of both positions with the jog commands
-- two pallets with two columns and two layers, every box at its computed place
-- alarm for a wrong pick position, STOP and E-STOP while the arm carries a box, continuation with START
+- a pallet with two boxes at the default positions
+- alarm for a wrong pick position, teaching of both positions with the jog commands
+- a pallet with two rows and two layers, every box at its computed place
+- STOP while the arm carries a box, E-STOP: START is refused until RESET

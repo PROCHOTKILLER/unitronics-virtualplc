@@ -7,12 +7,7 @@ Press Stop
 Hold 'STOP: the belts stand' 0.5 { -not ($scene.O[6] -or $scene.O[9] -or $scene.O[1]) }
 Press Start
 Wait 'the elevator goes up with the pallet' 30 { $scene.Elevator -lt 6 }
-$scene.Estop = $true
-Start-Sleep -Milliseconds 300
-$height = $scene.Elevator
-Hold 'E-STOP: the elevator stands' 0.5 { $scene.Elevator -eq $height }
-$scene.Estop = $false
-Press Start
+Test-EmergencyStop 'the elevator stands' { $true } { $scene.Elevator }
 Wait 'the first pallet is finished' 60 { $scene.Finished.Count -ge 1 }
 Check 'two layers of six boxes' { $scene.Finished[0] -eq '6+6' }
 Wait 'the second pallet is finished' 60 { $scene.Finished.Count -ge 2 }

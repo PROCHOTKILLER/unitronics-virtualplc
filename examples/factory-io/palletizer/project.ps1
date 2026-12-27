@@ -45,6 +45,7 @@ Latch PalletIn 'The pallet has left the feeder'
 Latch EmptyState 'State of Pallet loaded when it is empty'
 Latch ClosedState 'State of Plate limit when it is closed'
 Latch StepSeen 'The elevator has started its step'
+Latch PlateMoved 'The plate has left its closed position'
 Bit Loaded 'Pallet at the front end of the elevator'
 Bit PlateOpen 'The plate is not closed'
 Bit LayerBusy 'The plate is in use for a finished layer'
@@ -99,7 +100,10 @@ Go-After Stack 2 3 0.7 '!Moving'
 Go Stack 3 4 'Layer<Layers & RowsOn>=RowsPerLayer'
 Go Stack 3 9 'Layer>=Layers'
 Go-After Stack 4 5 0.3 'Clamped'
-Go-After Stack 5 6 1 'PlateOpen'
+# The plate limit may have the same state at both ends, so the program looks for a change and then waits for the end of the movement.
+Seq 'The plate has not opened yet' 'Stack4' '-PlateMoved'
+Seq 'The plate has left its closed position' 'Stack5 & PlateOpen' '+PlateMoved'
+Go-After Stack 5 6 1.5 'PlateMoved'
 Go-After Stack 6 7 0.5
 Go-After Stack 7 8 0.5 'StepSeen & !Moving' 'Layer++; Boxes = Boxes + PerLayer'
 Go-After Stack 8 3 1 '!PlateOpen' 'RowsOn = 0'
@@ -135,6 +139,7 @@ Describe 'Stacks boxes in layers on pallets.' @(
 ) @(
     'two pallets, each with two layers of two rows of three boxes'
     'both polarities of the sensors `Pallet loaded` and `Plate limit`'
-    'STOP while the pusher moves, E-STOP during the lift, continuation with START'
+    'STOP while the pusher moves, continuation with START'
+    'E-STOP during the lift: START is refused until RESET'
     'manual mode'
 )

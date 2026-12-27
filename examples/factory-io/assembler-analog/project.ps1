@@ -40,9 +40,9 @@ Counter Parts 'Finished parts'
 Show 'Finished parts' Parts
 Show 'X position [V]' X '99.99'
 Show 'Z position [V]' Z '99.99'
-Setting XLids 'X lids [V]' 0 0 1000 '99.99' 'Position of the arm above the lids.'
-Setting XBases 'X bases [V]' 778 0 1000 '99.99' 'Position of the arm above the bases: 0.875 m of the 1.125 m stroke.'
-Setting ZLids 'Z at lids [V]' 1000 100 1000 '99.99' 'How far down the arm goes to take a lid.'
+Setting XLids 'X lids [V]' 110 10 1000 '99.99' 'Position of the arm above the lids; not at the end of the stroke.'
+Setting XBases 'X bases [V]' 885 10 1000 '99.99' 'Position of the arm above the bases.'
+Setting ZLids 'Z at lids [V]' 900 100 1000 '99.99' 'How far down the arm goes to take a lid.'
 Setting ZBases 'Z at bases [V]' 1000 100 1000 '99.99' 'How far down the arm goes to put a lid onto a base.'
 Setting StepLimit 'Step limit [s]' 30 5 240 '999' 'Longest time of one step before the alarm.'
 
@@ -73,6 +73,11 @@ Go-After Arm 7 8 0.3
 Go-After Arm 8 9 0.4 '!ArmMoved & Z<=20'
 Go-After Arm 9 0 0.4 '!ArmMoved'
 
+Timer NoLidTime 3 'Arm is down and detects no lid'
+Alm 'Arm is down and detects no lid' 'Running & Arm1 & !ArmMoved & !Detected' 'NoLidTime'
+Alarm NoLid 'NO LID UNDER THE ARM' 'NoLidTime'
+Seq 'No lid under the arm: the arm tries again after RESET and START' 'NoLid' 'Arm = 0'
+
 Drive LidsConveyor1 '!LidSettled & !Arm1 & !Arm2 & !Arm3' -Manual 'LIDS CONV.1'
 Drive LidsConveyor2 ''-Manual 'LIDS CONV.2'
 Drive Blade1 '!Manual' -Hold -Manual 'BLADE 1' -Latched -Comment 'Stop blade 1 stays up in automatic mode: lids leave only with the arm'
@@ -95,15 +100,17 @@ Lamp Base1 'BASE: NOT READY' 'BASE: READY'
 Describe 'Assembles parts with a two-axis arm that is positioned with 0-10 V signals.' @(
     'Lids and bases stop at raised blades. The conveyor runs for another 0.5 s after the sensor, so that each item touches the blade and always stands in the same place.'
     'The arm goes to positions set on the HMI. A movement is finished when the measured position has not changed for 0.4 s, so the arm may also stop earlier on an item.'
-    'A lid is gripped only when the arm reports an item under the gripper.'
+    'A lid is gripped only when the arm reports an item under the gripper. Without an item, the alarm `NO LID UNDER THE ARM` stops the operation after 3 s.'
     'When the arm is back above the lids, blade 2 goes down, the part leaves and the blade comes up behind it.'
     'In a pause the arm keeps its target position and the gripper stays closed.'
 ) @(
-    'The arm positions: X bases is calculated from the scene geometry. Correct it when the lid does not sit in the middle of the base.'
+    'The four arm positions are set for the original scene. Correct them when the scene was changed or when the lid does not sit in the middle of the base.'
     'Positions can be tried in manual mode: change the setting and use TO BASES and ARM DOWN.'
 ) @(
     'three parts in a row, each base leaves with a lid'
-    'STOP while the arm carries a lid, E-STOP, continuation with START'
+    'STOP while the arm carries a lid, continuation with START'
+    'E-STOP: START is refused until RESET, with RESET and START from the HMI'
+    'a wrong X position above the lids: alarm, correction, RESET, START'
     'the arm travels sideways only when it is up, the lid is never dropped outside a base'
     'manual mode'
 )

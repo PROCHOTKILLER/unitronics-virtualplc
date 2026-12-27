@@ -8,11 +8,7 @@ Hold 'STOP: the conveyors stand, the item is held' 0.7 { -not ($scene.O[0] -or $
 Press Start
 Wait 'two items are out' 40 { $scene.Finished -eq 2 }
 Wait 'the arm carries an item' 15 { (Get Arm) -eq 3 }
-$scene.Estop = $true
-Hold 'E-STOP: paused, the item is held' 0.5 { -not (Get Running) -and $scene.O[4] }
-$scene.Estop = $false
-Hold 'no restart without START' 0.5 { -not (Get Running) }
-Press Start
+Test-EmergencyStop 'the item is held' { $scene.O[4] }
 Wait 'four items are out' 40 { $scene.Finished -eq 4 }
 Check 'the panel shows the counter' { (Get Moved) -ge 4 -and $scene.FromController[0] -eq (Get Moved) }
 Wait 'the arm is empty' 15 { (Get Arm) -eq 9 }

@@ -8,8 +8,8 @@ public sealed class Scene : SceneModel
     public readonly Track Parts = new Track(4.0), Pallets = new Track(6.0);
     public readonly double[] Axis = new double[3];
     /// <summary>Real position of the box to pick, and of the first place on the pallet; Z is the height at which the box is reached.</summary>
-    public double[] Pick = { 1.5, 5, 8 }, Place = { 6.8, 5, 8 }, Pitch = { 1.5, 2.5, 2 };
-    public int Columns = 1, Layers = 1, OnPallet, Moved;
+    public double[] Pick = { 8.3, 5.5, 5.3 }, Place = { 3.1, 3.8, 10 }, Pitch = { 3.5, 2.9, 5 };
+    public int Columns = 1, Rows = 2, OnPallet, Moved;
     public readonly System.Collections.Generic.List<int> Finished = new System.Collections.Generic.List<int>();
     public bool Carrying;
     public double Turn;
@@ -46,9 +46,9 @@ public sealed class Scene : SceneModel
         if (!O[4] && Carrying)
         {
             Carrying = false;
-            int column = OnPallet % Columns, layer = OnPallet / Columns;
+            int column = OnPallet % Columns, row = OnPallet / Columns % Rows, layer = OnPallet / (Columns * Rows);
             if (PalletHere() == null) { Violate("box released without a pallet"); }
-            else if (!Near(Axis[0], Place[0] + column * Pitch[0], 0.1) || !Near(Axis[1], Place[1], 0.1) || !Near(Axis[2], Place[2] - layer * Pitch[2], 0.1))
+            else if (!Near(Axis[0], Place[0] + column * Pitch[0], 0.1) || !Near(Axis[1], Place[1] + row * Pitch[1], 0.1) || !Near(Axis[2], Place[2] - layer * Pitch[2], 0.1))
             {
                 Violate("box " + OnPallet + " released at " + Axis[0].ToString("0.00") + " / " + Axis[1].ToString("0.00") + " / " + Axis[2].ToString("0.00"));
             }
@@ -61,7 +61,7 @@ public sealed class Scene : SceneModel
         Parts.Speed[0] = O[1] ? 0.6 : 0;
         Parts.Move(dt);
         if (Parts.TakePast(3.8) != null) { Violate("box fell off the part conveyor"); }
-        if (O[0] && Axis[2] > 0.3 && Axis[0] > 4) { Violate("pallet moves under the lowered gripper"); }
+        if (O[0] && Axis[2] > 0.3 && Axis[0] < 6) { Violate("pallet moves under the lowered gripper"); }
         Pallets.Speed[0] = O[0] ? 0.45 : 0;
         Pallets.Move(dt);
         if (Pallets.TakePast(PalletSensor + 0.05) != null)

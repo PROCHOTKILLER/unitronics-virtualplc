@@ -82,6 +82,7 @@ Describe 'Collects boxes in front of a stop blade and releases the batch one box
     'After RESET held for 3 s the program assumes an empty buffer. Remove the boxes or restart the scene.'
 ) @(
     'two batches; boxes pass the exit one by one and the blade never comes up under a box'
-    'STOP during a release, E-STOP, continuation with START'
+    'STOP during a release, continuation with START'
+    'E-STOP: START is refused until RESET'
     'speed knob at zero, manual mode'
 )

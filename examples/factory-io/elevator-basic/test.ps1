@@ -7,12 +7,7 @@ Hold 'STOP: both lifts stand' 0.5 { -not ($scene.LeftMoves -or $scene.RightMoves
 Press Start
 Wait 'the first pallet is at the exit' 60 { $scene.Count -ge 1 }
 Wait 'a lift moves' 30 { $scene.LeftMoves }
-$scene.Estop = $true
-Start-Sleep -Milliseconds 300
-$height = $scene.Left
-Hold 'E-STOP: the lift stands' 0.5 { $scene.Left -eq $height -and -not (Get Running) }
-$scene.Estop = $false
-Press Start
+Test-EmergencyStop 'the lift stands' { $true } { $scene.Left }
 Wait 'four pallets are out' 90 { $scene.Count -ge 4 }
 Check 'all three floors were used' { @($scene.Delivered | Select-Object -First 4 -Unique).Count -eq 3 }
 Check 'the counter agrees' { [Math]::Abs((Get Pallets) - $scene.Count) -le 1 }
