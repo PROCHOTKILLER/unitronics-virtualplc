@@ -89,6 +89,8 @@ Only the interface text changes. Configuration keys, operand names, PCOM and Mod
 ## Connecting Factory I/O
 The simulator is the Modbus TCP server and Factory I/O is the client. You need a Factory I/O edition that includes the *Modbus TCP/IP Client* driver.
 
+[`examples/factory-io`](examples/factory-io/README.md) has a ready VisiLogic project for each of the 21 scenes of Factory I/O, with the I/O map, the HMI screens and a test.
+
 1. Start `virtualplc.exe`, load the project and check that the status bar shows `Modbus: 127.0.0.1:502`.
 2. In Factory I/O open the scene, then the **Drivers** window, and select **Modbus TCP/IP Client**.
 3. In **Configuration** keep the defaults: host `127.0.0.1`, port `502`, slave ID `1`, *Read Digital* = `Inputs`, *Read Register* = `Input Registers`, scale `100`, all offsets `0`. Raise the I/O point counts if the project uses more points.
@@ -166,7 +168,7 @@ Card Init, Socket Init, TCP Connect, TCP Close, Set PLC Name and, for the V700, 
 | `src/VisionSimulator.Core` | Memory, scan engine and forces, ladder interpreter, HMI model, PCOM and Modbus TCP servers, profiles, VisiLogic project reader (AnyCPU) |
 | `src/VisionSimulator.App` | WPF UI (CommunityToolkit.Mvvm, Generic Host + DI), win-x64 / win-x86 |
 | `tests/VisionSimulator.Tests` | xUnit tests of the logic that does not need Jet |
-| `examples/` | Sample project profile |
+| `examples/` | Sample project profile and [VisiLogic projects for the Factory I/O scenes](examples/factory-io/README.md) |
 
 Package versions are managed centrally in `Directory.Packages.props`, and the product version in `Directory.Build.props`.
 
